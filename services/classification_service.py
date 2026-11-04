@@ -105,7 +105,7 @@ class GroqClassificationService:
             prompt_lines.append(gardening_hint)
 
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(CLASSIFICATION_ROUTING_HINT)
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
 
         prompt_lines.extend(
             [
@@ -137,7 +137,7 @@ class GroqClassificationService:
         if gardening_hint:
             prompt_lines.append(gardening_hint)
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(CLASSIFICATION_ROUTING_HINT)
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
 
         prompt_lines.extend(
             [
