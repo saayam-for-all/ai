@@ -56,6 +56,7 @@ FILE_META = {
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
+    "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
 }
 
 HEADER = """# Test catalogue
