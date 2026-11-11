@@ -1,193 +1,228 @@
 # Part 4: news-snippet processing (#191)
 
-This is a useful, deliberately limited earthquake implementation on
-`kartik/issue-191-news-snippet`, based on `4aa8098`. It does not complete the
-whole issue or Part 5's Gemini verification.
+This branch supports a bounded English report grammar for earthquakes, floods
+and wildfires. It matches authoritative records; it does not complete Part 5's
+LLM extraction/corroboration or the rest of issue #191. It adds no deployment,
+notification delivery or automated alerts.
 
-## Request and response
+## Integration checked before implementation
 
-See the [README](../README.md#news-snippet-requests-part-4) for the accepted
-grammar, matching thresholds and response contract. General free-form news,
-missing magnitude/location, relative times, date-only reports, negated reports,
-multiple reports and unsupported disaster types cannot confirm an event here.
-For example, the task's Tokyo report ending in “this morning” is unresolved.
-An explicit ISO occurrence timestamp with timezone is required for matching.
-Optional `published_at` records publication time; it never invents event time.
-Seconds may be omitted; fractional seconds are not supported yet.
+On 11 November 2026, `git fetch origin` and GitHub PR inspection showed:
 
-Unresolved results add a nullable `disaster_detected` value only on the new
-news path. Coordinate responses retain their existing boolean contract.
-Consumers should check `status`, `reason` and exact boolean true, and must not
-interpret null or an empty event list as proof of safety.
+| PR | Head revision inspected | State/base |
+|---|---|---|
+| [#218 floods](https://github.com/saayam-for-all/ai/pull/218) | `00e2792` | Open, targets `feature/issue-191-disaster-detection` |
+| [#221 caching](https://github.com/saayam-for-all/ai/pull/221) | `0f7fa37` | Open, stacked on the flood branch |
+| [#233 wildfires](https://github.com/saayam-for-all/ai/pull/233) | `0a36442` | Open, stacked on the caching branch |
+| [#238 this branch](https://github.com/saayam-for-all/ai/pull/238) | `6852d14` before this work | Open, targets the shared feature branch |
 
-## Design
+The shared branch was still `4aa8098`, with USGS only. The working tree was
+clean and this branch matched its remote before editing. No stacked branch was
+merged. Instead, four required modules were reused at their **existing paths**
+from `0a364422d9409e693c364e8f46a53ada9e9a2d48`: `gdacs_floods.py`,
+`gdacs_wildfires.py`, `feed_cache.py`, and `geometry.py`. The flood/cache/geometry
+code there includes the current #221 review updates. Apart from two explicit
+FL event-type checks added to the flood parser, these modules are unchanged
+from that revision. This is dependency reuse, not another GDACS implementation.
+Future integration must reconcile with the current versions of those PRs;
+these PRs are still under review.
 
-- `services/disaster_news.py` extracts one supported report, validates temporal
-  consistency, geocodes its place, and matches time, epicentral distance and
-  magnitude. It uses the existing `usgs_earthquakes.fetch_events` and
-  `disaster_check` distance/rendering helpers. A broad impact zone reaching a
-  location does not establish that the report describes that earthquake.
-- `services/disaster_geocoding.py` provides isolated forward geocoding. The
-  emergency resolver cannot be reused safely: it selects the first result,
-  suppresses failures, and returns administrative names instead of coordinates.
-- `services/usgs_earthquakes.py` retains numeric `magnitude` in its internal
-  record; the existing public event rendering is unchanged.
-- `lambda_function.py` selects news processing when the snippet key is present,
-  including validation of blank or non-string values. Coordinates use the same
-  code as before. Errors retain 400/502/500 semantics and object response bodies.
+Their recorded GDACS fixtures and adapter/geometry tests are reused too. Cache
+tests cover the generic cache and GDACS settings; the upstream USGS-cache
+settings test is inapplicable because USGS caching was not imported. Shared
+fixtures add URL-routed HTTP recordings and clear caches around every test.
+Existing tests were not weakened. Neither `lambda_function.py` nor
+`disaster_geocoding.py` needed changes. The current coordinate `FEEDS` remains
+USGS-only: activating coordinate floods/wildfires belongs to those other PRs.
 
-Only one active matching record may confirm a report. Zero/multiple matches
-remain unresolved and carry no event. Unknown geocoding and ambiguity also
-remain unresolved. Provider errors and malformed provider data return 502,
-never an empty successful finding. Matching thresholds are initial heuristics,
-not calibrated confidence scores. Even a matched report has no LLM corroboration;
-the confidence field describes only USGS solution review status.
+## Supported requests
 
-## Geocoding setup
-
-The adapter uses [maps.co's documented API](https://geocode.maps.co/docs/),
-which hosts Nominatim backed by OpenStreetMap. It does not use the public
-`nominatim.openstreetmap.org` endpoint. Create a provider account/key and store
-it as a SecureString in AWS Systems Manager Parameter Store at
-`/dev/saayam/GenAI/geocoding/key`. `DISASTER_GEOCODING_KEY_PARAMETER` can select
-another parameter name; it is a path, not the secret. No key belongs in source
-or an environment file. Grant the Lambda role `ssm:GetParameter` on that
-parameter and `kms:Decrypt` if its encryption key requires it.
-
-Loading is lazy and successful keys are cached per process. Rotate/restart
-Lambda environments to invalidate cached credentials. SSM has 2-second connect
-and read timeouts with one attempt; geocoding uses a 4-second socket timeout
-and one request with no retries. These are socket timeouts, not a total Lambda
-deadline. Only the extracted place is sent to the geocoder. The API key goes
-in the Authorization header, and provider exception text is sanitized.
-
-The search requests up to two candidates and accepts exactly one; it never
-chooses the highest-ranked candidate. This can reject legitimate names with
-duplicate results. Include a country/region to reduce ambiguity. An empty list
-means unknown location; malformed data, 429/503, credential errors and timeouts
-mean unavailable. No fallback to an IP address or a hardcoded city is used.
-
-Provider quotas depend on the account plan. Configure caller throttling in the
-deployment to fit that quota. HTTP 429 is surfaced as retryable 502 with the
-existing service code, without immediate retry; clients should back off. This
-change does not implement account-wide throttling or caching. Respect provider
-terms and preserve OpenStreetMap attribution in downstream location displays.
-
-## Deterministic manual check
-
-Activate the existing virtual environment, then run these commands from the
-repository root. They require no geocoding key, network or model credentials:
-
-```bash
-source .venv/bin/activate
-pytest -q tests/test_disaster_news.py tests/test_disaster_news_contract.py tests/test_disaster_geocoding.py tests/test_disaster_check.py tests/test_disaster_check_contract.py tests/test_usgs_earthquakes.py
-pytest -q
-```
-
-To inspect an actual routed response, replay the shipped USGS fixture with
-the clock and geocoding boundary replaced:
-
-```bash
-python - <<'PY'
-import io
-import json
-from datetime import datetime, timezone
-from pathlib import Path
-from unittest.mock import patch
-import lambda_function as LF
-from services import disaster_news as news
-
-payload = {
-    "service": "disaster_check",
-    "news_snippet": "A magnitude 7.8 earthquake struck near Gaziantep, Turkey on 2023-02-06T01:17:34Z.",
-    "published_at": "2023-02-06T04:00:00Z",
-}
-fixture = Path("tests/fixtures/usgs/kahramanmaras_2023-02-06.geojson").read_bytes()
-with patch.object(news, "datetime", wraps=datetime) as clock, patch.object(
-    news.disaster_geocoding, "geocode_place",
-    return_value={"latitude": 37.0662, "longitude": 37.3833},
-), patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(fixture)):
-    clock.now.return_value = datetime(2023, 2, 6, 12, tzinfo=timezone.utc)
-    print(json.dumps(LF.lambda_handler({"body": json.dumps(payload)}, None), indent=2))
-PY
-```
-
-Expected: HTTP 200, object body with `status: "matched"`,
-`disaster_detected: true`, `confidence: "high"`, event `usgs-us6000jllz`, USGS
-evidence, and `llm_cross_check: null`. This replays a historical record; it is
-not evidence of a current event or a live deployment test.
-
-For a credential-free unresolved example, invoke:
-
-```python
-LF.lambda_handler({"service": "disaster_check", "news_snippet":
-    "A magnitude 6.5 earthquake struck near Tokyo, Japan this morning."}, None)
-```
-
-The body includes:
+Inputs below illustrate syntax; they are **not claims that these events
+occurred**. A live confirmation still needs exactly one matching active record.
 
 ```json
 {
-  "status": "unresolved",
-  "reason": "missing_or_ambiguous_occurrence_time",
-  "disaster_detected": null,
-  "confidence": "unverified",
-  "events": [],
-  "sources_checked": []
+  "service": "disaster_check",
+  "news_snippet": "A severe flood affected Chennai, India, on November 5, 2026.",
+  "timezone": "Asia/Kolkata"
 }
 ```
 
-The full body also includes `extracted` and an advisory. To test against live
-providers, configure SSM as above and supply a real recent earthquake's place,
-magnitude and exact occurrence timestamp. Call `lambda_handler` locally or
-POST that payload to the team's configured unified-router endpoint. No
-dedicated route or deployment is added by this change. Old examples are
-unresolved outside the supported window and cannot trigger a current alert.
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A wildfire was reported near Los Angeles, California, on November 6, 2026.",
+  "timezone": "America/Los_Angeles"
+}
+```
 
-## Integration and follow-up
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A wildfire was reported near Los Angeles, California yesterday.",
+  "reference_at": "2026-11-07T18:00:00Z",
+  "timezone": "America/Los_Angeles",
+  "published_at": "2026-11-07T18:30:00Z"
+}
+```
 
-Investigation: [Issue #191 and comments](https://github.com/saayam-for-all/ai/issues/191),
-[flood PR #218](https://github.com/saayam-for-all/ai/pull/218),
-[caching PR #221](https://github.com/saayam-for-all/ai/pull/221), and
-[wildfire PR #233](https://github.com/saayam-for-all/ai/pull/233).
-GitHub CLI access failed locally; the issue/comments and PR #218/#233 were
-read through web access, with cached local branches used to inspect code.
-No other Part 4 branch was found among local fetched refs; this does not prove
-that nobody has unpushed work.
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan on 2026-11-04T01:00:00Z.",
+  "published_at": "2026-11-04T02:00:00Z"
+}
+```
 
-Flood and wildfire adapters are absent from this base, so their news matching
-is deferred rather than implemented against unmerged code. The caching branch
-changes `fetch_events` from a list to `FeedAnswer` and changes rendering and
-retrieval-time handling. Update the isolated news matcher to consume that
-interface and actual fetch timestamps when Part 6 merges. Do not unwrap it
-blindly or claim stale data is current. README edits may also need resolution
-when the stacked parts land.
+The entire snippet (at most 2000 characters) must describe a single report:
 
-Part 5 should extend extraction through the repository's existing provider
-chain, handle broader wording/timezone context, add corroboration and
-disagreements, and fill `llm_cross_check`. It can consume `extracted` (type,
-reported location, occurrence time/text, magnitude, publication time and resolved
-coordinates) and authoritative event evidence. No artificial scores, Gemini
-verification, alert delivery, deployment, or complete confidence model are
-implemented here.
+- Earthquake: `[A] magnitude <number>|M <number> earthquake
+  struck|hit|occurred near|in <place>`.
+- Flood/wildfire: `[A] [severe] flood|wildfire|forest fire
+  affected|struck|hit [near|in] <place>`, or
+  `[A] [severe] flood|wildfire|forest fire was reported near|in <place>`.
+- Optional ending: `on|at <ISO timestamp with explicit offset/Z>`,
+  `on <YYYY-MM-DD>`, `on <Month D, YYYY>`, or a supported relative phrase.
+  A comma before `on` and a final period are allowed.
 
-## Validation snapshot
+Unsupported prose, negation, conditions, additional sentences, conjunctions
+joining locations, and multiple event types remain unresolved. No LLM is used
+to interpret broader wording. A missing time is never filled from the feed,
+publication date, machine clock or geocoded location.
 
-Tested locally with Python 3.14.8; CI's Python 3.11 was not available in this
-virtual environment. The default suite uses mocks and needs no live credentials.
+## Occurrence time, reference time and publication
 
-- `pytest -q`: **638 passed**, compared with 548 on the starting commit.
-- The focused command above: **217 passed**.
-- `COVERAGE_FILE=/private/tmp/saayam-191-coverage .venv/bin/python -m pytest -q tests/ --cov=lambda_function --cov=services --cov=utils --cov-report=term --cov-fail-under=90`:
-  **638 passed, 93.46%**, matching CI's application coverage scope. Both new
-  modules have 100% line and branch coverage.
-- `.venv/bin/python -m pytest -q --cov --cov-report=term-missing --cov-fail-under=90`:
-  all 638 tests passed, but the whole-tree coverage gate **failed at 87.11%**.
-  That broader scope also includes the untested `mcp_poc` files.
-- `.venv/bin/python -m bandit lambda_function.py services utils -ll -f screen`:
-  **not run**, because Bandit is not installed (`No module named bandit`).
-- The documented fixture replay returned HTTP 200, `matched`, and
-  `usgs-us6000jllz`. No live provider or deployment smoke test was performed.
-- Diff whitespace checks passed with `core.whitespace=cr-at-eol`, preserving
-  the handler file's existing CRLF line endings. Generated coverage output is
-  excluded from the commits.
+All rendered instants are UTC. ISO timestamps require a timezone; fractional
+seconds remain unsupported. Date-only descriptions require an explicit IANA
+`timezone` and produce a half-open calendar-day range in
+`extracted.occurrence_time_range`. Their `occurred_at` remains null.
+
+Relative phrases require **both** `reference_at` and `timezone`. The caller
+must supply an independently trusted reference timestamp, for example verified
+article context from its ingestion backend. The API validates its format and
+rejects future values; it cannot authenticate the provenance of caller metadata.
+Do not copy a model's guessed timestamp or arbitrary article text into this
+field. There is no fallback to request time or `published_at`.
+
+| Phrase | Local-calendar interval |
+|---|---|
+| Yesterday | Previous local midnight to today's midnight |
+| This morning | Today's midnight to noon, capped at `reference_at` |
+| Last night | Previous day 18:00 to today 06:00, capped at `reference_at` |
+| Earlier today / today | Today's midnight to `reference_at` |
+
+These are explicit parsing conventions, not inferred precise occurrence times.
+Calendar arithmetic occurs in the supplied timezone before UTC conversion, so
+23- and 25-hour DST days remain correct. Endpoints are exclusive. Empty or
+unrepresentable ranges remain unresolved. A current-day range is bounded by
+request time and, if supplied, publication time; this only narrows impossible
+future occurrences and never supplies a missing occurrence.
+
+`extracted.published_at`, `reference_at`, `time_text`, `occurred_at`, and
+`occurrence_time_range` remain separate. Earthquake reports with day-wide or
+relative ranges are still unresolved: their matching rule requires a precise
+instant. Invalid metadata yields 400; missing context yields unresolved 200.
+
+## Authoritative matching rules
+
+| Report | Spatial rule | Temporal rule | Other fields |
+|---|---|---|---|
+| Earthquake | Epicentre within 50 km of geocoded place | Origin within 15 minutes of precise reported time; active now | Magnitude >=5, <=10; difference <=0.3 |
+| Flood | Place inside GDACS affected polygon | GDACS activity interval contains the reported instant or the **entire** possible range; active now | Latest episode Orange/Red, inherited adapter policy; no magnitude threshold |
+| Wildfire | Place inside GDACS burned polygon | Same full-containment rule; active now | Running fires use highest Orange/Red grade, finished fires use latest grade in the adapter; no magnitude threshold |
+
+All occurrences must begin within the last 168 hours and cannot start in the
+future or after publication. Finished/expired records cannot confirm a current
+alert. Running GDACS records have `expires_at: null`; the adapter's end date is
+only its latest update date while running. Future starts are not matches.
+Only the required type's feed is called. Zero matches, wrong type/location,
+conflicting timing or multiple matching records remain unresolved.
+
+GDACS gives daily activity intervals rather than an earthquake-like origin
+instant, so exact-day overlap or a nearby centre alone does not establish a
+match. The centre-distance limits (1000 km flood, 500 km wildfire) bound area
+retrieval only; the published polygon decides. No matching radius or magnitude
+is borrowed from earthquakes. Flood holes remain dry/excluded; wildfire holes
+are filled by the upstream adapter to include unburned ground surrounded by
+fire. The fallback covering circle is display-only and must not replace the
+published polygon for victim/volunteer spatial queries.
+
+Only exactly one match returns `status: matched`, `disaster_detected: true`,
+the authoritative event, and `verified_by` evidence. GDACS responses preserve
+the actual feed retrieval time and authoritative geometry. Confidence is the
+adapter's grade (flood medium: forecast; wildfire high: mapped satellite area),
+not a calibrated probability or independent verification of every snippet word.
+Severity, headline, zone, advisory, URL and confidence come from the feed, not
+the snippet's adjectives. `llm_cross_check` stays null.
+
+Unresolved results retain `disaster_detected: null`, `confidence: unverified`,
+empty events, a reason, extracted fields and the not-an-all-clear advisory.
+Consumers must require exact boolean true to treat a result as a detection.
+The Lambda response body remains an object for both direct and routed calls.
+A required feed/geocoder outage or malformed answer returns 502
+`DISASTER_CHECK_UNAVAILABLE`, without a misleading detection boolean. A stale
+GDACS list fallback is rejected even if it contains a candidate match; it is
+not silently relabelled fresh. Fresh cache entries retain their true fetch
+stamp. Immutable geometry for the same episode uses the existing versioned
+area cache. USGS list-returning behavior is unchanged.
+
+## Providers and limitations
+
+Geocoding reuses the existing maps.co adapter. Store its key as an SSM
+SecureString at `/dev/saayam/GenAI/geocoding/key`, or configure the parameter
+name using `DISASTER_GEOCODING_KEY_PARAMETER`. The Lambda role needs
+`ssm:GetParameter` and applicable KMS decrypt access. Only the extracted place
+is sent; credentials stay in the Authorization header. Loading is lazy, with
+bounded timeouts. The adapter accepts exactly one candidate; unknown/multiple
+candidates remain unresolved. A unique but incorrect provider result cannot be
+independently identified here. No country or timezone is guessed from it.
+
+GDACS adapters are public and require no key. They retain upstream pagination,
+malformed-payload and episode-ID checks, cache lifetimes and backoff. Cached
+lists are shared per warm Lambda, not globally; cold starts clear them.
+Only qualifying Orange/Red records are covered, so this cannot verify every
+real flood or wildfire. Geometry is the latest published area, not a historical
+footprint at the reported occurrence; whole-interval matching is deliberately
+strict and can reject legitimate vague reports. Forecast floods are not ground
+observations. No live provider smoke test, deployment, broader NLP, Gemini
+cross-check or complete disaster-confidence model is claimed. The runtime must
+provide IANA timezone data for calendar/relative parsing.
+
+## Deterministic tests and fixture provenance
+
+```sh
+.venv/bin/python -m pytest -q tests/test_disaster_news*.py tests/test_disaster_geocoding.py tests/test_disaster_check*.py tests/test_usgs_earthquakes.py tests/test_gdacs_*.py tests/test_feed_cache.py tests/test_geometry.py
+.venv/bin/python -m pytest -q
+```
+
+The imported GDACS recordings are unchanged: India/China flood list and areas,
+Orange/Red wildfire list, and Palisades/Eaton/France burned areas. Flood tests
+explicitly set the recorded India's latest grade from Green back to Orange;
+integration tests also override `iscurrent` to exercise ongoing records with
+frozen clocks. Those changes are **test-only synthetic overrides**, not proof
+of current disasters. Palisades' recording is a later published burned area;
+replaying it is not a reconstruction of the footprint at an earlier date.
+No test reaches live providers or requires SSM/model credentials.
+
+Final validation (Python 3.14.8, mocked providers):
+
+- Focused disaster suite: **505 passed**.
+- Complete `.venv/bin/python -m pytest -q`: **1000 passed**.
+- CI application coverage scope (`lambda_function`, `services`, `utils`):
+  **1000 passed, 94.40% coverage**, exceeding the 90% gate.
+- News matching: **97%** line/branch aggregate coverage; both GDACS adapters:
+  **100%**. `disaster_check.py` and geocoding remain **100%**.
+- Diff whitespace checks passed. No live API or deployment test was performed.
+- Bandit was not available in the existing environment and was not run.
+
+The exact coverage command was:
+
+```sh
+COVERAGE_FILE=/private/tmp/issue191-coverage .venv/bin/python -m pytest -q tests --cov=lambda_function --cov=services --cov=utils --cov-report=term --cov-fail-under=90
+```
+
+New coverage adds
+recorded flood/wildfire matches, missing/ambiguous/incorrect locations, absent
+and vague times, no/multiple/expired/conflicting records, type/ID safety,
+provider failures, stale data and honest retrieval stamps, API response shapes,
+relative phrases and DST. Original earthquake and coordinate tests stay intact.

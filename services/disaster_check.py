@@ -125,30 +125,33 @@ def check_location(latitude, longitude, radius_km, window_hours, now=None):
 
 
 def _render(event, source, retrieved_at):
-    radius_km = round(event["radius_km"], 1)
+    area = event.get("area")
+    radius_km = math.ceil(event["radius_km"] * 10) / 10 if area else round(event["radius_km"], 1)
+    if area:
+        zone_advisory = f"The impact zone is the affected area published by {source}."
+    else:
+        zone_advisory = (f"The impact zone is a modelled circle of about {radius_km:g} km, "
+                         "not an observed boundary.")
     return {
         "event_id": event["event_id"],
         "event_type": event["event_type"],
         "severity": event["severity"],
         "headline": event["headline"],
         "started_at": _iso(event["started_at"]),
-        "expires_at": _iso(event["expires_at"]),
-        "impact_zone": circle_polygon(event["latitude"], event["longitude"], event["radius_km"]),
+        "expires_at": _iso(event["expires_at"]) if event["expires_at"] else None,
+        "impact_zone": area or circle_polygon(event["latitude"], event["longitude"], event["radius_km"]),
         # [latitude, longitude], as in the issue's contract - the opposite
         # order to the GeoJSON positions in impact_zone.
         "impact_zone_fallback": {
             "center": [event["latitude"], event["longitude"]],
             "radius_km": radius_km,
         },
-        "boundary_source": "modelled",
+        "boundary_source": "authoritative" if area else "modelled",
         "verified_by": [{"source": source, "url": event["url"], "retrieved_at": retrieved_at}],
         # No model runs on the coordinate path, so there is nothing to report.
         "llm_cross_check": None,
         "volunteer_band_km": event["volunteer_band_km"],
-        "advisory": (
-            f"{event['headline']}, reported by {source}. The impact zone is a "
-            f"modelled circle of about {radius_km:g} km, not an observed boundary."
-        ),
+        "advisory": f"{event['headline']}, reported by {source}. {zone_advisory}",
     }
 
 

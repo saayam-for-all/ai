@@ -467,12 +467,12 @@ Answers whether a natural disaster is affecting a location, from authoritative
 feeds, and returns the impact zone of each event
 ([issue #191](https://github.com/saayam-for-all/ai/issues/191)).
 
-**Implemented here:** coordinate queries and a conservative Part 4 news-snippet
-subset for **earthquakes only**, using the existing USGS adapter. Coordinate
-queries need no API key. News geocoding uses a maps.co key in Parameter Store;
-see [Part 4 setup, matching rules and manual tests](docs/disaster_news_part4.md).
-Gemini cross-checking, broader language extraction, floods and wildfires remain
-follow-up work.
+**Implemented here:** existing USGS coordinate queries and conservative Part 4
+news-snippet matching for **earthquakes, floods and wildfires**. News processing
+reuses USGS and the existing GDACS adapters; coordinate feed selection remains
+USGS-only pending the other feature PRs. News geocoding uses a maps.co key in
+Parameter Store; see [Part 4 setup, matching rules and manual tests](docs/disaster_news_part4.md).
+Gemini cross-checking and broader language extraction remain follow-up work.
 
 It is reachable through the unified router as `"service": "disaster_check"`.
 It has no dedicated Lambda function or API Gateway route yet.
@@ -510,23 +510,58 @@ asked about 50 km.
 }
 ```
 
-This is an input example, not evidence that this earthquake occurred. Supported
-wording is `[A] magnitude <number> earthquake struck|hit|occurred near|in
-<place> on|at <ISO timestamp with timezone>` (also `M <number>`). The parser
-accepts one report of at most 2000 characters. `published_at` is optional
-publication metadata and **never substitutes for occurrence time**. Date-only,
-relative-time and unsupported prose return an unresolved result.
+This is a syntax example, not evidence that this earthquake occurred. The
+bounded parser accepts one report of at most 2000 characters. Earthquake
+wording remains `[A] magnitude <number> earthquake struck|hit|occurred near|in
+<place>` (also `M <number>`). Flood/wildfire wording includes `[A] [severe]
+flood|wildfire affected|struck|hit [near|in] <place>` and `was reported near|in`.
+For example:
 
-Matching requires exactly one active USGS earthquake within 50 km of the
-geocoded place, 15 minutes of the reported time, and 0.3 magnitude units of the
-reported magnitude. These are conservative initial thresholds awaiting review.
-Occurrence must be within the last 168 hours, not in the future or after
-publication; USGS currently covers magnitudes 5.0 and above. Expired events
-cannot confirm a report.
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A severe flood affected Chennai, India, on November 5, 2026.",
+  "timezone": "Asia/Kolkata"
+}
+```
+
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A wildfire was reported near Los Angeles, California, on November 6, 2026.",
+  "timezone": "America/Los_Angeles"
+}
+```
+
+These examples confirm nothing without a matching active authoritative record.
+An ISO occurrence timestamp must include an explicit offset or Z. A date-only
+`YYYY-MM-DD` or `Month D, YYYY` requires an IANA `timezone` and is retained as a
+day-wide `extracted.occurrence_time_range`, with `occurred_at: null`.
+`Yesterday`, `this morning`, `last night` and `earlier today` require both an
+independently trusted caller `reference_at` timestamp and `timezone`. For
+example, add `"reference_at": "2026-11-07T18:00:00Z"` and
+`"timezone": "America/Los_Angeles"` for a report ending in `yesterday`.
+[Part 4](docs/disaster_news_part4.md) defines the exact calendar-range policy,
+DST handling, reference trust boundary and limitations. Neither request time
+nor optional `published_at` supplies a missing occurrence time. Publication
+metadata remains separate.
+
+Earthquake matching still requires exactly one active USGS event within 50 km,
+15 minutes of the precise reported time, and 0.3 magnitude units, with a
+reported magnitude from 5.0 through 10. Flood/wildfire matching instead requires
+exactly one qualifying active GDACS record whose **published polygon contains
+the geocoded place** and whose activity interval contains the entire reported
+instant/range. No earthquake magnitude or distance threshold is applied to
+GDACS. Running events may have `expires_at: null`; expired events never confirm
+news. All occurrences must begin within the last 168 hours, not in the future
+or after publication. A broad earthquake date/relative range remains unresolved.
+Required feed outages, malformed answers and stale GDACS list fallbacks return
+502 rather than a false all-clear.
 
 Successful news responses preserve the event/evidence schema below and add
-`status: "matched"` and `extracted` fields. `confidence` retains the USGS
-solution grade; `llm_cross_check` remains null. No Gemini check has run.
+`status: "matched"` and `extracted` fields. `confidence` retains the adapter
+grade, and GDACS geometry is labelled authoritative with its actual retrieval
+timestamp. `llm_cross_check` remains null. No Gemini check has run.
 
 Insufficient details, unsupported event types, unknown/ambiguous geocoding,
 and zero or multiple matching records return HTTP 200 with `status:
