@@ -25,7 +25,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
-| [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
+| [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 29 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 25 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms.json` | 12 |
@@ -68,20 +68,20 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
-| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 24 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 25 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1380** |
+| | | | **Total** | **1386** |
 
 ## Every test
 
 ### `test_answer_conversation.py`
 
-*Unit · issue #183 · 24 tests*
+*Unit · issue #183 · 29 tests*
 
 What the model is actually asked, turn by turn - issue #183.
 
@@ -100,6 +100,11 @@ What the model is actually asked, turn by turn - issue #183.
 | `test_only_the_most_recent_turns_are_forwarded` | An unbounded transcript is an unbounded prompt and an unbounded bill. |
 | `test_the_question_survives_the_cap` | Trimming the oldest turns must never trim the thing being asked. |
 | `test_an_oversized_message_is_truncated_rather_than_forwarded_whole` | The 250-character limit is enforced in the browser, which is not a limit. |
+| `test_a_transcript_of_maximum_length_turns_fits_the_history_budget` | The case the per-message and count caps never covered together. |
+| `test_the_question_survives_the_history_budget` | However long the turns before it, the question is what gets answered. |
+| `test_a_maximum_length_question_alone_always_fits` | The newest message is never dropped, so it must fit on its own. |
+| `test_the_budget_drops_the_oldest_turns_first` | What is kept is the most recent, contiguous end of the conversation. |
+| `test_a_full_session_from_the_modal_is_never_trimmed` | Five 250-character questions and four answers is what the modal can send. |
 | `test_a_follow_up_still_falls_back_when_the_first_model_is_down` | Fallback works and every model receives the same conversation history. |
 | `test_primary_success_does_not_invoke_fallback` | A valid primary answer returns without trying another model. |
 | `test_an_empty_primary_answer_falls_back_to_the_next_model` | An empty primary answer should trigger fallback. |
@@ -108,7 +113,7 @@ What the model is actually asked, turn by turn - issue #183.
 | `test_the_answer_is_returned_stripped` | The answer is returned stripped. |
 | `test_location_gender_and_age_still_reach_the_system_prompt` | Location gender and age still reach the system prompt. |
 
-> 20 test functions expand to 24 cases through parametrisation.
+> 25 test functions expand to 29 cases through parametrisation.
 
 ### `test_answer_memory.py`
 
@@ -1292,7 +1297,7 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 ### `test_smoke_tool.py`
 
-*Unit · issue #252 · 24 tests*
+*Unit · issue #252 · 25 tests*
 
 The smoke test run after every deploy to `test` (#252), checked without AWS.
 
@@ -1309,7 +1314,7 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 | `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
 | `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
 
-> 10 test functions expand to 24 cases through parametrisation.
+> 10 test functions expand to 25 cases through parametrisation.
 
 ### `test_subject_generator.py`
 
