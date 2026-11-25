@@ -51,6 +51,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
+| [`tests/test_model_health_probe.py`](../../tests/test_model_health_probe.py) | Unit | #195 | `utils/model_health_probe.py` | 29 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
@@ -73,7 +74,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1253** |
+| | | | **Total** | **1282** |
 
 ## Every test
 
@@ -806,6 +807,36 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
 
 > 41 test functions expand to 74 cases through parametrisation.
+
+### `test_model_health_probe.py`
+
+*Unit · issue #195 · 29 tests*
+
+The daily model health and entitlement probe (issue #195, Part C).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_every_model_in_the_chain_is_probed_including_unused_fallbacks` | Every model in the chain is probed including unused fallbacks. |
+| `test_the_probe_reads_the_same_chain_requests_use` | The probe reads the same chain requests use. |
+| `test_a_healthy_primary_does_not_stop_the_probe` | A healthy primary does not stop the probe. |
+| `test_a_dead_fallback_behind_a_healthy_primary_is_reported` | The gemini-2.0-flash case: the last resort was shut down on 1 June 2026 and nothing noticed, because nothing called it. |
+| `test_each_failure_is_recorded_with_its_error_class` | Each failure is recorded with its error class. |
+| `test_a_lapsed_subscription_is_not_reported_as_a_retired_model` | A lapsed subscription is not reported as a retired model. |
+| `test_an_empty_answer_is_not_healthy` | An empty answer is not healthy. |
+| `test_a_model_that_hangs_is_given_up_on_and_the_rest_are_still_checked` | A model that hangs is given up on and the rest are still checked. |
+| `test_latency_is_recorded_for_success_and_failure` | Latency is recorded for success and failure. |
+| `test_a_probe_never_raises_whatever_the_provider_does` | A probe never raises whatever the provider does. |
+| `test_a_failing_model_logs_a_warning_naming_model_and_class` | A failing model logs a warning naming model and class. |
+| `test_a_failure_log_never_carries_the_provider_message` | A failure log never carries the provider message. |
+| `test_a_healthy_run_logs_no_warning` | A healthy run logs no warning. |
+| `test_the_alarm_metric_counts_failing_models_and_is_written_when_zero` | The alarm metric counts failing models and is written when zero. |
+| `test_each_model_gets_its_own_reachable_and_latency_series` | Each model gets its own reachable and latency series. |
+| `test_the_lambda_handler_runs_hermetically_and_reports_missing_keys` | The lambda handler runs hermetically and reports missing keys. |
+| `test_the_summary_never_carries_provider_detail` | The summary never carries provider detail. |
+| `test_a_laptop_run_uses_local_keys_when_parameter_store_has_none` | A laptop run uses local keys when parameter store has none. |
+| `test_the_probe_is_not_reachable_through_the_public_router` | Anyone who can reach the API could otherwise spend provider quota. |
+
+> 19 test functions expand to 29 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 

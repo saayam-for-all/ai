@@ -58,6 +58,7 @@ FILE_META = {
     "test_token_usage.py": ("#159", "utils/token_usage.py"),
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
+    "test_model_health_probe.py": ("#195", "utils/model_health_probe.py"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
