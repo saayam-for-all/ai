@@ -49,6 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `utils/prompts.py` | 1 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
+| [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
@@ -62,6 +63,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
+| [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | | | | **Total** | **891** |
 
 ## Every test
@@ -985,6 +987,21 @@ Unit tests for the Generate Subject service.
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
+
+### `test_taxonomy_config.py`
+
+*- · issue #160 · 6 tests*
+
+Taxonomy config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_taxonomy_category_count` | Ensure the config contains all 80 existing categories. |
+| `test_taxonomy_parent_ids` | Ensure every parent is null or references a valid category. |
+| `test_help_categories_matches_config` | Ensure category ID-to-name mapping matches the config. |
+| `test_taxonomy_descriptions_match_config` | Ensure category name-to-description mapping matches the config. |
+| `test_top_level_categories_unchanged` | Ensure the seven existing top-level categories are preserved. |
+| `test_new_category_from_config` | Ensure a new config category is recognized by the classifier. |
 
 ### `test_token_usage.py`
 
