@@ -1,0 +1,145 @@
+name: Onboarding
+
+# Keeps new-joiner onboarding tidy without cluttering the project board.
+#
+# Issue #25 is the onboarding guide. It stays open and sits in Backlog.
+# Everyone assigned to #25 gets their own "Onboarding: <GitHub ID>" sub-issue,
+# where they post updates and which they link in their timesheets. They close
+# it when the self check passes. Closed sub-issues are kept as the record, are
+# never added to the project board, and drop out of the open issues list.
+#
+# What runs when:
+# - Someone closes #25: it is reopened with a short note.
+# - Someone is assigned to #25: they get a sub-issue if they don't have an open one.
+# - Monday and Wednesday nights: anyone whose sub-issue is closed is unassigned
+#   from #25, and anyone still assigned without a sub-issue gets one.
+# - Manual run: the same sweep. It defaults to a dry run that only reports.
+
+on:
+  issues:
+    types: [assigned, closed]
+  schedule:
+    # 11 pm Arizona time on Monday and Wednesday (06:00 UTC on Tuesday and Thursday)
+    - cron: "0 6 * * 2,4"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would change"
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+
+concurrency:
+  group: onboarding
+  cancel-in-progress: false
+
+jobs:
+  onboarding:
+    # React only to events on the onboarding guide itself.
+    if: github.event_name != 'issues' || github.event.issue.number == 25
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          GUIDE_ISSUE: "25"
+          GUIDE_URL: "https://github.com/saayam-for-all/ai/blob/NewJoineeTask/README.md"
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const guide = Number(process.env.GUIDE_ISSUE);
+            const dryRun = process.env.DRY_RUN === 'true';
+            const label = 'onboarding';
+            const prefix = 'Onboarding: ';
+            const log = [];
+
+            const act = async (what, fn) => {
+              log.push(`${dryRun ? '(dry run) ' : ''}${what}`);
+              core.info(log[log.length - 1]);
+              if (!dryRun) await fn();
+            };
+
+            const ownerOf = (issue) => issue.title.startsWith(prefix)
+              ? issue.title.slice(prefix.length).trim().toLowerCase()
+              : null;
+
+            const subIssues = () => github.paginate(
+              'GET /repos/{owner}/{repo}/issues/{issue_number}/sub_issues',
+              { owner, repo, issue_number: guide, per_page: 100 });
+
+            const subBody = [
+              'Your GenAI onboarding task.',
+              '',
+              `1. Work through the missions in the onboarding guide: ${process.env.GUIDE_URL}`,
+              "2. Post your progress updates here, and use this issue's link for your timesheet.",
+              "3. When you're done, run `python onboarding_check.py` and post its output here.",
+              '4. Close this issue when the self check passes.',
+              '',
+              `Part of #${guide}.`,
+            ].join('\n');
+
+            async function guideIssue() {
+              const { data } = await github.rest.issues.get({ owner, repo, issue_number: guide });
+              if (data.state === 'closed') {
+                await act(`Reopen #${guide}`, async () => {
+                  await github.rest.issues.update({ owner, repo, issue_number: guide, state: 'open' });
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: guide,
+                    body: 'Reopened, since this issue stays open for everyone who joins after you. ' +
+                          'When you finish onboarding, close your own "Onboarding: <your GitHub ID>" sub-issue instead.',
+                  });
+                });
+              }
+              return data;
+            }
+
+            async function createFor(login) {
+              await act(`Create "${prefix}${login}" under #${guide}`, async () => {
+                const { data: created } = await github.rest.issues.create({
+                  owner, repo, title: prefix + login, body: subBody, assignees: [login], labels: [label],
+                });
+                await github.request('POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues', {
+                  owner, repo, issue_number: guide, sub_issue_id: created.id,
+                });
+              });
+            }
+
+            const guideData = await guideIssue();
+            if (context.eventName === 'issues' && context.payload.action === 'closed') {
+              return;
+            }
+
+            const subs = await subIssues();
+            const mine = (login) => subs.filter((s) => ownerOf(s) === login.toLowerCase());
+            const hasOpen = (login) => mine(login).some((s) => s.state === 'open');
+            const assigned = guideData.assignees.map((a) => a.login);
+
+            if (context.eventName === 'issues' && context.payload.action === 'assigned') {
+              // The person just assigned gets a sub-issue unless one is already open,
+              // which also covers someone who rejoins to do the missions again.
+              const newcomer = context.payload.assignee.login;
+              if (!hasOpen(newcomer)) await createFor(newcomer);
+              // Cover anyone else assigned whose own run was skipped.
+              for (const login of assigned) {
+                if (login !== newcomer && mine(login).length === 0) await createFor(login);
+              }
+            } else {
+              // Monday and Wednesday sweep, or a manual run.
+              for (const login of assigned) {
+                const own = mine(login);
+                if (own.length > 0 && own.every((s) => s.state === 'closed')) {
+                  await act(`Unassign ${login} from #${guide}, onboarding finished`, () =>
+                    github.rest.issues.removeAssignees({ owner, repo, issue_number: guide, assignees: [login] }));
+                } else if (own.length === 0) {
+                  await createFor(login);
+                }
+              }
+            }
+
+            await core.summary
+              .addHeading('Onboarding')
+              .addRaw(log.length ? log.map((l) => `- ${l}`).join('\n') : 'Nothing to change.')
+              .write();
