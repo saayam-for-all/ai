@@ -5,6 +5,9 @@
 **Model Currency Check:** 31 October 2026 (Live Audit)  
 **Status:** Active  
 
+> [!NOTE]
+> **Status Update (24 November 2026):** On 23 November 2026, `gemini-2.5-flash` began returning `"no longer available to new users"`, and Saayam's Gemini key is on the free tier, which cannot be used for help requests. As a result, the Gemini fallback figures below describe the setup as measured on commit `271a402`, not a fallback configuration we can currently run. The Groq figures still hold: the 23 November burst test measured **~4,600 tokens per help request**.
+
 ---
 
 ## 1. Executive Summary
@@ -222,7 +225,7 @@ Operational inputs requiring cross-team coordination:
 | Gap | Responsible Team / Reference | Current Status / Details |
 | :--- | :--- | :--- |
 | **Requests per User per Month** | Product & Request Teams | Tracked with a placeholder of **1.0 request/user/month** pending user analytics. |
-| **AWS Lambda Configurations** | DevOps / AWS Cloud Administrator | Mustakim recorded live AWS Console readings on #153 (9 Sep 2026) and updated `Predict Category` in late Sep 2026:<br>• `Predict Category`: 512 MB, 10 s *(updated late Sep 2026)*<br>• `Generate Subject`: 128 MB, 30 s *(9 Sep 2026)*<br>• `Generate Answer`: 128 MB, 120 s *(9 Sep 2026)*<br>• `Search Orgs`: 512 MB, 30 s *(9 Sep 2026)*<br>• `Emergency Contacts`: 128 MB, 3 s *(9 Sep 2026)*<br>*Status:* Readings documented; formal DevOps re-confirmation pending. |
+| **AWS Lambda Configurations** | DevOps / AWS Cloud Administrator | Mustakim recorded live AWS Console readings on #153 (9 Sep 2026), updated `Predict Category` in late Sep 2026, and raised `Generate Answer` on 22 Nov 2026:<br>• `Predict Category`: 512 MB, 10 s *(updated late Sep 2026)*<br>• `Generate Subject`: 128 MB, 30 s *(9 Sep 2026)*<br>• `Generate Answer`: 512 MB, 120 s *(updated 22 Nov 2026)*<br>• `Search Orgs`: 512 MB, 30 s *(9 Sep 2026)*<br>• `Emergency Contacts`: 128 MB, 3 s *(9 Sep 2026)*<br>*Status:* Readings documented; formal DevOps re-confirmation pending. |
 | **Provider Billing Tiers & Nonprofit Pricing** | DevOps / Account Administrator | Investigated in weekly AI meetings (Nov 2025; Saurabh's LLM comparison sheet with nonprofit pricing). Status: confirming whether educational/nonprofit grant credits are currently applied to Groq and Google accounts. |
 
 ---
