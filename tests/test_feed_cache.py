@@ -127,6 +127,15 @@ def test_the_pause_after_a_failure_is_per_key(clock):
     assert cache.get("b", _Feed(["for b"])).value == ["for b"]
 
 
+def test_a_request_that_ran_out_of_time_does_not_pause_the_feed(clock):
+    """The feed never had its full time, so the next caller asks it."""
+    cache, feed = _cache(), _Feed(feed_cache.OutOfTime("cut off"), ["answered"])
+    with pytest.raises(feed_cache.OutOfTime):
+        cache.get("k", feed)
+    assert cache.get("k", feed).value == ["answered"]
+    assert feed.calls == 2
+
+
 # -------------------------------------------------------------------------
 # Older answers standing in
 # -------------------------------------------------------------------------
@@ -138,6 +147,16 @@ def test_an_older_answer_stands_in_when_the_feed_fails(clock):
     clock.advance(minutes=20)
     answer = cache.get("k", feed)
     assert (answer.value, answer.fetched_at, answer.stale) == (["floods"], T0, True)
+
+
+def test_an_older_answer_stands_in_when_the_request_runs_out_of_time(clock):
+    """Marked stale, so it can report an event but never back a `false`."""
+    cache, feed = _cache(stale_seconds=3600), _Feed(["floods"], feed_cache.OutOfTime("cut off"), ["new"])
+    cache.get("k", feed)
+    clock.advance(minutes=20)
+    answer = cache.get("k", feed)
+    assert (answer.value, answer.fetched_at, answer.stale) == (["floods"], T0, True)
+    assert cache.get("k", feed).value == ["new"]
 
 
 def test_during_the_pause_an_older_answer_stands_in_at_once(clock):

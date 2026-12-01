@@ -934,6 +934,43 @@ twice.
 
 These durations are first-pass values **awaiting review**.
 
+#### One time limit per request
+
+API Gateway gives up on a request after 29 seconds, and Lambda kills one that
+passes the function's timeout. Either way the caller gets an error that is
+not ours. So each request has one limit for all its feeds
+(`services/deadline.py`), and a slow feed ends in
+`502 DISASTER_CHECK_UNAVAILABLE`.
+
+| What | Value | Where |
+| --- | --- | --- |
+| One request, all feeds together | 20 seconds, or 1 second less than the Lambda has left, whichever is shorter | `REQUEST_SECONDS`, `RESERVE_SECONDS` |
+| One request to one feed | 8 seconds for the whole answer | `TIMEOUT_SECONDS` in each adapter |
+| Least time left for a feed to be asked at all | 0.5 seconds | `MIN_ATTEMPT_SECONDS` |
+
+- **Running out of time is never an all-clear.** A feed that did not answer
+  in time is `unavailable`, or `stale` if an earlier GDACS answer can stand
+  in. Either way, events already found are reported, and with nothing found
+  the answer is the `502`.
+- **The 8 seconds cover the whole answer**: the name lookup, the connection,
+  the headers and the body. `urlopen`'s own timeout starts again with every
+  piece that arrives. Measured against a local server sending one byte a
+  second, three feeds held a request for 120 seconds before this limit, and
+  20 seconds with it.
+- **A feed that was cut short is not paused.** The one-minute pause after a
+  failure is for a feed that had its full 8 seconds. One that did not, because
+  another feed used the time up, is asked again by the next request, which
+  also has the answers that did arrive, from the cache. So `retryable` holds
+  at once, not in a minute.
+- **A cached answer needs no time**, and is used even with none left.
+- The limit applies to anything the handler runs, so the news path (part 4)
+  and the cross-check (part 5) can read what is left with
+  `deadline.remaining()`, and can set a shorter limit of their own with
+  `deadline.limit(seconds)`. The cross-check's own 12 seconds do not fit on
+  top of a full 20: the two together pass 29.
+
+These values are first-pass and **awaiting review**.
+
 #### Still to build
 
 The rest of [#191](https://github.com/saayam-for-all/ai/issues/191), as
@@ -943,7 +980,7 @@ tracked there. Each part is its own pull request.
 | ---: | --- | --- |
 | 4 | The news-snippet query | A first draft for earthquakes is open in #238 |
 | 5 | The LLM cross-check, and `unverified` | |
-| 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and an overall deadline per request, so that a slow feed gives `502` rather than the gateway's `504` |
+| 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and **a function timeout of about 30 s**, since Lambda's default of 3 s leaves a request 2 s for every feed. The overall deadline per request is done (see One time limit per request) |
 | 8 | Polygons and corroboration | Simplifying published areas is done (see Smaller zones). Still open: merging the same event reported twice, which no feed was seen doing (no repeated ID in 196 live earthquakes, 13 Orange and Red floods or 58 fires in November 2026), so it waits for a second source per event type; and, if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
 | 9 | Hand-off to Geospatial | Volunteer and victim searches use `impact_zone` when `boundary_source` is `authoritative`, never the fallback circle |
 | 10 | Monitoring | |
@@ -962,17 +999,18 @@ tracked there. Each part is its own pull request.
   affected area, measured in October 2026, and over 20 s while it was
   overloaded. With caching, only the first request in 15 minutes waits for
   it, per running Lambda. The first request after a cold start still does.
-- **The time budget behind API Gateway (part 7).** The feeds are asked one
-  after another: USGS, the flood list, the wildfire list, then the area of
-  each nearby flood or fire not yet cached. The 8-second limit applies to
-  each wait for data, not to a whole request, because that is how
-  `urlopen`'s `timeout` works, so an answer that keeps trickling in can take
-  longer. A check that waits on several of them, as the first one after a
-  cold start can, may pass API Gateway's 29-second integration timeout, and
-  the caller then gets the gateway's `504` instead of
-  `502 DISASTER_CHECK_UNAVAILABLE`. The two GDACS feeds keep separate pauses
-  after a failure, so while GDACS is down each waits out its own timeout.
-  Part 7 should give each request an overall deadline.
+- The feeds are asked one after another: USGS, the flood list and the area
+  of each nearby flood not yet cached, then the same for wildfires. A slow
+  one uses up time the others needed. The two GDACS feeds keep separate
+  pauses after a failure, so while GDACS is down each waits out its own
+  timeout.
+- The time limit covers waiting for feeds. Work on an answer that has arrived
+  is not interrupted, such as simplifying an area: up to 0.64 s each,
+  measured locally in November 2026, and longer on a small Lambda. The 9
+  seconds between the limit and API Gateway's are for that and for a cold
+  start, which API Gateway counts and the Lambda's remaining time does not.
+- A request to a feed that is given up on cannot be stopped, only ignored.
+  Its thread ends when the feed stops sending, or goes quiet for 8 seconds.
 - One answer is shared worldwide, so one event in it that cannot be read
   makes that feed unavailable for every caller, not only those near it. That
   fails safe, as a `502`, and USGS and GDACS answers are well-formed in
@@ -1024,7 +1062,9 @@ example to copy for a feed that gives a point and a magnitude, and
 publishes a boundary: an event that
 carries an `area` (a GeoJSON Polygon or MultiPolygon) is matched and drawn by
 that area. `fetch_events` must raise when the feed cannot be read; an empty
-list means the feed was asked and listed nothing. Every event's `severity`
+list means the feed was asked and listed nothing. Ask the feed through
+`deadline.read`, which keeps to the request's time limit, and let its
+`feed_cache.OutOfTime` through. Every event's `severity`
 must be one of `minor`, `moderate`, `severe` or `extreme`. A feed that
 returns anything else, such as CAP's `Unknown`, is treated as unavailable.
 
@@ -1032,14 +1072,15 @@ returns anything else, such as CAP's `Unknown`, is treated as unavailable.
 
 | File | Proves |
 | --- | --- |
-| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale; a `news_snippet` is a `501`; the body is an object on every path. |
+| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale, and a request that runs out of time, whose retry finishes at once; a hung feed is answered before the function is killed; a `news_snippet` is a `501`; the body is an object on every path. |
 | `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation. |
 | `test_usgs_earthquakes.py` | The worldwide query sent to USGS; the recorded payload becomes events with latitude and longitude the right way round; events before the window are left out; one answer is shared for a minute and never stands in once USGS is down; an unreachable feed, an unreadable answer, or an event with a NaN or out-of-range magnitude or position raises rather than returning an empty list. |
 | `test_gdacs_floods.py` | The queries sent to GDACS; the recorded India flood becomes an event with its affected area; `204` means no floods; a full page, a geometry answered for another event, a missing affected area, or an unreadable flood raises rather than returning an empty list. |
 | `test_gdacs_wildfires.py` | The queries sent to GDACS, with `polygontype=area` for the burned area; the recorded Los Angeles fires become events with their burned areas, holes filled; a fire counts while GDACS marks it as burning, and until the end of its last day; a burning fire that eased to Green is still reported at its own level, and a stopped one is not; `204` means no fires; a full page, a flood listed as a fire, geometry for another fire or update, a missing burned area, a later ring that is not inside the first, or an unreadable fire raises rather than returning an empty list; the point-in-ring test agrees with `geometry.distance_to_area_km` across the recorded outlines; errors name the fire and the request that failed; a new update of a fire never reuses the older update's area; a request made as midnight passed asks for the list once. |
 | `test_area_simplification.py` | The smaller copy of a published area, on every recorded flood and burned area: every position and edge midpoint of the area is inside it, it reaches no more than 0.5 km beyond it, no edge it adds is longer than 20 km, and no edge of it crosses or touches another unless the area's did; it keeps every polygon, ring and ring direction; a convex outline is covered from outside, a hole only shrinks, a bay is not closed over an island in it, rings side by side are not drawn across each other; a ring that crosses itself, runs out and back, or has no area is kept as it is, or only its small loops are; a corner rounding would pull inside is not used; a failure to simplify sends the area as published. |
 | `test_geometry.py` | Distance to a published area: zero inside, to the nearest edge outside, holes counted as outside, the antimeridian measured the short way, checked against the 11,568 vertices of the recorded India flood. |
-| `test_feed_cache.py` | The cache: fresh answers reused, failed ones never stored, an earlier answer standing in only inside its limit and marked stale, the pause after a failure, the clock going backwards, the size limit, and that the suite empties every cache before each test. |
+| `test_deadline.py` | The time limit: a feed that hangs while connecting or in its body is given up on after its own timeout, or sooner when the request runs out of time; a feed is not asked with no time left; one cut short is not paused and one that had its full time is; a failure reaches the request that asked, unchanged; the limit follows the Lambda's remaining time and leaves nothing behind for the next request. |
+| `test_feed_cache.py` | The cache: fresh answers reused, failed ones never stored, an earlier answer standing in only inside its limit and marked stale, the pause after a failure, no pause for a request that ran out of time, the clock going backwards, the size limit, and that the suite empties every cache before each test. |
 
 The fixtures are in `tests/fixtures/usgs/` and `tests/fixtures/gdacs/`. No
 test in the default run calls either feed.
