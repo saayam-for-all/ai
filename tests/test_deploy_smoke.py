@@ -69,6 +69,13 @@ def test_a_failure_names_the_sample_and_does_not_stop_the_others():
     assert len(results) == len(SAMPLES)
 
 
+@pytest.mark.parametrize("expected", [None, 503, 500])
+def test_a_server_error_fails_even_when_the_sample_expects_it(expected):
+    sample = {"name": "n", "service": "predict_category",
+              "expect": {} if expected is None else {"status": expected}}
+    assert smoke.check(sample, 503, {}) == ["status 503"]
+
+
 # --- targets -----------------------------------------------------------------
 
 def test_targets_parse_from_service_equals_function():

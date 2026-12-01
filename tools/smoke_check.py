@@ -118,10 +118,12 @@ def check(sample, status, body, function_error=None):
     wanted = expect.get("status")
     if not isinstance(status, int):
         reasons.append("no statusCode in the response")
+    elif status >= 500:
+        # A server error fails whatever the sample expects: a sample that
+        # expects a 5xx would let an unavailable function pass (#246, Task B).
+        reasons.append(f"status {status}")
     elif wanted is not None and status != wanted:
         reasons.append(f"status {status}, expected {wanted}")
-    elif wanted is None and status >= 500:
-        reasons.append(f"status {status}")
     keys = expect.get("body_keys", [])
     if keys:
         if not isinstance(body, dict):

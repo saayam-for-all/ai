@@ -30,7 +30,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
-| [`tests/test_deploy_smoke.py`](../../tests/test_deploy_smoke.py) | Unit | #246 | `tools/smoke_check.py --target, deploy workflow smoke job` | 17 |
+| [`tests/test_deploy_smoke.py`](../../tests/test_deploy_smoke.py) | Unit | #246 | `tools/smoke_check.py --target, deploy workflow smoke job` | 20 |
 | [`tests/test_deploy_verification.py`](../../tests/test_deploy_verification.py) | Integration | #246 | `.github/scripts/verify_lambda_hashes.sh, deploy workflow verify job` | 12 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -51,7 +51,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
-| | | | **Total** | **781** |
+| | | | **Total** | **784** |
 
 ## Every test
 
@@ -156,7 +156,7 @@ Guard against the utils/client.py import regression that broke dev.
 
 ### `test_deploy_smoke.py`
 
-*Unit · issue #246 · 17 tests*
+*Unit · issue #246 · 20 tests*
 
 Post-deploy smoke test of the five `dev` functions - issue #246, Task B.
 
@@ -165,6 +165,7 @@ Post-deploy smoke test of the five `dev` functions - issue #246, Task B.
 | `test_each_sample_goes_to_the_function_for_its_service` | Each sample goes to the function for its service. |
 | `test_a_single_function_still_receives_every_sample` | A single function still receives every sample. |
 | `test_a_failure_names_the_sample_and_does_not_stop_the_others` | A failure names the sample and does not stop the others. |
+| `test_a_server_error_fails_even_when_the_sample_expects_it` | A server error fails even when the sample expects it. |
 | `test_targets_parse_from_service_equals_function` | Targets parse from service equals function. |
 | `test_a_malformed_or_empty_target_is_an_error` | A malformed or empty target is an error. |
 | `test_a_service_given_twice_is_an_error` | A service given twice is an error. |
@@ -177,7 +178,7 @@ Post-deploy smoke test of the five `dev` functions - issue #246, Task B.
 | `test_the_workflow_targets_cover_exactly_the_sampled_services` | The workflow targets cover exactly the sampled services. |
 | `test_smoke_runs_only_after_verify_has_passed` | Smoke runs only after verify has passed. |
 
-> 14 test functions expand to 17 cases through parametrisation.
+> 15 test functions expand to 20 cases through parametrisation.
 
 ### `test_deploy_verification.py`
 
