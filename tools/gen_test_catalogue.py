@@ -44,6 +44,10 @@ FILE_META = {
     "test_org_search_contract.py": ("#170", "utils/search_orgs.py"),
     "test_client_imports.py": ("#154", "utils/client.py"),
     "test_classification_resilience.py": ("-", "services/classification_service.py"),
+    "test_skill_suggestion.py": ("#216", "services/skill_suggestion_service.py"),
+    "test_skill_eval_scoring.py": ("#216", "tools/skill_eval_scoring.py"),
+    "test_skill_eval_dataset.py": ("#216", "docs/metrics/volunteer_skills_eval_set.json"),
+    "test_classification_privacy.py": ("#216", "utils/model_fallback.py failover reasons, predict_category 500"),
     "test_subject_generator.py": ("-", "utils/subject_generator.py"),
     "test_emergency_s3_reader.py": ("#334", "services/emergency.py S3 reader"),
     "test_emergency_logging.py": ("#146", "services/emergency.py logging"),
@@ -51,6 +55,7 @@ FILE_META = {
     "test_token_usage.py": ("#159", "utils/token_usage.py"),
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
+    "test_gardening_category.py": ("#217", "services/classification_service.py"),
 }
 
 HEADER = """# Test catalogue
