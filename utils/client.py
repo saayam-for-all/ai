@@ -4,7 +4,6 @@ Keys and provider SDKs are loaded on first use, not at import; call the accessor
 from functools import lru_cache
 import importlib
 import logging
-import os
 import sys
 import time
 
@@ -37,12 +36,8 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-# Parameter Store names of the provider keys. The deployed functions use the
-# defaults. The test function sets GROQ_PARAM_NAME to its own test-only key and
-# GEMINI_PARAM_NAME to an empty string, so it runs Groq-only and never asks for
-# a key its role cannot read (#252). An empty name skips that provider.
-GROQ_PARAM = os.environ.get("GROQ_PARAM_NAME", "/dev/saayam/GenAI/groq/key")
-GEMINI_PARAM = os.environ.get("GEMINI_PARAM_NAME", "/dev/saayam/GenAI/gemini/key")
+GROQ_PARAM = "/dev/saayam/GenAI/groq/key"
+GEMINI_PARAM = "/dev/saayam/GenAI/gemini/key"
 
 # Legacy defaults for get_groq_llm() / get_gemini_llm().
 GROQ_MODEL = "openai/gpt-oss-20b"
@@ -72,13 +67,11 @@ def _print_key_status(groq_key, gemini_key):
 # lru_cache doesn't cache a call that raised, so failed reads aren't cached.
 @lru_cache(maxsize=1)
 def _fetch_keys() -> tuple[str | None, str | None]:
-    """Read the configured keys from SSM; raises on failure. An empty name is skipped."""
-    names = [n for n in (GROQ_PARAM, GEMINI_PARAM) if n]
-    params = {}
-    if names:
-        ssm = boto3.client("ssm", config=_SSM_CONFIG)
-        response = ssm.get_parameters(Names=names, WithDecryption=True)
-        params = {p["Name"]: p["Value"] for p in response.get("Parameters", [])}
+    """Read both provider keys from SSM; raises on failure."""
+    names = [GROQ_PARAM, GEMINI_PARAM]
+    ssm = boto3.client("ssm", config=_SSM_CONFIG)
+    response = ssm.get_parameters(Names=names, WithDecryption=True)
+    params = {p["Name"]: p["Value"] for p in response.get("Parameters", [])}
 
     missing = [n for n in names if n not in params]
     if missing:
@@ -89,21 +82,9 @@ def _fetch_keys() -> tuple[str | None, str | None]:
     return keys
 
 
-def _with_local_keys(groq_key, gemini_key) -> tuple[str | None, str | None]:
-    """Off Lambda, SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from the environment."""
-    if (
-        os.getenv("SAAYAM_LOCAL_MODEL_KEYS") == "1"
-        and not os.getenv("AWS_LAMBDA_FUNCTION_NAME")
-        and not os.getenv("AWS_EXECUTION_ENV")
-    ):
-        groq_key = groq_key or os.getenv("GROQ_API_KEY")
-        gemini_key = gemini_key or os.getenv("GEMINI_API_KEY")
-    return groq_key, gemini_key
-
-
 def _load_keys() -> tuple[str | None, str | None]:
     """Return (groq_key, gemini_key), or (None, None) if SSM is failing."""
-    return _with_local_keys(*_load_ssm_keys())
+    return _load_ssm_keys()
 
 
 def _load_ssm_keys() -> tuple[str | None, str | None]:
