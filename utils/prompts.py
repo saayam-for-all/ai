@@ -15,7 +15,7 @@ NOT_SPECIFIED = "not specified"
 # 5. {location_instruction}
 # 6. {gender_instruction}
 # 7. {age_instruction}
-# 8. Include relevant emergency phone numbers when applicable (location-specific if available, otherwise general emergency numbers like 911 for US, 112 for EU, etc.)
+# 8. Never state an emergency number; point to local emergency services and the Emergency Contacts page (#258)
 # 9. Do NOT ask follow-up questions
 # 10. Do NOT include disclaimers about category mismatch
 # 11. Be direct, helpful, and solution-focused"""
@@ -398,7 +398,7 @@ def get_conversational_prompt(category: str, subject: str, location: str = "", g
 # 5. {location_instruction}
 # 6. {gender_instruction}
 # 7. {age_instruction}
-# 8. Include relevant emergency phone numbers when applicable (location-specific if available, otherwise general emergency numbers like 911 for US, 112 for EU, etc.)
+# 8. Never state an emergency number; point to local emergency services and the Emergency Contacts page (#258)
 # 9. MAINTAIN CONVERSATION CONTEXT - reference previous messages when relevant
 # 10. Be conversational and natural - respond to follow-up questions based on context
 # 11. If the user asks clarifying questions, answer them directly using the conversation history
