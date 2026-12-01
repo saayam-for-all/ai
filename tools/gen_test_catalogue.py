@@ -57,6 +57,7 @@ FILE_META = {
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_provider_key_settings.py": ("#252", "utils/client.py key names"),
     "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
+    "test_deploy_smoke.py": ("#246", "tools/smoke_check.py --target, deploy workflow smoke job"),
     "test_deploy_verification.py": ("#246", ".github/scripts/verify_lambda_hashes.sh, deploy workflow verify job"),
 }
 

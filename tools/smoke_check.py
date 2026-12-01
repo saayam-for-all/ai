@@ -21,6 +21,16 @@ fields the response body must have.
 
 Usage:
     python tools/smoke_check.py --function ai-app-test --fixtures tests/smoke
+
+`dev` runs one function per service instead of one for all of them (#246). Name
+each with --target, and every sample goes to the function for its service:
+
+    python tools/smoke_check.py --fixtures tests/smoke \\
+        --target predict_category=<arn> --target generate_subject=<arn> ...
+
+With --target, a sample whose service has no target, or a target no sample
+reaches, stops the run before anything is sent: either would let a function go
+untested while the run still passed.
 """
 import argparse
 import json
@@ -130,13 +140,45 @@ def preview(body):
     return text if len(text) <= BODY_PREVIEW else text[:BODY_PREVIEW] + "..."
 
 
+def parse_targets(specs):
+    """{service: function} from "service=function" strings. A malformed one is an error."""
+    targets = {}
+    for spec in specs or []:
+        service, sep, function = spec.partition("=")
+        service, function = service.strip().lower(), function.strip()
+        if not sep or not service:
+            raise ValueError(f'--target {spec!r}: expected "service=function"')
+        if not function:
+            # An empty ARN secret looks like this, and must not pass as "nothing to test".
+            raise ValueError(f"--target for {service} has no function name (is its ARN secret empty?)")
+        if service in targets:
+            raise ValueError(f"--target {service} is given twice")
+        targets[service] = function
+    return targets
+
+
+def coverage_problems(samples, targets):
+    """Why the samples and targets do not line up one to one; empty when they do."""
+    sampled = {s["service"] for s in samples}
+    problems = [f'no --target for service "{s}" (needed by {", ".join(x["file"] for x in samples if x["service"] == s)})'
+                for s in sorted(sampled - set(targets))]
+    problems += [f'--target "{s}" has no sample in the fixtures, so it would never be invoked'
+                 for s in sorted(set(targets) - sampled)]
+    return problems
+
+
 def run(function_name, samples, invoke):
-    """Send every sample through `invoke(function_name, event)`; one result per sample."""
+    """Send every sample through `invoke(function, event)`; one result per sample.
+
+    `function_name` is one function for every sample, or a {service: function}
+    mapping that sends each sample to the function for its service.
+    """
     results = []
     for sample in samples:
         started = time.monotonic()
+        target = function_name[sample["service"]] if isinstance(function_name, dict) else function_name
         try:
-            payload, function_error = invoke(function_name, build_event(sample))
+            payload, function_error = invoke(target, build_event(sample))
             status, body = parse_response(payload)
             reasons = check(sample, status, body, function_error)
         except Exception as e:   # the call itself failed: record it and carry on
@@ -197,7 +239,10 @@ def lambda_invoker(region):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Send the sample requests to a deployed function.")
-    parser.add_argument("--function", required=True, help="function name, for example ai-app-test")
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--function", help="one function for every sample, for example ai-app-test")
+    where.add_argument("--target", action="append", metavar="SERVICE=FUNCTION",
+                       help="the function for one service; repeat once per service")
     parser.add_argument("--fixtures", default="tests/smoke", help="folder of sample request files")
     parser.add_argument("--region", default=os.environ.get("AWS_REGION", "us-east-1"))
     args = parser.parse_args(argv)
@@ -206,7 +251,19 @@ def main(argv=None):
     if not samples:
         print(f"No sample requests in {args.fixtures}.")
         return 1
-    results = run(args.function, samples, lambda_invoker(args.region))
+    destination = args.function
+    if args.target:
+        try:
+            destination = parse_targets(args.target)
+        except ValueError as e:
+            print(f"::error::{e}")
+            return 1
+        problems = coverage_problems(samples, destination)
+        if problems:
+            for p in problems:
+                print(f"::error::{p}")
+            return 1
+    results = run(destination, samples, lambda_invoker(args.region))
     passed = report(results, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
     return 0 if passed else 1
 

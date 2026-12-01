@@ -213,3 +213,55 @@ jobs:
             "Generate Answer=$GEN_ANS_AWS_LAMBDA_ARN" \
             "Emergency Contacts=$EMR_CON_AWS_LAMBDA_ARN" \
             "More Organizations=$MORE_ORG_LAMBDA_ARN"
+  smoke:
+    # Invoke every target once with a sample request from tests/smoke/ and fail
+    # on a server error or a response missing its documented fields (issue #246,
+    # Task B). A package that deploys cleanly but fails on import passes verify
+    # and fails here.
+    name: Smoke test every target
+    needs: verify
+    # Only once verify has shown all five run this build: smoke testing a mix of
+    # builds would not say which one a failure belongs to.
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+            tests/smoke
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_AI_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.AWS_AI_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Send one sample per service to its function
+        # One --target per deploy matrix row, keyed by the router service that
+        # function serves. tests/test_deploy_smoke.py fails if a row is added to
+        # the matrix and not here. smoke_check.py itself fails if a sample has no
+        # target or a target has no sample, before anything is sent.
+        env:
+          PRED_CAT_AWS_LAMBDA_ARN: ${{ secrets.PRED_CAT_AWS_LAMBDA_ARN }}
+          GEN_SUB_AWS_LAMBDA_ARN: ${{ secrets.GEN_SUB_AWS_LAMBDA_ARN }}
+          GEN_ANS_AWS_LAMBDA_ARN: ${{ secrets.GEN_ANS_AWS_LAMBDA_ARN }}
+          EMR_CON_AWS_LAMBDA_ARN: ${{ secrets.EMR_CON_AWS_LAMBDA_ARN }}
+          MORE_ORG_LAMBDA_ARN: ${{ secrets.MORE_ORG_LAMBDA_ARN }}
+        run: |
+          python -m pip install --quiet boto3
+          python tools/smoke_check.py --fixtures tests/smoke \
+            --target "predict_category=$PRED_CAT_AWS_LAMBDA_ARN" \
+            --target "generate_subject=$GEN_SUB_AWS_LAMBDA_ARN" \
+            --target "generate_answer=$GEN_ANS_AWS_LAMBDA_ARN" \
+            --target "emergency_contacts=$EMR_CON_AWS_LAMBDA_ARN" \
+            --target "search_orgs=$MORE_ORG_LAMBDA_ARN"
