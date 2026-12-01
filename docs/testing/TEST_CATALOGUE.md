@@ -26,29 +26,43 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
+| [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
-| [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
+| [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
-| [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 94 |
+| [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 96 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
+| [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
+| [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
+| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
+| [`tests/test_memory_controls.py`](../../tests/test_memory_controls.py) | Integration | #197 | `local_memory_controls_handler` | 5 |
+| [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
+| [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
+| [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
-| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
+| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
+| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `utils/prompts.py` | 1 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `utils/prompts.py answer prompts` | 17 |
+| [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
+| [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
+| [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
+| [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
-| | | | **Total** | **743** |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
+| | | | **Total** | **894** |
 
 ## Every test
 
@@ -82,6 +96,19 @@ What the model is actually asked, turn by turn - issue #183.
 | `test_location_gender_and_age_still_reach_the_system_prompt` | Location gender and age still reach the system prompt. |
 
 > 20 test functions expand to 24 cases through parametrisation.
+
+### `test_answer_memory.py`
+
+*Unit · issue #197 · 4 tests*
+
+Tests for memory-aware answer generation.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_memory_reaches_answer_prompt` | Memory reaches answer prompt. |
+| `test_no_memory_preserves_existing_message_flow` | No memory preserves existing message flow. |
+| `test_oversized_memory_is_rejected` | Oversized memory is rejected. |
+| `test_wrapper_forwards_memory` | Wrapper forwards memory. |
 
 ### `test_classification_privacy.py`
 
@@ -123,7 +150,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 9 tests*
+*Unit · issue #193 · 12 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -132,23 +159,27 @@ Unit tests for target-aware LangChain client construction.
 | `test_groq_factory_uses_the_target_model_temperature_and_credentials` | Groq factory uses the target model temperature and credentials. |
 | `test_groq_factory_omits_unconfigured_reasoning_effort` | Groq factory omits unconfigured reasoning effort. |
 | `test_gemini_factory_uses_the_target_model_temperature_and_credentials` | Gemini factory uses the target model temperature and credentials. |
+| `test_factory_reuses_cached_model_for_same_configuration` | Factory reuses cached model for same configuration. |
+| `test_factory_does_not_reuse_model_for_different_configuration` | Factory does not reuse model for different configuration. |
 | `test_factory_rejects_a_target_whose_provider_has_no_key` | Factory rejects a target whose provider has no key. |
 | `test_factory_rejects_an_unsupported_provider` | Factory rejects an unsupported provider. |
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
-| `test_shared_groq_model_is_built_with_low_reasoning_effort` | groq_llm serves subject and answer generation; it must request low effort. |
+| `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
+| `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
 
-> 8 test functions expand to 9 cases through parametrisation.
+> 11 test functions expand to 12 cases through parametrisation.
 
 ### `test_client_imports.py`
 
-*Integration · issue #154 · 2 tests*
+*Integration · issue #154 · 3 tests*
 
 Guard against the utils/client.py import regression that broke dev.
 
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_client_exports_all_required_names` | Client exports all required names. |
+| `test_client_no_longer_exports_import_time_names` | Client no longer exports import time names. |
 | `test_core_modules_import` | Core modules import. |
 
 ### `test_emergency_dataset.py`
@@ -258,7 +289,7 @@ location_source and display_location in the Emergency Contacts response.
 
 ### `test_emergency_logging.py`
 
-*Unit · issue #146 · 94 tests*
+*Unit · issue #146 · 96 tests*
 
 Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 
@@ -287,6 +318,7 @@ Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 | `test_a_handler_failure_logs_its_traceback_as_one_record` | Logged, not printed: Lambda splits printed output into one event per line, while a logged record, traceback included, stays one event with the request ID. |
 | `test_an_invalid_caller_ip_is_logged_without_the_value` | An invalid caller ip is logged without the value. |
 | `test_unusable_coordinates_are_logged` | Unusable coordinates are logged. |
+| `test_a_coordinate_too_large_for_a_float_is_ignored_not_a_500` | JSON allows an integer of any length, and float() cannot hold one with 400 digits. It used to escape `_coarse()` and `_reverse_geocode()` as an OverflowError and turn the request into a 500 (follow-up to #229). Now it is an unusable coordinate like any other, and the IP answers. |
 | `test_a_404_logs_why` | A 404 logs why. |
 | `test_an_unexpected_error_is_logged_with_its_traceback` | An unexpected error is logged with its traceback. |
 | `test_the_handler_never_logs_the_login_token` | The handler never logs the login token. |
@@ -300,7 +332,7 @@ Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 | `test_a_refused_connection_is_a_network_error` | A refused connection is a network error. |
 | `test_location_description_skips_empty_parts` | Location description skips empty parts. |
 
-> 35 test functions expand to 94 cases through parametrisation.
+> 36 test functions expand to 96 cases through parametrisation.
 
 ### `test_emergency_s3_reader.py`
 
@@ -328,6 +360,29 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 | `test_s3_is_used_as_is_when_no_bundled_copy_is_packaged` | Without a bundled copy there is nothing to compare against. |
 
 > 16 test functions expand to 23 cases through parametrisation.
+
+### `test_gardening_category.py`
+
+*Unit · issue #217 · 15 tests*
+
+Guards issue #217: "Need help gardening" must reach 3.3.5 GARDEN, not General.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_garden_description_matches_category_name` | Garden description matches category name. |
+| `test_gardening_hint_routes_to_the_most_specific_available_category` | Gardening hint routes to the most specific available category. |
+| `test_ranked_prompt_includes_gardening_hint` | Ranked prompt includes gardening hint. |
+| `test_leaf_results_deduplicate_and_exclude_parent_categories` | Leaf results deduplicate and exclude parent categories. |
+| `test_general_is_returned_once_only_when_no_specific_result_exists` | General is returned once only when no specific result exists. |
+| `test_general_is_omitted_when_a_specific_category_exists` | General is omitted when a specific category exists. |
+| `test_gardening_hint_is_absent_when_garden_path_is_not_a_candidate` | Gardening hint is absent when garden path is not a candidate. |
+| `test_walk_descends_past_general_when_a_specific_path_is_offered` | Walk descends past general when a specific path is offered. |
+| `test_walk_keeps_general_when_specific_alternative_is_below_threshold` | Walk keeps general when specific alternative is below threshold. |
+| `test_walk_accepts_specific_top_choice_regardless_of_confidence` | Walk accepts specific top choice regardless of confidence. |
+| `test_walk_keeps_general_when_alternatives_are_below_threshold` | Walk keeps general when alternatives are below threshold. |
+| `test_walk_keeps_general_when_it_is_the_only_option` | Walk keeps general when it is the only option. |
+
+> 12 test functions expand to 15 cases through parametrisation.
 
 ### `test_generate_answer.py`
 
@@ -398,6 +453,116 @@ Cross-service blast radius at import time - issue #171.
 
 > 3 test functions expand to 4 cases through parametrisation.
 
+### `test_lambda_session_memory.py`
+
+*Integration · issue #197 · 11 tests*
+
+Test the local session-memory integration in the Lambda handler.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_memory_is_disabled_by_default` | Memory is disabled by default. |
+| `test_lambda_restores_sqlite_session_memory` | Lambda restores sqlite session memory. |
+| `test_different_session_does_not_inherit_memory` | Different session does not inherit memory. |
+| `test_value_error_from_answer_generation_is_not_a_bad_request` | Value error from answer generation is not a bad request. |
+| `test_invalid_session_id_is_still_a_bad_request` | Invalid session id is still a bad request. |
+| `test_memory_config_error_answers_without_memory` | Memory config error answers without memory. |
+| `test_version_conflict_answers_without_memory` | Version conflict answers without memory. |
+| `test_deleted_session_is_gone_not_bad_request` | Deleted session is gone not bad request. |
+| `test_memory_modules_are_not_imported_when_demo_is_off` | Production must not load, or depend on, the demo's memory code. |
+| `test_oversized_history_answers_without_memory` | Past 500 messages the chat loses memory, not its answers. |
+| `test_restarted_history_answers_without_the_old_memory` | A transcript restarted under the same session_id is still answered. |
+
+### `test_lazy_provider_keys.py`
+
+*Unit · issue #237 · 24 tests*
+
+Provider keys load from SSM on first use, not at import (#237). Successful reads are cached; failed reads back off, then retry.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cold_start_and_emergency_contacts_never_create_an_ssm_client` | Cold start and emergency contacts never create an ssm client. |
+| `test_emergency_contacts_does_not_load_provider_keys` | Emergency contacts does not load provider keys. |
+| `test_a_successful_read_is_cached` | A successful read is cached. |
+| `test_parameter_not_found_is_a_successful_read_and_is_cached` | Parameter not found is a successful read and is cached. |
+| `test_a_failed_read_is_not_cached_and_the_next_call_retries` | A failed read is not cached and the next call retries. |
+| `test_calls_inside_the_backoff_window_do_not_call_ssm` | Calls inside the backoff window do not call ssm. |
+| `test_a_call_29_seconds_after_a_failure_does_not_reach_ssm` | A call 29s after a failure stays inside the 30s backoff window. |
+| `test_a_retry_that_fails_again_starts_a_new_window` | A retry that fails again starts a new window. |
+| `test_ssm_client_is_created_with_short_timeouts` | Ssm client is created with short timeouts. |
+| `test_accessors_recover_once_keys_become_available` | Accessors recover once keys become available. |
+| `test_default_parameter_names_are_used_when_env_vars_are_unset` | Default parameter names are used when env vars are unset. |
+| `test_env_var_parameter_names_are_passed_to_ssm` | Env var parameter names are passed to ssm. |
+| `test_a_missing_gemini_key_is_logged_and_groq_still_works` | A missing gemini key is logged and groq still works. |
+| `test_access_denied_on_gemini_alone_still_loads_groq` | Access denied on gemini alone still loads groq. |
+| `test_access_denied_on_both_keys_is_a_failure_and_backs_off` | Access denied on both keys is a failure and backs off. |
+| `test_a_non_permission_error_during_per_key_reads_is_a_failure` | A non permission error during per key reads is a failure. |
+| `test_access_denied_on_the_only_configured_key_is_one_call_and_backs_off` | Access denied on the only configured key is one call and backs off. |
+| `test_key_found_lines_are_printed_once_per_container` | Key found lines are printed once per container. |
+| `test_accessors_return_none_without_keys` | Accessors return none without keys. |
+| `test_accessor_swallows_a_constructor_failure` | Accessor swallows a constructor failure. |
+| `test_gemini_client_accessor_swallows_a_constructor_failure` | Gemini client accessor swallows a constructor failure. |
+| `test_groq_llm_accessor_swallows_a_constructor_failure` | Groq llm accessor swallows a constructor failure. |
+| `test_gemini_llm_accessor_swallows_a_constructor_failure` | Gemini llm accessor swallows a constructor failure. |
+
+> 23 test functions expand to 24 cases through parametrisation.
+
+### `test_memory_controls.py`
+
+*Integration · issue #197 · 5 tests*
+
+Tests for local session memory controls.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_user_can_view_saved_memory` | User can view saved memory. |
+| `test_deleting_memory_invalidates_session` | Deleting memory invalidates session. |
+| `test_memory_controls_disabled_by_default` | Memory controls disabled by default. |
+| `test_invalid_session_id_is_rejected` | Invalid session id is rejected. |
+| `test_unusable_store_path_returns_503` | Unusable store path returns 503. |
+
+### `test_memory_integration.py`
+
+*Integration · issue #197 · 1 tests*
+
+Offline integration test for SQLite-backed session memory.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_complete_memory_pipeline_across_requests` | Verify rolling summary persistence across multiple requests. |
+
+### `test_memory_summarizer.py`
+
+*Unit · issue #197 · 5 tests*
+
+Offline tests for the real memory summarization adapter.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_summarizer_uses_conversation_facts` | Verify that real conversation data reaches the model adapter. |
+| `test_summarizer_uses_existing_memory` | Verify that prior memory is included in the next summary request. |
+| `test_empty_batch_does_not_call_model` | An empty batch should preserve memory without model usage. |
+| `test_groq_failure_falls_back_to_gemini` | A Groq error should allow Gemini to produce the memory. |
+| `test_overlong_summary_is_returned_not_rejected` | An overlong summary is capped by session_memory, not discarded here. |
+
+### `test_memory_validation.py`
+
+*Unit · issue #197 · 13 tests*
+
+Tests for validating conversation memory inputs.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_invalid_messages_are_removed` | Invalid messages are removed. |
+| `test_non_string_content_is_kept_as_the_prompt_keeps_it` | Non string content is kept as the prompt keeps it. |
+| `test_memory_and_prompt_normalizers_agree` | Both normalizers must keep the same messages, in the same order. |
+| `test_long_messages_are_truncated` | Long messages are truncated. |
+| `test_old_messages_are_not_discarded` | Old messages are not discarded. |
+| `test_oversized_transcript_is_rejected` | Oversized transcript is rejected. |
+| `test_session_memory_processes_normalized_history` | Verify invalid roles are excluded before summarization. |
+
+> 7 test functions expand to 13 cases through parametrisation.
+
 ### `test_model_fallback.py`
 
 *Unit · issue #193 · 24 tests*
@@ -424,7 +589,7 @@ Unit contract for the shared model fallback chain (issue #193).
 
 ### `test_org_search_contract.py`
 
-*Contract · issue #170 · 24 tests*
+*Contract · issue #170 · 25 tests*
 
 Tests for More Organizations / the Organizations tab - issue #170.
 
@@ -448,12 +613,23 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_groq_is_used_alone_when_it_succeeds` | Groq is used alone when it succeeds. |
 | `test_a_provider_returning_no_organizations_falls_through_to_the_next` | A provider returning no organizations falls through to the next. |
 | `test_an_unconfigured_provider_is_skipped_not_fatal` | An unconfigured provider is skipped not fatal. |
+| `test_with_no_groq_key_the_real_loaders_serve_gemini` | With only a Gemini key, the real loaders skip Groq and serve Gemini. |
 | `test_every_provider_failing_raises_rather_than_returning_an_empty_success` | Every provider failing raises rather than returning an empty success. |
 | `test_total_provider_failure_is_a_502_with_a_code_and_a_list` | Total provider failure is a 502 with a code and a list. |
 | `test_description_is_required` | Description is required. |
 | `test_missing_location_defaults_and_missing_subject_is_tolerated` | Missing location defaults and missing subject is tolerated. |
 | `test_category_is_passed_through_to_the_search` | Category is passed through to the search. |
 | `test_unified_router_reaches_search_orgs` | Unified router reaches search orgs. |
+
+### `test_prompt_brand_name.py`
+
+*- · issue #258 · 1 tests*
+
+Prompt brand name.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_prompts_use_correct_organization_name` | Prompts use correct organization name. |
 
 ### `test_prompt_emergency_numbers.py`
 
@@ -474,6 +650,18 @@ No answer prompt may name an emergency number - issue #258, Task A.
 | `test_urgent_categories_exist` | Urgent categories exist. |
 
 > 9 test functions expand to 17 cases through parametrisation.
+
+### `test_provider_key_settings.py`
+
+*Unit · issue #252 · 3 tests*
+
+Provider key names come from settings, so the test function can use its own key (#252).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
+| `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
+| `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
 
 ### `test_request_db_schema.py`
 
@@ -576,6 +764,58 @@ Router-level regression tests - issue #171.
 | `test_routed_emergency_can_still_ask_for_one_service` | Routing in the query string leaves the body free to name the service. |
 
 > 16 test functions expand to 34 cases through parametrisation.
+
+### `test_session_memory_corrections.py`
+
+*Integration · issue #197 · 1 tests*
+
+Regression tests for changing facts in session memory.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_corrected_schedule_survives_expiration` | Corrected schedule survives expiration. |
+
+### `test_session_memory_privacy.py`
+
+*Integration · issue #197 · 16 tests*
+
+Privacy and deletion regression tests for session memory.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_secret_not_sent_to_summarizer` | Sensitive values must not reach the memory summarizer. |
+| `test_sqlite_does_not_store_raw_transcript` | SQLite should persist summaries, not the original conversation. |
+| `test_deleted_session_cannot_be_recreated` | An old transcript must not recreate a deleted session. |
+| `test_redaction_that_lengthens_summary_does_not_stick_session` | A summary inside the cap must not leave it once secrets are redacted. |
+| `test_overlong_model_summary_is_capped_and_saved` | A 2100-char model summary is stored cut to the cap, so the cursor moves. |
+| `test_redaction_keeps_ordinary_prose_and_postal_codes` | Redaction keeps ordinary prose and postal codes. |
+| `test_redaction_removes_numeric_codes` | Redaction removes numeric codes. |
+| `test_bare_pin_label_is_redacted_even_when_it_may_be_a_postal_code` | A six-digit UPI PIN and a postal code look identical after "PIN:". |
+
+> 8 test functions expand to 16 cases through parametrisation.
+
+### `test_session_sqlite.py`
+
+*Integration · issue #197 · 21 tests*
+
+Offline tests of SQLite-backed, session-scoped summarized memory.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_summary_is_durable_but_raw_turns_are_not` | Summary is durable but raw turns are not. |
+| `test_every_turn_is_in_the_summary_or_the_prompt_window` | Every turn is in the summary or the prompt window. |
+| `test_new_session_starts_empty_and_delete_is_scoped` | New session starts empty and delete is scoped. |
+| `test_redact_secrets_before_summarizer_and_db_write` | Redact secrets before summarizer and db write. |
+| `test_editing_summarized_history_restarts_the_summary` | An edited transcript is a different conversation: summarize it afresh. |
+| `test_trimmed_history_drops_the_stale_summary` | A transcript shorter than what was summarized must not reuse it. |
+| `test_long_backlog_is_summarized_a_bounded_share_per_request` | 400 messages on a new session must not mean 76 model calls at once. |
+| `test_each_batch_is_saved_before_the_next_runs` | A failure partway through keeps the batches already summarized. |
+| `test_sqlite_optimistic_locking` | Sqlite optimistic locking. |
+| `test_expiry_removes_access_to_old_summary` | Expiry removes access to old summary. |
+| `test_deleted_session_cannot_recreate_memory` | Deleted session cannot recreate memory. |
+| `test_deletion_does_not_affect_new_session` | Deletion does not affect new session. |
+
+> 12 test functions expand to 21 cases through parametrisation.
 
 ### `test_skill_eval_dataset.py`
 
@@ -714,6 +954,27 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 > 55 test functions expand to 76 cases through parametrisation.
 
+### `test_smoke_tool.py`
+
+*Unit · issue #252 · 23 tests*
+
+The smoke test run after every deploy to `test` (#252), checked without AWS.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_samples_cover_every_routed_service` | The samples cover every routed service. |
+| `test_every_sample_reaches_the_service_it_names` | Every sample reaches the service it names. |
+| `test_the_service_goes_in_the_body_or_the_query` | The service goes in the body or the query. |
+| `test_a_malformed_sample_is_named_with_its_problem` | A malformed sample is named with its problem. |
+| `test_proxy_and_plain_responses_are_both_read` | Proxy and plain responses are both read. |
+| `test_a_failing_response_says_why` | A failing response says why. |
+| `test_a_passing_response_has_no_reasons_and_a_function_error_always_fails` | A passing response has no reasons and a function error always fails. |
+| `test_the_run_reports_every_sample_and_fails_on_any_failure` | The run reports every sample and fails on any failure. |
+| `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
+| `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
+
+> 10 test functions expand to 23 cases through parametrisation.
+
 ### `test_subject_generator.py`
 
 *Unit · issue - · 13 tests*
@@ -738,7 +999,7 @@ Unit tests for the Generate Subject service.
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 57 tests*
+*- · issue #159 · 58 tests*
 
 The shared token counter (issue #159).
 
@@ -768,7 +1029,8 @@ The shared token counter (issue #159).
 | `test_log_usage_survives_an_unserialisable_label` | Log usage survives an unserialisable label. |
 | `test_subject_generation_reports_its_usage` | Subject generation reports its usage. |
 | `test_answer_generation_reports_its_usage` | Answer generation reports its usage. |
-| `test_a_groq_failure_still_bills_the_gemini_retry` | Only successful model responses contribute recorded token usage. |
+| `test_only_successful_model_responses_are_billed` | Only successful model responses contribute recorded token usage. |
+| `test_empty_model_responses_are_billed` | Empty model responses still contribute recorded token usage. |
 | `test_organization_search_reports_its_usage` | The service that could not report usage at all before #159. |
 | `test_classification_counts_every_call_in_its_walk` | Classification is a loop, and the loop is the cost. |
 | `test_classification_usage_survives_having_no_provider` | No key configured must still return the published (results, usage) pair. |
@@ -789,4 +1051,4 @@ The shared token counter (issue #159).
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
 
-> 44 test functions expand to 57 cases through parametrisation.
+> 45 test functions expand to 58 cases through parametrisation.

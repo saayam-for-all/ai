@@ -1,9 +1,10 @@
 """
-Answer generation service using Groq with Gemini fallback.
+Answer generation service using the configured model chain.
 Python 3.14+ compatible.
 """
 
 from utils import GroqAnswerGenerationService
+
 
 def generate_ai_answer(
     category: str,
@@ -13,6 +14,7 @@ def generate_ai_answer(
     gender: str | None = None,
     age: str | None = None,
     conversation_history: list[dict[str, str]] | None = None,
+    memory_context: str | None = None,
 ) -> str:
     """Legacy function wrapper for backward compatibility."""
     service = GroqAnswerGenerationService()
@@ -24,4 +26,5 @@ def generate_ai_answer(
         gender=gender,
         age=age,
         conversation_history=conversation_history,
+        memory_context=memory_context,
     )

@@ -1,5 +1,10 @@
 # Saayam For All AI Services (AWS Lambda)
 
+> **You are on `test`, the GenAI sandbox branch.** Its code is a copy of `dev`,
+> kept in sync with it, and it deploys to its own Lambda (`ai-app-test`) so the
+> latest tech stack can be tried without touching `dev` or production. See
+> [Branches & the `test` Sandbox](#branches--the-test-sandbox) for how it works.
+
 A suite of serverless backend services built on AWS Lambda that provides context-aware AI capabilities, classification, search, and emergency contact resolution for the Saayam platform.
 
 These services run independently as separate Lambda functions or under a single unified routing Lambda function.
@@ -34,6 +39,12 @@ ai/
 │   ├── emergency.py               # Emergency contact geolocation and lookup logic
 │   ├── emergency_numbers.json     # Global emergency numbers database by country/state/city
 │   ├── classification_service.py  # Category prediction algorithms
+│   ├── session_memory.py          # Agentic memory: rolling summaries of turns past the cap
+│   ├── memory_summarizer.py       # Agentic memory: summarization through the model chain
+│   ├── sqlite_memory_store.py     # Agentic memory: local SQLite session store
+│   ├── memory_validation.py       # Agentic memory: transcript validation
+│   ├── memory_privacy.py          # Agentic memory: secret redaction
+│   ├── memory_store.py            # Agentic memory: shared VersionConflict error
 │   └── skill_suggestion_service.py # Volunteer skill suggestions (predict_category mode "volunteer_skills")
 ├── utils/
 │   ├── categories.py              # Category mappings
@@ -622,6 +633,136 @@ curl -X POST https://<api-gateway-url>/more-organizations \
 
 ---
 
+## Agentic Memory (issue #197)
+
+Generate Answer forwards only the last 20 messages of `conversation_history`
+(`MAX_HISTORY_MESSAGES`, `utils/__init__.py`), so in a long chat the earliest
+turns - often the ones that state the actual need - are silently dropped.
+Session memory summarizes turns as they leave that window and passes the
+summary to the model alongside the recent turns, so what truncation drops is
+kept.
+
+**Status: local demonstration only.** Memory runs only when
+`SAAYAM_SESSION_MEMORY_DEMO=1` is set and never inside AWS Lambda, because the
+store is a local SQLite file and Lambda instances share no disk. With the flag
+off, Generate Answer behaves exactly as documented above and does not import
+any memory module.
+
+#### How it works
+
+1. The client sends a `session_id` with `conversation_history`.
+2. Turns older than the 20-message window are summarized in batches of five
+   through the existing Groq → Gemini model chain
+   (`services/memory_summarizer.py`). At most three batches run per request,
+   each saved before the next, so a long backlog catches up over several
+   requests rather than holding one past API Gateway's timeout.
+3. The summary is capped at 2,000 characters (`MAX_SUMMARY_CHARS`) and stored
+   with the count and fingerprint of the turns it covers. The raw transcript
+   is never stored. Sessions expire after 24 hours.
+4. The answer model receives the summary as untrusted reference data, ahead
+   of the recent turns.
+
+Passwords, PINs, OTPs, API keys, card numbers and SSNs are redacted before the
+summarizer sees a turn and again before a summary is saved. Concurrent writes
+to one session are detected with an optimistic version check.
+
+#### request Payload
+```json
+{
+  "subject": "Transport assistance",
+  "description": "I need a ride.",
+  "category": "Transportation",
+  "session_id": "session-3f9c2a71",
+  "conversation_history": [
+    {"role": "user", "content": "I need transportation every Friday."}
+  ]
+}
+```
+
+`session_id` is 8-128 characters of letters, digits, `_` and `-`. Without it,
+memory is skipped. Use a new id for each new conversation.
+
+#### Status codes added by memory
+
+| Status | Meaning |
+| --- | --- |
+| 400 | `session_id` is malformed. |
+| 410 | The session was deleted. Start a new session. |
+
+Nothing else about memory can fail a request. A model outage, a write
+conflict, a locked database, a transcript over 500 messages, or a transcript
+that no longer starts with the turns already summarized (trimmed by the
+client, or restarted under the same id) all answer **without** memory. A
+restarted transcript discards the stored summary and summarizes afresh, so an
+answer is never built from a conversation the client no longer has.
+
+#### View and delete memory
+
+`local_memory_controls_handler` views or deletes a session's summary. It is
+local only and **not routed** by `lambda_handler`; it is not an authenticated
+API.
+
+```json
+{ "session_id": "session-3f9c2a71", "action": "view" }
+```
+
+`action` is `view` or `delete`. A deleted session id cannot be reused: later
+requests with it receive 410.
+
+#### Running it locally
+
+Create `.env` in the repository root (it is git-ignored):
+
+```dotenv
+GROQ_API_KEY=your_groq_key
+SAAYAM_LOCAL_MODEL_KEYS=1
+```
+
+`SAAYAM_LOCAL_MODEL_KEYS=1` lets `utils/client.py` fall back to keys from the
+environment when Parameter Store is unreachable. It is ignored inside AWS.
+Then set the flags and call the handler:
+
+```powershell
+$env:SAAYAM_SESSION_MEMORY_DEMO = "1"
+$env:SAAYAM_MEMORY_SQLITE_PATH = ".local/session_memory.db"   # optional; this is the default
+python -m pytest tests/test_lambda_session_memory.py           # offline, model mocked
+```
+
+`.local/` is git-ignored.
+
+#### Regression tests covering this feature
+
+All run offline: the summarizer and the answer model are mocked, and SQLite
+uses a temporary file.
+
+| File | Proves |
+| --- | --- |
+| `test_lambda_session_memory.py` | Memory is off by default and never imported when off; sessions are isolated; 400/410 mapping; every server-side failure answers without memory. |
+| `test_session_memory_corrections.py` | Facts the 20-message cap would drop survive in the summary, and a corrected fact replaces the old one. |
+| `test_memory_integration.py` | The complete pipeline across requests through SQLite. |
+| `test_session_sqlite.py` | Only summaries are stored; expiry; optimistic locking; restart on an edited or trimmed transcript; the per-request batch limit. |
+| `test_session_memory_privacy.py` | Secrets never reach the summarizer or the store; deleted sessions stay deleted; summaries are capped after redaction. |
+| `test_memory_validation.py` | Transcript validation, and that it keeps exactly the messages the answer service keeps. |
+| `test_memory_summarizer.py` | Model fallback and summary handling. |
+| `test_answer_memory.py` | The summary reaches the prompt as untrusted data, within the size cap. |
+| `test_memory_controls.py` | View and delete. |
+
+#### Limitations before production
+
+- **Store:** SQLite must be replaced by a store shared across Lambda instances
+  (for example DynamoDB with TTL) before the AWS gate can be lifted.
+- **Authorization:** memory is keyed by `session_id` alone. In production it
+  must also be bound to `user_id`, or anyone holding a session id can read it.
+- **Client:** the web app does not yet send `session_id`, and the More
+  Information chat stops at five questions (at most 11 messages), which never
+  reaches the 20-message window. Memory has no effect on that chat until both
+  change.
+
+See [`docs/concepts/agentic_memory_implementation.md`](docs/concepts/agentic_memory_implementation.md)
+for the design and the evaluation results.
+
+---
+
 ## Testing
 
 The suite is hermetic: no API keys, no AWS credentials, and no network access.
@@ -656,6 +797,66 @@ cannot start depending on a third party's uptime by accident.
 
 Every pull request into `dev` runs the full suite and the coverage gate. Build
 and deploy are skipped on pull requests, so a PR never touches AWS.
+
+---
+
+## Branches & the `test` Sandbox
+
+| Branch | Role | Deploys to | Coverage gate |
+| --- | --- | --- | --- |
+| `main` | Production | `ai-app-prod` | 90% |
+| `dev` | Integration — every feature PR targets this | `ai-app-dev` | 90% |
+| `test` | Sandbox — a mirror of `dev` for trying the latest tech stack | `ai-app-test` | none |
+
+`test` exists so new libraries, models, runtimes and infrastructure ideas can be
+tried against the current `dev` codebase, on a real Lambda, without risking the
+integration or production environments. The deploy job in
+`.github/workflows/python-ci-cd.yml` uploads a `test` build to
+`s3://saayam-virginia-private/code/test/` and creates or updates the
+`ai-app-test` function; tests still run, but without the 90% coverage gate.
+
+### Rules for the sandbox
+
+- **`test` follows `dev`.** It is refreshed from `dev` regularly. Do not
+  keep work on it that is not also on a feature branch.
+- **Real changes still go to `dev`.** If an experiment on `test` works, open a
+  normal pull request into `dev` from a feature branch based on `origin/dev`.
+- **Pull requests into `test` run the test suite**, the same as pull requests
+  into `dev`.
+
+### Syncing `test` with `dev`
+
+`test` is `dev` plus this sandbox README and the CI trigger for pull requests
+into `test`. To bring in the latest `dev`, merge it:
+
+```bash
+git fetch origin
+git switch test
+git merge origin/dev
+git push origin test
+```
+
+That push triggers the sandbox build and deploy. If `dev` changed `README.md`,
+keep `dev`'s version and re-apply the sandbox banner and this section. To drop
+an experiment that is no longer needed, revert its merge on `test`.
+
+### Trying an experiment
+
+```bash
+git fetch origin
+git switch -c experiment/<topic> origin/test
+# make the change, then
+git push origin experiment/<topic>
+# open a pull request into test; merge it to deploy to ai-app-test
+```
+
+### History before the sandbox
+
+Before it became a mirror of `dev`, `test` carried the original Flask
+prototype (`app.py`, `MetaAIAPI_app.py`, `templates/`, `static/`) and the
+`Issue42/` volunteer-matching prototype. That content was replaced by `dev`'s
+code in a merge, so it is still in `test`'s history and is also tagged
+`archive/test-2025-04`.
 
 ---
 
