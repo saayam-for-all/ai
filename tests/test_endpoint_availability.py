@@ -19,6 +19,7 @@ WEEK = date(2026, 11, 23)
 
 def event(id, endpoint="generate_answer", status=200, **extras):
     return {
+        "api_id": "api-a",
         "request_id": id,
         "stage": "test",
         "endpoint": endpoint,
@@ -81,8 +82,8 @@ def test_conflicting_duplicate_request_id_is_rejected():
         report(event("r", status=200), event("r", status=500))
 
 
-def test_same_request_id_different_endpoints_counts_separately():
-    counts = report(event("r"), event("r", endpoint="search_orgs"))
+def test_same_request_id_different_apis_and_endpoints_counts_separately():
+    counts = report(event("r"), event("r", api_id="api-b", endpoint="search_orgs"))
     assert counts["generate_answer"].observed == 1
     assert counts["search_orgs"].observed == 1
 
@@ -136,3 +137,55 @@ def test_jsonl_cli_rejects_malformed_file(tmp_path):
 def test_timezone_offset_normalizes_to_utc():
     parsed = parse(event("r", timestamp="2026-11-24T04:00:00-08:00"))
     assert parsed.timestamp.isoformat() == "2026-11-24T12:00:00+00:00"
+
+
+def test_request_id_is_scoped_by_api_not_only_logical_endpoint():
+    counts = report(event("r"), event("r", api_id="api-b"))
+    assert counts["generate_answer"].observed == 2
+
+
+def test_same_api_request_assigned_to_two_endpoints_is_a_conflict():
+    with pytest.raises(ObservationError, match="conflicting observations"):
+        report(event("r"), event("r", endpoint="search_orgs"))
+
+
+def test_normalized_record_requires_api_id():
+    row = event("r")
+    del row["api_id"]
+    with pytest.raises(ObservationError, match="api_id"):
+        parse(row)
+
+
+@pytest.mark.parametrize("field", ["api_id", "request_id", "stage"])
+@pytest.mark.parametrize("invalid", [None, "", "  ", "-", " - ", 123, False])
+def test_identity_fields_reject_missing_or_placeholder_values(field, invalid):
+    with pytest.raises(ObservationError, match=field):
+        parse(event("r", **{field: invalid}))
+
+
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_report_does_not_overwrite_input_through_alias(tmp_path, alias):
+    source = tmp_path / "requests.jsonl"
+    source.write_text(json.dumps(event("r")) + "\n", encoding="utf-8")
+    before = source.read_bytes()
+    destination = source if alias == "same" else tmp_path / "alias.jsonl"
+    if alias == "symlink":
+        destination.symlink_to(source)
+    elif alias == "hardlink":
+        destination.hardlink_to(source)
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(source), "--output", str(destination),
+              "--stage", "test", "--week-start", "2026-11-23"])
+    assert exc.value.code == 2
+    assert source.read_bytes() == before
+
+
+def test_report_writes_separate_output_and_preserves_input(tmp_path):
+    source = tmp_path / "requests.jsonl"
+    source.write_text(json.dumps(event("r")) + "\n", encoding="utf-8")
+    before = source.read_bytes()
+    output = tmp_path / "report.md"
+    assert main(["--input", str(source), "--output", str(output),
+                 "--stage", "test", "--week-start", "2026-11-23"]) == 0
+    assert "100.00%" in output.read_text(encoding="utf-8")
+    assert source.read_bytes() == before

@@ -12,7 +12,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from scripts.endpoint_availability import ENDPOINTS, ObservationError, parse_observation
+from scripts.endpoint_availability import (
+    ENDPOINTS,
+    ObservationError,
+    ensure_distinct_output,
+    parse_observation,
+)
 
 
 def load_routes(path: Path) -> dict[str, str]:
@@ -34,9 +39,23 @@ def load_routes(path: Path) -> dict[str, str]:
 
 def _string(value: dict[str, Any], key: str, line: int) -> str:
     v = value.get(key)
-    if not isinstance(v, str) or not v.strip():
-        raise ObservationError(f"line {line}: {key} must be nonblank")
+    if not isinstance(v, str) or not v.strip() or v.strip() == "-":
+        raise ObservationError(f"line {line}: {key} must be nonblank and not a placeholder")
     return v.strip()
+
+
+def _request_id(raw: dict[str, Any], line: int) -> str:
+    """Prefer a usable extended ID, falling back only when it is missing."""
+    for key in ("extendedRequestId", "requestId"):
+        value = raw.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ObservationError(f"line {line}: {key} must be a string")
+        value = value.strip()
+        if value and value != "-":
+            return value
+    raise ObservationError(f"line {line}: API request ID is required (not a placeholder)")
 
 
 def normalize_record(raw: Any, routes: dict[str, str], line: int) -> dict[str, Any]:
@@ -44,9 +63,7 @@ def normalize_record(raw: Any, routes: dict[str, str], line: int) -> dict[str, A
         raise ObservationError(f"line {line}: expected a JSON object")
     api_id = _string(raw, "apiId", line)
     stage = _string(raw, "stage", line)
-    request_id = raw.get("extendedRequestId") or raw.get("requestId")
-    if not isinstance(request_id, str) or not request_id.strip():
-        raise ObservationError(f"line {line}: API request ID is required")
+    request_id = _request_id(raw, line)
 
     if isinstance(raw.get("routeKey"), str) and raw["routeKey"].strip():
         route = raw["routeKey"].strip()
@@ -80,7 +97,8 @@ def normalize_record(raw: Any, routes: dict[str, str], line: int) -> dict[str, A
     # Only pass explicitly reviewed classifications. Unknown 429 will be
     # rejected by parse_observation rather than silently excluded.
     output: dict[str, Any] = {
-        "request_id": request_id.strip(),
+        "api_id": api_id,
+        "request_id": request_id,
         "stage": stage,
         "endpoint": routes[lookup],
         "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
@@ -95,8 +113,7 @@ def normalize_record(raw: Any, routes: dict[str, str], line: int) -> dict[str, A
 
 
 def normalize_jsonl(source: Path, destination: Path, routes: dict[str, str]) -> int:
-    if source.resolve() == destination.resolve():
-        raise ObservationError("input and output paths must differ")
+    ensure_distinct_output(destination, source)
     # Validate all observations before publishing output; a partial output
     # could otherwise be mistaken for a complete export.
     sanitized: list[str] = []
@@ -122,8 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True, help="Sanitized JSONL for endpoint_availability")
     args = parser.parse_args(argv)
     try:
+        ensure_distinct_output(args.output, args.input, args.routes)
         count = normalize_jsonl(args.input, args.output, load_routes(args.routes))
-    except ObservationError as exc:
+    except (ObservationError, OSError) as exc:
         parser.exit(2, f"normalization failed: {exc}\n")
     print(f"Normalized {count} API requests (local file only; completeness not verified)")
     return 0

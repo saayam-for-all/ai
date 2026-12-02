@@ -36,6 +36,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
 | [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 96 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
+| [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
@@ -46,6 +47,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
+| [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `utils/prompts.py` | 1 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
@@ -61,7 +63,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
-| | | | **Total** | **877** |
+| | | | **Total** | **963** |
 
 ## Every test
 
@@ -360,6 +362,38 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 > 16 test functions expand to 23 cases through parametrisation.
 
+### `test_endpoint_availability.py`
+
+*- · issue #260 · 54 tests*
+
+Deterministic tests for #260 weekly availability counting (no AWS access).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_success_5xx_excluded_4xx_and_denominator` | Success 5xx excluded 4xx and denominator. |
+| `test_429_needs_explicit_origin` | 429 needs explicit origin. |
+| `test_server_and_caller_429_are_not_conflated` | Server and caller 429 are not conflated. |
+| `test_200_degraded_is_not_a_success` | 200 degraded is not a success. |
+| `test_no_eligible_traffic_is_not_100_percent` | No eligible traffic is not 100 percent. |
+| `test_identical_duplicate_same_request_id_is_counted_once` | Identical duplicate same request id is counted once. |
+| `test_conflicting_duplicate_request_id_is_rejected` | Conflicting duplicate request id is rejected. |
+| `test_same_request_id_different_apis_and_endpoints_counts_separately` | Same request id different apis and endpoints counts separately. |
+| `test_other_weeks_are_excluded_boundary_is_end_exclusive` | Other weeks are excluded boundary is end exclusive. |
+| `test_mixed_stages_fail_instead_of_silent_merging` | Mixed stages fail instead of silent merging. |
+| `test_invalid_inputs_fail_closed` | Invalid inputs fail closed. |
+| `test_monday_is_required` | Monday is required. |
+| `test_jsonl_cli_success` | Jsonl cli success. |
+| `test_jsonl_cli_rejects_malformed_file` | Jsonl cli rejects malformed file. |
+| `test_timezone_offset_normalizes_to_utc` | Timezone offset normalizes to utc. |
+| `test_request_id_is_scoped_by_api_not_only_logical_endpoint` | Request id is scoped by api not only logical endpoint. |
+| `test_same_api_request_assigned_to_two_endpoints_is_a_conflict` | Same api request assigned to two endpoints is a conflict. |
+| `test_normalized_record_requires_api_id` | Normalized record requires api id. |
+| `test_identity_fields_reject_missing_or_placeholder_values` | Identity fields reject missing or placeholder values. |
+| `test_report_does_not_overwrite_input_through_alias` | Report does not overwrite input through alias. |
+| `test_report_writes_separate_output_and_preserves_input` | Report writes separate output and preserves input. |
+
+> 21 test functions expand to 54 cases through parametrisation.
+
 ### `test_gardening_category.py`
 
 *Unit · issue #217 · 15 tests*
@@ -585,6 +619,33 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_validator_that_raises_advances_the_chain` | A result that crashes validation is a failed attempt, not an outage. |
 
 > 13 test functions expand to 24 cases through parametrisation.
+
+### `test_normalize_apigateway_access_logs.py`
+
+*- · issue #260 · 32 tests*
+
+Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_rest_access_log_has_only_whitelisted_output` | Rest access log has only whitelisted output. |
+| `test_http_api_route_key_used` | Http api route key used. |
+| `test_unknown_route_rejected_instead_of_dropping_request` | Unknown route rejected instead of dropping request. |
+| `test_default_route_rejected_when_service_cannot_be_identified` | Default route rejected when service cannot be identified. |
+| `test_malformed_epoch_rejected` | Malformed epoch rejected. |
+| `test_http_429_requires_reviewed_origin` | Http 429 requires reviewed origin. |
+| `test_route_map_rejects_default_endpoint` | Route map rejects default endpoint. |
+| `test_normalizer_and_weekly_report_end_to_end` | Normalizer and weekly report end to end. |
+| `test_fail_does_not_write_partial_output` | Fail does not write partial output. |
+| `test_placeholder_extended_id_falls_back_to_request_id` | Placeholder extended id falls back to request id. |
+| `test_missing_usable_request_id_fails_closed` | Missing usable request id fails closed. |
+| `test_non_string_extended_id_is_a_validation_error` | Non string extended id is a validation error. |
+| `test_two_apis_do_not_collapse_into_one_request` | Two apis do not collapse into one request. |
+| `test_placeholder_ids_do_not_collapse_distinct_requests` | Placeholder ids do not collapse distinct requests. |
+| `test_normalizer_cannot_overwrite_input_or_route_map` | Normalizer cannot overwrite input or route map. |
+| `test_normalize_jsonl_direct_call_rejects_input_alias` | Normalize jsonl direct call rejects input alias. |
+
+> 16 test functions expand to 32 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 

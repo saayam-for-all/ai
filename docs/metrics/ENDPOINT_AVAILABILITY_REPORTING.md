@@ -35,6 +35,9 @@ python -m pytest tests/test_endpoint_availability.py -q
 
 `--week-start` must be a Monday (UTC). Window is `[Monday 00:00 UTC, next
 Monday 00:00 UTC)`. `--output path.md` writes the result to a file.
+Output must not be the input file or a symlink/hard-link alias of it. The
+normalizer also protects its route-map file. These are local preflight checks,
+not protection against another process replacing paths concurrently.
 
 ## Input data contract
 
@@ -43,6 +46,7 @@ model retry:
 
 ```json
 {
+  "api_id": "example-api-id",
   "request_id": "example-request-id",
   "stage": "test",
   "endpoint": "generate_answer",
@@ -53,7 +57,11 @@ model retry:
 
 Fields:
 
-- `request_id`: nonblank, unique per endpoint/stage for the reporting window.
+- `api_id`: required, nonblank identifier from the verified route mapping.
+- `request_id`: required, nonblank request identifier. Deduplication uses
+  `(api_id, stage, request_id)`, not the logical endpoint alone. A conflicting
+  endpoint or outcome for the same identity rejects the report. Placeholder
+  `"-"` values are rejected for API ID, stage, and request ID.
 - `stage`: API stage/environment. Mixing environments is rejected.
 - `endpoint`: canonical name; one of `predict_category`, `generate_subject`,
   `generate_answer`, `search_orgs`, `emergency_contacts`. Map from actual API
@@ -65,6 +73,12 @@ Fields:
 - `degraded`: optional boolean, default `false`. Set `true` only for a known
   degraded server-side **2xx** response using an approved service-specific
   rule. Otherwise a 200 is treated as success; this is an explicit gap.
+
+Restrict each run to one approved AWS account and region. This schema does not
+carry account/region identifiers, so it cannot detect mixed source contexts.
+Files without `api_id` must be regenerated from the raw export and verified map;
+do not invent a common API ID to make validation pass. Normalized files and
+identifiers remain local operational data, not public anonymized fixtures.
 
 Do not export request descriptions, payloads, email, phone numbers, IP addresses,
 authorization headers, user identity, or other sensitive content. The parser
@@ -93,8 +107,9 @@ failures returned as `200` require separate service-level detection. This
 script does not claim the accepted policy has been approved.
 
 **Avoid double counting:** a Lambda error that leads to an API 5xx counts as
-one failed API request, not two. Grouping by the unique API request ID prevents
-duplicate log exports from inflating the denominator. Upstream retries inside
+one failed API request, not two. Grouping by `(api_id, stage, request_id)`
+suppresses identical duplicate export rows without merging requests from
+different APIs. Conflicting duplicates reject the report. Upstream retries inside
 one API request are not additional user requests.
 
 ## Required AWS handoff to make it production-usable
@@ -188,6 +203,12 @@ The raw log JSON must include `apiId`, `stage`, `requestId` (ideally
 plus either `routeKey` or `httpMethod` + `resourcePath`. DevSecOps may need to
 configure this minimal format if access logging is absent. No credentials or
 live service requests are needed for local testing.
+
+The adapter preserves `apiId` as `api_id`. It prefers a usable
+`extendedRequestId`, falling back to `requestId` when the extended ID is absent,
+null, blank, or `"-"`. It rejects malformed ID types and records with no usable
+ID. The export owner must confirm that the chosen IDs reliably identify requests;
+falling back does not independently establish that guarantee.
 
 AWS log-format documentation:
 - REST: https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-access-logging.html

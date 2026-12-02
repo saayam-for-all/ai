@@ -1,8 +1,8 @@
-{"request_id":"synthetic-001","stage":"test","endpoint":"predict_category","timestamp":"2026-11-24T10:00:00Z","status":200}
-{"request_id":"synthetic-002","stage":"test","endpoint":"predict_category","timestamp":"2026-11-24T10:01:00Z","status":500}
-{"request_id":"synthetic-003","stage":"test","endpoint":"generate_subject","timestamp":"2026-11-24T11:00:00Z","status":201}
-{"request_id":"synthetic-004","stage":"test","endpoint":"generate_answer","timestamp":"2026-11-24T11:01:00Z","status":502}
-{"request_id":"synthetic-005","stage":"test","endpoint":"search_orgs","timestamp":"2026-11-24T12:01:00Z","status":404}
-{"request_id":"synthetic-006","stage":"test","endpoint":"search_orgs","timestamp":"2026-11-24T12:02:00Z","status":429,"origin_429":"server"}
-{"request_id":"synthetic-007","stage":"test","endpoint":"emergency_contacts","timestamp":"2026-11-24T13:01:00Z","status":200}
-{"request_id":"synthetic-008","stage":"test","endpoint":"emergency_contacts","timestamp":"2026-11-24T13:02:00Z","status":200,"degraded":true}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-001","stage":"test","endpoint":"predict_category","timestamp":"2026-11-24T10:00:00Z","status":200}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-002","stage":"test","endpoint":"predict_category","timestamp":"2026-11-24T10:01:00Z","status":500}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-003","stage":"test","endpoint":"generate_subject","timestamp":"2026-11-24T11:00:00Z","status":201}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-004","stage":"test","endpoint":"generate_answer","timestamp":"2026-11-24T11:01:00Z","status":502}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-005","stage":"test","endpoint":"search_orgs","timestamp":"2026-11-24T12:01:00Z","status":404}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-006","stage":"test","endpoint":"search_orgs","timestamp":"2026-11-24T12:02:00Z","status":429,"origin_429":"server"}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-007","stage":"test","endpoint":"emergency_contacts","timestamp":"2026-11-24T13:01:00Z","status":200}
+{"api_id":"SYNTHETIC-API","request_id":"synthetic-008","stage":"test","endpoint":"emergency_contacts","timestamp":"2026-11-24T13:02:00Z","status":200,"degraded":true}

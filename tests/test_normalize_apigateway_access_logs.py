@@ -30,6 +30,7 @@ def raw(**changes):
 
 def test_rest_access_log_has_only_whitelisted_output():
     normalized = normalize_record(raw(), ROUTES, 1)
+    assert normalized["api_id"] == "api-rest"
     assert normalized["request_id"] == "e1"  # REST extended ID is not caller-overridable
     assert normalized["endpoint"] == "predict_category"
     assert normalized["stage"] == "test"
@@ -95,3 +96,75 @@ def test_fail_does_not_write_partial_output(tmp_path):
     with pytest.raises(ObservationError):
         normalize_jsonl(source, output, ROUTES)
     assert not output.exists()
+
+
+@pytest.mark.parametrize("placeholder", [None, "", "   ", "-", " - "])
+def test_placeholder_extended_id_falls_back_to_request_id(placeholder):
+    row = normalize_record(raw(extendedRequestId=placeholder, requestId="actual-id"), ROUTES, 1)
+    assert row["request_id"] == "actual-id"
+
+
+@pytest.mark.parametrize("fallback", [None, "", "   ", "-", " - "])
+def test_missing_usable_request_id_fails_closed(fallback):
+    with pytest.raises(ObservationError, match="API request ID is required"):
+        normalize_record(raw(extendedRequestId="-", requestId=fallback), ROUTES, 1)
+
+
+@pytest.mark.parametrize("invalid", [True, 123, [], {}])
+def test_non_string_extended_id_is_a_validation_error(invalid):
+    with pytest.raises(ObservationError, match="extendedRequestId must be a string"):
+        normalize_record(raw(extendedRequestId=invalid), ROUTES, 1)
+
+
+def test_two_apis_do_not_collapse_into_one_request(tmp_path):
+    routes = {**ROUTES, "api-other|POST /predict-category": "predict_category"}
+    source = tmp_path / "raw.jsonl"
+    output = tmp_path / "clean.jsonl"
+    source.write_text("\n".join(json.dumps(row) for row in [
+        raw(), raw(apiId="api-other"),
+    ]) + "\n", encoding="utf-8")
+    assert normalize_jsonl(source, output, routes) == 2
+    counts = summarize(read_jsonl(output), stage="test", week_start=date(2026, 11, 23))
+    assert counts["predict_category"].observed == 2
+
+
+def test_placeholder_ids_do_not_collapse_distinct_requests(tmp_path):
+    source = tmp_path / "raw.jsonl"
+    output = tmp_path / "clean.jsonl"
+    source.write_text("\n".join(json.dumps(row) for row in [
+        raw(extendedRequestId="-", requestId="first"),
+        raw(extendedRequestId="-", requestId="second"),
+    ]) + "\n", encoding="utf-8")
+    assert normalize_jsonl(source, output, ROUTES) == 2
+    counts = summarize(read_jsonl(output), stage="test", week_start=date(2026, 11, 23))
+    assert counts["predict_category"].observed == 2
+
+
+@pytest.mark.parametrize("protected", ["input", "routes"])
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_normalizer_cannot_overwrite_input_or_route_map(tmp_path, protected, alias):
+    source = tmp_path / "raw.jsonl"
+    route_map = tmp_path / "routes.json"
+    source.write_text(json.dumps(raw()) + "\n", encoding="utf-8")
+    route_map.write_text(json.dumps(ROUTES), encoding="utf-8")
+    before_source, before_routes = source.read_bytes(), route_map.read_bytes()
+    target = source if protected == "input" else route_map
+    destination = target if alias == "same" else tmp_path / "alias.jsonl"
+    if alias == "symlink":
+        destination.symlink_to(target)
+    elif alias == "hardlink":
+        destination.hardlink_to(target)
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(source), "--routes", str(route_map), "--output", str(destination)])
+    assert exc.value.code == 2
+    assert source.read_bytes() == before_source
+    assert route_map.read_bytes() == before_routes
+
+
+def test_normalize_jsonl_direct_call_rejects_input_alias(tmp_path):
+    source = tmp_path / "raw.jsonl"
+    source.write_text(json.dumps(raw()) + "\n", encoding="utf-8")
+    before = source.read_bytes()
+    with pytest.raises(ObservationError, match="output must not overwrite"):
+        normalize_jsonl(source, source, ROUTES)
+    assert source.read_bytes() == before

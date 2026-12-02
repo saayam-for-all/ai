@@ -23,7 +23,7 @@ ENDPOINTS = (
 )
 
 _ALLOWED_KEYS = frozenset(
-    {"request_id", "stage", "endpoint", "timestamp", "status", "origin_429", "degraded"}
+    {"api_id", "request_id", "stage", "endpoint", "timestamp", "status", "origin_429", "degraded"}
 )
 
 
@@ -33,6 +33,7 @@ class ObservationError(ValueError):
 
 @dataclass(frozen=True)
 class Observation:
+    api_id: str
     request_id: str
     stage: str
     endpoint: str
@@ -71,9 +72,13 @@ def parse_observation(value: Any, line_no: int) -> Observation:
             f"{prefix}: unexpected fields {unknown}; supply sanitized data only"
         )
 
-    for key in ("request_id", "stage", "endpoint", "timestamp"):
+    for key in ("api_id", "request_id", "stage", "endpoint", "timestamp"):
         if not isinstance(value.get(key), str) or not value[key].strip():
             raise ObservationError(f"{prefix}: {key} must be a nonblank string")
+
+    for key in ("api_id", "request_id", "stage"):
+        if value[key].strip() == "-":
+            raise ObservationError(f"{prefix}: {key} must not be a placeholder")
 
     if value["endpoint"] not in ENDPOINTS:
         raise ObservationError(
@@ -113,6 +118,7 @@ def parse_observation(value: Any, line_no: int) -> Observation:
         )
 
     return Observation(
+        api_id=value["api_id"].strip(),
         request_id=value["request_id"].strip(),
         stage=value["stage"].strip(),
         endpoint=value["endpoint"],
@@ -144,7 +150,8 @@ def summarize(
 ) -> dict[str, Counts]:
     """Summarize a UTC Mon-Sun window, rejecting conflicting/dangerous inputs.
 
-    Duplicate request IDs for one endpoint are counted once only if identical.
+    Count identical observations once per (api_id, stage, request_id).
+    A different endpoint or outcome for the same request is a conflict.
     """
     if not stage.strip():
         raise ObservationError("stage must not be blank")
@@ -153,7 +160,7 @@ def summarize(
     window_start = datetime.combine(week_start, time.min, tzinfo=timezone.utc)
     window_end = window_start + timedelta(days=7)
     counts = {endpoint: Counts() for endpoint in ENDPOINTS}
-    seen: dict[tuple[str, str], Observation] = {}
+    seen: dict[tuple[str, str, str], Observation] = {}
 
     for observation in observations:
         if observation.stage != stage:
@@ -164,11 +171,11 @@ def summarize(
         if not window_start <= observation.timestamp < window_end:
             # Other weeks may be present in an exported log file.
             continue
-        key = (observation.endpoint, observation.request_id)
+        key = (observation.api_id, observation.stage, observation.request_id)
         if key in seen:
             if seen[key] != observation:
                 raise ObservationError(
-                    f"conflicting observations for endpoint/request_id {key!r}"
+                    f"conflicting observations for api_id/stage/request_id {key!r}"
                 )
             continue
         seen[key] = observation
@@ -228,6 +235,18 @@ def render_markdown(counts: dict[str, Counts], *, stage: str, week_start: date) 
     return "\n".join(lines) + "\n"
 
 
+def ensure_distinct_output(destination: Path, *inputs: Path) -> None:
+    """Reject output paths that alias an input, including symlinks and hard links.
+
+    This local preflight check assumes paths are not concurrently replaced.
+    """
+    for source in inputs:
+        if destination.resolve() == source.resolve() or (
+            destination.exists() and source.exists() and destination.samefile(source)
+        ):
+            raise ObservationError("output must not overwrite an input file")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Sanitized normalized JSONL")
@@ -236,14 +255,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="Markdown output path (default: stdout)")
     args = parser.parse_args(argv)
     try:
+        if args.output:
+            ensure_distinct_output(args.output, args.input)
         week_start = date.fromisoformat(args.week_start)
         counts = summarize(read_jsonl(args.input), stage=args.stage, week_start=week_start)
         report = render_markdown(counts, stage=args.stage, week_start=week_start)
+        if args.output:
+            args.output.write_text(report, encoding="utf-8")
     except (ObservationError, ValueError, OSError) as exc:
-        parser.exit(2, f"invalid report input: {exc}\n")
-    if args.output:
-        args.output.write_text(report, encoding="utf-8")
-    else:
+        parser.exit(2, f"report failed: {exc}\n")
+    if not args.output:
         print(report, end="")
     return 0
 

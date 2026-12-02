@@ -33,6 +33,8 @@ KIND = {
 # when you add a test file; the script fails if one is missing, so the mapping
 # cannot silently rot.
 FILE_META = {
+    "test_normalize_apigateway_access_logs.py": ("#260", "scripts/normalize_apigateway_access_logs.py"),
+    "test_endpoint_availability.py": ("#260", "scripts/endpoint_availability.py"),
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
     "test_prompt_brand_name.py": ("#258", "utils/prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
