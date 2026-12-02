@@ -70,6 +70,7 @@ FILE_META = {
     "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
     "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
     "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
+    "test_search_service.py": ("#273", "services/search_service.py"),
 }
 
 HEADER = """# Test catalogue
