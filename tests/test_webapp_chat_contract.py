@@ -38,16 +38,6 @@ QUESTIONS = (
     "How do I shut off the water until then?",
 )
 
-# The follow-up the chat sends today gets a 400 until the conversation fallback
-# for #219 merges. strict makes the suite fail the moment this starts passing,
-# so the PR that adds the fallback has to delete this marker. raises stops a
-# broken test hiding behind it: only a failed assertion is the expected failure.
-NEEDS_CONVERSATION_FALLBACK = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="No fallback yet for a follow-up without user_id. Remove with the #219 fix.",
-)
-
 
 def _first_answer_payload():
     """What `RequestButton.jsx` sends when AI Chat opens."""
@@ -55,12 +45,12 @@ def _first_answer_payload():
 
 
 def _follow_up_without_user_id(history):
-    """What `MoreInfoChatModal.jsx` sends today, with no fallback for `user_id`."""
+    """What `MoreInfoChatModal.jsx` sent before the webapp fix (webapp#1964): no `user_id`."""
     return {"req_id": REQ_ID, "conversation_history": history}
 
 
 def _follow_up_with_owner(history):
-    """What `MoreInfoChatModal.jsx` sends once the webapp fix lands."""
+    """What `MoreInfoChatModal.jsx` sends since the webapp fix (webapp#1964)."""
     return {"user_id": OWNER_ID, "req_id": REQ_ID, "conversation_history": history}
 
 
@@ -147,15 +137,23 @@ def test_the_first_answer_is_generated_from_the_owners_request(model, request_st
     assert DESCRIPTION in model.messages[-1].content
 
 
-@NEEDS_CONVERSATION_FALLBACK
 def test_a_follow_up_without_user_id_is_answered(model, request_store):
-    """The payload the chat sends today, and the empty bubble reported in #219."""
+    """The payload behind the empty bubble reported in #219.
+
+    Without the owner's id there is no lookup: the reply is built only from what
+    the chat sent, and says so, so a request's details can never reach someone
+    who did not identify as its owner.
+    """
     history = [_assistant("Look for a local plumber."), _user(QUESTIONS[0])]
 
     response = _send(_follow_up_without_user_id(history))
 
     _assert_answered(response)
+    assert response["body"]["source"] == "conversation"
+    assert response["body"]["degraded"] == "REQUEST_OWNER_MISSING"
+    request_store.assert_not_called()
     assert model.messages[-1].content == QUESTIONS[0]
+    assert all(DESCRIPTION not in message.content for message in model.messages)
 
 
 def test_a_follow_up_with_the_owners_user_id_is_answered(model, request_store):
@@ -178,11 +176,7 @@ def test_a_follow_up_with_the_owners_user_id_is_answered(model, request_store):
     "follow_up",
     [
         pytest.param(_follow_up_with_owner, id="with-owner-user-id"),
-        pytest.param(
-            _follow_up_without_user_id,
-            id="without-user-id",
-            marks=NEEDS_CONVERSATION_FALLBACK,
-        ),
+        pytest.param(_follow_up_without_user_id, id="without-user-id"),
     ],
 )
 def test_five_follow_ups_are_each_answered_with_the_earlier_turns(model, request_store, follow_up):
