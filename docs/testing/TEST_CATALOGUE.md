@@ -27,14 +27,19 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 21 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
-| [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 52 |
-| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 26 |
+| [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 71 |
+| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 62 |
+| [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
+| [`tests/test_feed_cache.py`](../../tests/test_feed_cache.py) | Unit | #191 | `services/feed_cache.py` | 21 |
+| [`tests/test_gdacs_floods.py`](../../tests/test_gdacs_floods.py) | Unit | #191 | `services/gdacs_floods.py` | 89 |
+| [`tests/test_gdacs_wildfires.py`](../../tests/test_gdacs_wildfires.py) | Unit | #191 | `services/gdacs_wildfires.py` | 137 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
+| [`tests/test_geometry.py`](../../tests/test_geometry.py) | Unit | #191 | `services/geometry.py` | 11 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
@@ -43,8 +48,8 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
-| [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 49 |
-| | | | **Total** | **548** |
+| [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
+| | | | **Total** | **970** |
 
 ## Every test
 
@@ -98,7 +103,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 9 tests*
+*Unit · issue #193 · 12 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -112,8 +117,11 @@ Unit tests for target-aware LangChain client construction.
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | groq_llm serves subject and answer generation; it must request low effort. |
+| `test_groq_factory_passes_a_requested_time_limit_and_retry_count` | Groq factory passes a requested time limit and retry count. |
+| `test_gemini_factory_passes_a_requested_time_limit_and_retry_count` | Gemini factory passes a requested time limit and retry count. |
+| `test_zero_retries_is_passed_not_dropped` | 0 is a real choice, not "unset". |
 
-> 8 test functions expand to 9 cases through parametrisation.
+> 11 test functions expand to 12 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -128,7 +136,7 @@ Guard against the utils/client.py import regression that broke dev.
 
 ### `test_disaster_check.py`
 
-*Unit · issue #191 · 52 tests*
+*Unit · issue #191 · 71 tests*
 
 Which events reach a location, and the zone drawn around each - issue #191.
 
@@ -146,6 +154,22 @@ Which events reach a location, and the zone drawn around each - issue #191.
 | `test_a_bug_in_an_adapter_also_fails_closed` | Any exception from a feed is an unanswered question. |
 | `test_one_feed_down_does_not_hide_what_another_feed_found` | A detection stands on the feed that made it; the dead feed is named. |
 | `test_one_feed_down_is_never_a_negative_answer` | `false` needs every feed to have answered. |
+| `test_two_feeds_from_one_source_are_told_apart_by_event_type` | GDACS serves floods and wildfires as two feeds. With one of them down, the log and the error say which. |
+| `test_every_real_feed_has_what_the_check_relies_on` | The four names, an answer shared across every window a caller may ask for, and event types no other feed also answers for. |
+| `test_each_feed_reports_when_it_actually_answered` | A cached answer is older than the request, and says so. |
+| `test_an_event_carries_the_time_its_own_feed_answered` | An event carries the time its own feed answered. |
+| `test_a_stale_answer_never_backs_a_negative_answer` | Raised in the review of part 6. A feed that could not be reached, standing in with an older answer, may be missing an event it has published since - and a client that reads only `disaster_detected` would never see the `stale` beside it. So nothing found is a 502, not `false`. |
+| `test_a_stale_answer_still_reports_what_it_lists` | What the older answer does list is still there, so it is reported, named as stale, with the time the feed gave it. |
+| `test_another_feeds_detection_still_stands_beside_a_stale_one` | Another feeds detection still stands beside a stale one. |
+| `test_a_stale_answer_does_not_cover_for_a_feed_that_is_down` | A stale answer does not cover for a feed that is down. |
+| `test_an_unknown_severity_takes_down_only_its_own_feed` | CAP's fifth value, "Unknown", is not on the scale events are ranked by. |
+| `test_an_unknown_severity_far_away_still_counts_against_its_feed` | Checked on every event the feed returns, not only the ones that reach the caller, so a feed with an unmapped scale is caught on its first answer. |
+| `test_the_logged_error_names_the_event_that_could_not_be_used` | Raised in the review of part 6: one event anywhere can take a feed down for every caller, so the log has to lead to it. |
+| `test_an_event_that_is_not_a_record_is_still_reported_as_unusable` | An event that is not a record is still reported as unusable. |
+| `test_an_event_with_a_published_area_is_judged_by_the_area` | An event with a published area is judged by the area. |
+| `test_a_published_area_is_rendered_as_it_was_published` | A published area is rendered as it was published. |
+| `test_an_area_the_check_cannot_read_takes_down_only_its_own_feed` | An area the check cannot read takes down only its own feed. |
+| `test_earthquakes_and_floods_are_ranked_together` | Earthquakes and floods are ranked together. |
 | `test_the_rendered_event_carries_its_evidence_and_its_zone` | The rendered event carries its evidence and its zone. |
 | `test_one_degree_of_latitude_is_about_111_km` | One degree of latitude is about 111 km. |
 | `test_distance_to_the_same_point_is_zero` | Distance to the same point is zero. |
@@ -157,11 +181,11 @@ Which events reach a location, and the zone drawn around each - issue #191.
 | `test_numeric_strings_and_zero_coordinates_are_accepted` | 0, 0 is a real place; a falsy check would reject it as missing. |
 | `test_an_unusable_query_is_refused_with_a_reason` | An unusable query is refused with a reason. |
 
-> 22 test functions expand to 52 cases through parametrisation.
+> 38 test functions expand to 71 cases through parametrisation.
 
 ### `test_disaster_check_contract.py`
 
-*Contract · issue #191 · 26 tests*
+*Contract · issue #191 · 62 tests*
 
 The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 
@@ -170,22 +194,115 @@ The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 | `test_a_location_inside_a_known_earthquake_is_detected` | A location inside a known earthquake is detected. |
 | `test_every_event_carries_every_field_of_the_contract` | Every event carries every field of the contract. |
 | `test_every_detection_is_backed_by_an_authoritative_source` | No event may reach a caller without the record that confirms it. |
-| `test_every_zone_says_it_is_modelled` | Every zone says it is modelled. |
+| `test_every_earthquake_zone_says_it_is_modelled` | Every earthquake zone says it is modelled. |
 | `test_small_aftershocks_far_from_the_caller_are_left_out` | The feed is searched widely; only zones that reach the caller count. |
 | `test_the_response_survives_json_serialisation` | API Gateway serialises the envelope; a datetime in it would be a 500. |
+| `test_a_location_inside_a_known_flood_is_detected` | Chennai is 265 km from the centre GDACS gives, and inside the flood. |
+| `test_a_flood_zone_is_the_area_gdacs_publishes` | A flood zone is the area gdacs publishes. |
+| `test_every_flood_detection_is_backed_by_its_gdacs_report` | Every flood detection is backed by its gdacs report. |
+| `test_a_flood_counts_when_it_comes_within_the_callers_radius` | Bengaluru is 26 km from the edge of the affected area. |
+| `test_the_published_area_decides_not_the_circle_around_it` | Kochi is 300 km from the centre, well inside the 384 km fallback circle, but 74 km from any water. It is not in this flood. |
+| `test_dry_ground_inside_a_flood_is_not_in_it` | A hole in the affected area is outside it, until the radius reaches the water. |
+| `test_a_flood_that_ended_before_the_window_is_not_fetched` | On 12 October the default 72-hour window starts on the 9th; the flood ended on the 7th and GDACS no longer marks it as running. |
+| `test_a_running_flood_is_reported_with_no_expiry` | While GDACS marks a flood as running, its end date is only the date of its last update, which can be days old. The flood stays in, open-ended. |
+| `test_a_flood_that_has_eased_to_green_is_not_reported` | As recorded, the India flood's latest grade is Green. Its own grade, Orange, is only the highest it ever reached. |
+| `test_a_flood_response_survives_json_serialisation` | A flood response survives json serialisation. |
+| `test_a_location_inside_a_known_wildfire_is_detected` | A location inside a known wildfire is detected. |
+| `test_at_the_default_radius_both_los_angeles_fires_are_found` | Eaton's burned area is 36 km from the Palisades point, inside 50 km. |
+| `test_a_wildfire_zone_is_the_burned_area_gdacs_publishes` | A wildfire zone is the burned area gdacs publishes. |
+| `test_every_wildfire_detection_is_backed_by_its_gdacs_report` | Every wildfire detection is backed by its gdacs report. |
+| `test_a_wildfire_counts_when_it_comes_within_the_callers_radius` | Santa Monica is 3.9 km from the edge of the Palisades burned area. |
+| `test_the_burned_area_decides_not_the_circle_around_it` | Santa Monica is 9.9 km from the centre GDACS gives the fire, inside the 10.5 km fallback circle, but 3.9 km from any burned ground. |
+| `test_a_wildfire_that_ended_before_the_window_is_not_fetched` | On 20 January the default 72-hour window starts on the 17th. Both fires were last dated 12 January, and GDACS no longer marks them as burning. |
+| `test_a_wildfire_response_survives_json_serialisation` | A wildfire response survives json serialisation. |
+| `test_one_worldwide_answer_serves_callers_in_different_places` | Asked about Tibet, then about the Aeolian Islands, USGS is asked once. |
+| `test_a_repeated_request_asks_no_feed_at_all` | A repeated request asks no feed at all. |
+| `test_a_cached_answer_reports_when_the_feed_actually_answered` | Raised in the review of part 1: a cached answer must not look current. |
+| `test_while_gdacs_is_down_its_last_answer_stands_in_marked_stale` | GDACS publishes its list about once a day; for up to 6 hours an earlier answer stands in, with the time GDACS gave it. |
+| `test_a_quiet_location_while_gdacs_is_down_is_an_error_not_an_all_clear` | Raised in the review of part 6. A list standing in may be missing a flood or fire GDACS has raised to Orange since, and a client reading only `disaster_detected` would never see that it was stale. With nothing found, the answer is a 502 rather than a `false` resting on it. |
+| `test_a_request_made_as_midnight_passed_asks_each_feed_once` | Found while reviewing part 3. The request reads the clock at 23:59:58, and the feeds are asked a few seconds later, on the next day. Each shared answer still covers the request's whole seven-day window, so none is fetched twice. |
+| `test_an_earthquake_answer_never_stands_in_once_usgs_is_down` | An earthquake answer never stands in once usgs is down. |
 | `test_a_quiet_location_is_a_first_class_negative_answer` | A quiet location is a first class negative answer. |
-| `test_a_negative_answer_names_the_only_event_type_it_covers` | Earthquakes are the one feed so far; `false` is not an all-clear for floods. |
-| `test_a_feed_outage_is_an_explicit_error_never_an_all_clear` | A feed outage is an explicit error never an all clear. |
+| `test_each_gdacs_list_is_asked_for_its_own_event_type` | Each gdacs list is asked for its own event type. |
+| `test_a_negative_answer_names_what_it_covers` | `false` covers earthquakes, floods and wildfires, and nothing else. |
+| `test_any_feed_outage_with_nothing_found_is_an_error_not_an_all_clear` | Any feed outage with nothing found is an error not an all clear. |
+| `test_an_earthquake_is_still_reported_while_gdacs_is_down` | A detection stands on its own feed; the dead one is named. |
+| `test_a_flood_is_still_reported_while_the_wildfire_feed_is_down` | A flood is still reported while the wildfire feed is down. |
+| `test_a_wildfire_is_still_reported_while_the_flood_feed_is_down` | A wildfire is still reported while the flood feed is down. |
+| `test_a_nearby_flood_without_its_area_is_an_outage` | No area, no way to tell who is in the flood - so no `false` either. |
+| `test_a_nearby_wildfire_without_its_burned_area_is_an_outage` | No burned area, no way to tell who is in the fire - so no `false` either. |
 | `test_an_unreadable_feed_answer_is_an_outage_too` | An unreadable feed answer is an outage too. |
 | `test_an_outage_does_not_leak_the_feed_error` | An outage does not leak the feed error. |
 | `test_an_unexpected_failure_is_a_500_without_internals` | Nothing escapes the handler: a direct invoke has no router to catch it. |
-| `test_a_news_snippet_is_refused_by_name_without_touching_the_feed` | The snippet path is not built; ignoring the snippet would be a guess. |
+| `test_a_news_snippet_is_refused_by_name_without_touching_the_feeds` | The snippet path is not built; ignoring the snippet would be a guess. |
 | `test_an_unusable_query_is_a_400_that_says_why` | An unusable query is a 400 that says why. |
 | `test_a_body_that_is_not_an_object_is_a_400` | A body that is not an object is a 400. |
 | `test_the_router_reaches_the_real_handler` | `"service": "disaster_check"` in the body, as the issue specifies. |
 | `test_a_direct_invoke_where_the_event_is_the_payload` | Another Lambda invoking this one sends no `body` wrapper. |
 
-> 17 test functions expand to 26 cases through parametrisation.
+> 48 test functions expand to 62 cases through parametrisation.
+
+### `test_disaster_cross_check.py`
+
+*Unit · issue #191 · 84 tests*
+
+Disaster check part 5: the LLM cross-check - issue #191.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_hoax_with_no_feed_record_is_returned_unchanged_and_stays_unverified` | A hoax with no feed record is returned unchanged and stays unverified. |
+| `test_an_unresolved_report_costs_no_model_call` | The issue: a non-detection must be cheap. Nothing for a model to compare against. |
+| `test_a_matched_answer_with_no_events_is_not_cross_checked` | A matched answer with no events is not cross checked. |
+| `test_an_unexpected_result_never_raises_and_costs_no_call` | Without status "matched", nothing was matched, whatever else is there. |
+| `test_agreement_keeps_the_feed_grade` | Agreement keeps the feed grade. |
+| `test_disagreement_drops_the_grade_one_step` | Disagreement drops the grade one step. |
+| `test_disagreement_is_reported_not_resolved_silently` | The event stays - a feed listed it - and the conflict is visible. |
+| `test_unsure_is_not_disagreement` | Unsure is not disagreement. |
+| `test_a_later_event_disagreeing_does_not_move_the_top_grade_but_is_reported` | A later event disagreeing does not move the top grade but is reported. |
+| `test_the_model_cannot_raise_a_grade` | The model cannot raise a grade. |
+| `test_the_model_cannot_add_remove_or_edit_events` | The model cannot add remove or edit events. |
+| `test_a_snippet_that_tries_to_instruct_the_model_cannot_make_a_detection` | Prompt injection is bounded: with no feed record, no model is even asked. |
+| `test_an_injected_agreement_cannot_raise_a_grade` | Even when the model is fooled into "same", the feed's grade is the ceiling. |
+| `test_the_snippet_cannot_close_its_own_data_block` | The snippet cannot close its own data block. |
+| `test_a_long_snippet_is_bounded_in_the_prompt` | A long snippet is bounded in the prompt. |
+| `test_model_notes_are_bounded` | Model notes are bounded. |
+| `test_gemini_failing_falls_back_to_groq` | Gemini failing falls back to groq. |
+| `test_an_unusable_reply_is_a_failed_attempt_and_the_next_model_is_asked` | An unusable reply is a failed attempt and the next model is asked. |
+| `test_every_model_down_keeps_the_detection_and_the_feed_grade` | Every model down keeps the detection and the feed grade. |
+| `test_a_provider_error_message_is_not_put_in_the_response` | Provider errors can quote keys and hosts; they belong in the log only. |
+| `test_a_fenced_json_reply_is_accepted` | A fenced json reply is accepted. |
+| `test_a_langchain_message_object_is_accepted` | A langchain message object is accepted. |
+| `test_cross_check_never_raises_even_with_no_targets_configured` | Cross check never raises even with no targets configured. |
+| `test_only_the_first_events_are_cross_checked` | Only the first events are cross checked. |
+| `test_the_prompt_carries_the_record_and_the_claim` | The prompt carries the record and the claim. |
+| `test_the_prompt_uses_part_4_field_names` | Part 4 calls the place reported_location and keeps the magnitude. |
+| `test_the_model_sees_what_part_4_extracted` | The model sees what part 4 extracted. |
+| `test_a_claim_missing_fields_still_builds_a_prompt` | A claim missing fields still builds a prompt. |
+| `test_grade` | Grade. |
+| `test_cross_check_over_a_recorded_usgs_answer` | Gaziantep on 6 February 2023, through check_location, then part 5. |
+| `test_the_default_chain_is_gemini_then_groq` | The default chain is gemini then groq. |
+| `test_the_default_model_call_uses_the_shared_factory_with_a_time_limit` | Review of #254: library defaults are no timeout and six retries for Gemini. |
+| `test_the_default_model_call_passes_a_shorter_limit_through` | The default model call passes a shorter limit through. |
+| `test_the_limits_keep_the_cross_check_well_inside_api_gateways_29_s` | The limits keep the cross check well inside api gateways 29 s. |
+| `test_each_call_is_given_a_per_attempt_limit_that_fits_the_budget` | Each call is given a per attempt limit that fits the budget. |
+| `test_a_slow_gemini_leaves_groq_only_the_time_that_is_left` | A slow gemini leaves groq only the time that is left. |
+| `test_no_new_call_starts_once_the_budget_is_spent` | No new call starts once the budget is spent. |
+| `test_running_out_of_time_keeps_the_detection_and_the_feed_grade` | Running out of time keeps the detection and the feed grade. |
+| `test_every_event_in_an_answer_shares_one_budget` | Every event in an answer shares one budget. |
+| `test_a_cross_check_on_its_own_gets_a_budget_of_its_own` | A cross check on its own gets a budget of its own. |
+| `test_without_keys_the_default_path_reports_unavailable_not_an_error` | Locally, and in CI, there are no provider keys: the factory refuses. |
+| `test_parse_verdict_rejects_anything_but_a_known_verdict_object` | Parse verdict rejects anything but a known verdict object. |
+| `test_parse_verdict_normalises_case_and_whitespace` | Parse verdict normalises case and whitespace. |
+| `test_without_time_left_the_cross_check_keeps_its_own_budget` | Without time left the cross check keeps its own budget. |
+| `test_a_request_with_little_time_left_shortens_the_budget` | On top of a full 20 s request limit, 12 s more would pass 29 s. |
+| `test_more_time_left_than_the_budget_does_not_lengthen_it` | More time left than the budget does not lengthen it. |
+| `test_the_shorter_limit_also_stops_the_fallback` | The shorter limit also stops the fallback. |
+| `test_too_little_time_left_calls_no_model_and_keeps_the_detection` | Too little time left calls no model and keeps the detection. |
+| `test_an_unusable_time_left_counts_as_none_left_and_never_raises` | An unusable time left counts as none left and never raises. |
+| `test_an_unresolved_answer_ignores_time_left` | An unresolved answer ignores time left. |
+| `test_budget` | Budget. |
+
+> 51 test functions expand to 84 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
@@ -284,6 +401,147 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 > 16 test functions expand to 23 cases through parametrisation.
 
+### `test_feed_cache.py`
+
+*Unit · issue #191 · 21 tests*
+
+The feed cache - issue #191, part 6.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_fresh_answer_is_reused_without_asking_again` | A fresh answer is reused without asking again. |
+| `test_an_answer_past_its_fresh_time_is_fetched_again` | An answer past its fresh time is fetched again. |
+| `test_answers_are_kept_by_key` | Answers are kept by key. |
+| `test_a_failed_answer_is_never_stored` | A failed answer is never stored. |
+| `test_after_a_failure_the_feed_is_not_asked_again_for_a_while` | Every caller in the pause is answered at once, not after a timeout. |
+| `test_the_pause_after_a_failure_is_per_key` | The pause after a failure is per key. |
+| `test_an_older_answer_stands_in_when_the_feed_fails` | Marked stale, with the time the feed actually answered. |
+| `test_during_the_pause_an_older_answer_stands_in_at_once` | During the pause an older answer stands in at once. |
+| `test_an_answer_past_the_stale_limit_does_not_stand_in` | An answer past the stale limit does not stand in. |
+| `test_with_no_stale_limit_an_old_answer_never_stands_in` | The earthquake setting: an earthquake can happen at any minute. |
+| `test_an_answer_that_came_back_unreadable_never_lets_an_older_one_stand_in` | The feed answered, so it may be saying something new - a flood the older answer does not have. Only a feed that could not be reached is stood in for. |
+| `test_an_answer_is_stamped_when_it_arrived` | An answer is stamped when it arrived. |
+| `test_a_stale_answer_leaves_the_stored_one_unmarked` | Once the feed answers again, nothing stale lingers. |
+| `test_when_the_clock_goes_backwards_nothing_cached_is_trusted` | When the clock goes backwards nothing cached is trusted. |
+| `test_when_the_clock_goes_backwards_an_old_answer_does_not_stand_in` | When the clock goes backwards an old answer does not stand in. |
+| `test_the_least_recently_used_answer_is_dropped_first` | The least recently used answer is dropped first. |
+| `test_clear_all_empties_every_cache` | Clear all empties every cache. |
+| `test_earthquakes_are_cached_for_a_minute_and_never_served_stale` | Earthquakes are cached for a minute and never served stale. |
+| `test_floods_are_cached_for_15_minutes_and_served_stale_up_to_6_hours` | Floods are cached for 15 minutes and served stale up to 6 hours. |
+| `test_wildfires_are_cached_like_floods` | One shared list, and burned areas kept by fire and update. |
+| `test_every_test_starts_with_every_cache_empty` | tests/conftest.py empties the caches around every test, whatever order the tests run in. This fails if that fixture stops applying to every test. |
+
+### `test_gdacs_floods.py`
+
+*Unit · issue #191 · 89 tests*
+
+The GDACS flood adapter, replayed from recorded responses - issue #191, part 2.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_list_query_asks_for_floods_that_reached_orange_or_red` | From ten days before the longest window - seven days, so 6 October asks from 19 September - so a flood still running is not dropped for an end date that has not caught up with it, and one list serves every window. |
+| `test_the_area_is_requested_by_id_and_only_the_affected_part` | The listing carries a geometry URL; it is not followed, and the full geometry (1.4 MB for this flood, against 200 KB) is not asked for. |
+| `test_a_recorded_flood_becomes_a_feed_neutral_event` | A recorded flood becomes a feed neutral event. |
+| `test_a_flood_that_has_eased_to_green_is_not_reported` | As recorded: both floods once reached Orange, and both are now Green. |
+| `test_the_latest_grade_maps_onto_the_shared_severity_scale` | The lagrade maps onto the shared severity scale. |
+| `test_a_running_flood_counts_whatever_its_end_date_says` | GDACS updates a running flood every one to nine days, and its end date is the date of the last update until then. A running flood is open-ended. |
+| `test_an_area_published_as_a_single_polygon_is_read_too` | China's affected area is one Polygon, where India's is a MultiPolygon. |
+| `test_positions_are_reduced_to_longitude_and_latitude` | An altitude is dropped rather than passed through: an unchecked NaN in it would make the whole response invalid JSON. |
+| `test_the_evidence_link_is_built_from_the_ids_not_taken_from_the_payload` | The evidence link is built from the ids not taken from the payload. |
+| `test_no_content_means_no_floods` | GDACS answers an empty search with 204 and no body. |
+| `test_a_flood_that_ended_before_the_window_is_skipped` | A flood that ended before the window is skipped. |
+| `test_a_nearby_flood_that_ended_before_the_window_is_not_fetched` | China, asked about from near China after it ended on 27 September. |
+| `test_a_flood_too_far_away_is_not_fetched` | A flood too far away is not fetched. |
+| `test_an_unreachable_list_raises` | An unreachable list raises. |
+| `test_an_unreachable_area_raises` | An unreachable area raises. |
+| `test_a_full_page_is_not_trusted` | GDACS pages at 100. A full page may have left a flood on the next. |
+| `test_an_unreadable_list_raises_rather_than_reporting_nothing` | An unreadable list raises rather than reporting nothing. |
+| `test_a_flood_that_cannot_be_trusted_fails_the_whole_answer` | A flood is not skipped for being unreadable: it might be the one covering the caller. |
+| `test_an_area_that_cannot_be_trusted_fails_the_whole_answer` | GDACS answers a request for an unknown ID with another event's geometry, and a flood with no area cannot be placed - so neither is passed over quietly. |
+| `test_an_area_answered_with_nothing_usable_fails` | An area answered with nothing usable fails. |
+| `test_the_error_names_the_flood_that_could_not_be_read` | The error names the flood that could not be read. |
+| `test_a_flood_without_an_id_is_still_named_in_the_error` | A flood without an id is still named in the error. |
+| `test_the_error_names_the_flood_whose_area_could_not_be_read` | The error names the flood whose area could not be read. |
+| `test_the_error_names_the_request_that_failed` | The error names the request that failed. |
+| `test_the_flood_list_and_areas_are_reused_for_15_minutes` | The flood list and areas are reused for 15 minutes. |
+| `test_after_15_minutes_the_list_is_fetched_again_but_the_area_is_not` | An affected area belongs to one update of one flood and never changes. |
+| `test_no_floods_is_reused_too` | No floods is reused too. |
+| `test_while_gdacs_is_down_the_last_list_stands_in_marked_stale` | While gdacs is down the last list stands in marked stale. |
+| `test_during_the_pause_after_a_failure_gdacs_is_not_asked_again` | During the pause after a failure gdacs is not asked again. |
+| `test_a_list_older_than_6_hours_does_not_stand_in` | A list older than 6 hours does not stand in. |
+| `test_a_stale_list_cannot_place_a_flood_whose_area_was_never_fetched` | The list stands in, but the area of a flood nobody nearby has asked about yet cannot be fetched - so there is no answer, not a `false`. |
+| `test_an_unreadable_list_is_not_cached` | An unreadable list is not cached. |
+| `test_one_list_serves_every_window` | One list serves every window. |
+| `test_a_request_that_read_the_clock_before_midnight_is_still_covered` | Found while reviewing part 3: a request reads the clock, and the list is fetched seconds later, after USGS has answered. Read at 23:59:58 and fetched at 00:00:03 the next day, a seven-day window must still fit inside the shared list, or the list is fetched a second time. |
+| `test_the_last_list_stands_in_across_midnight` | The list fetched at 23:30 still stands in at 00:05 the next day. |
+| `test_an_answer_that_came_back_unreadable_never_lets_the_old_list_stand_in` | GDACS answered, so it may be listing a flood the old list does not have. Reported as unavailable, not as the old list's "nothing". |
+| `test_an_affected_area_stands_in_for_up_to_7_days` | An area belongs to one update of one flood and never changes. |
+| `test_a_window_reaching_back_past_the_shared_list_is_asked_for_on_its_own` | A window reaching back past the shared list is asked for on its own. |
+| `test_only_a_gdacs_that_could_not_be_reached_counts_as_unreachable` | Only a gdacs that could not be reached counts as unreachable. |
+
+> 39 test functions expand to 89 cases through parametrisation.
+
+### `test_gdacs_wildfires.py`
+
+*Unit · issue #191 · 137 tests*
+
+The GDACS wildfire adapter, replayed from recorded responses - issue #191, part 3.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_recorded_list_is_every_orange_and_red_fire_since_27_december_2024` | Pinned, so a re-recording that changes what the tests stand on fails here first. |
+| `test_the_list_query_asks_for_wildfires_that_reached_orange_or_red` | From seven days before the longest window: on 10 January the window can reach back to the 3rd, so the list is asked from 27 December. |
+| `test_only_the_fires_near_the_caller_have_their_burned_area_fetched` | Of 29 fires, the two in Los Angeles. Each area is asked for by ID, with `polygontype=area`: `Affected`, as floods are asked, returns only the centre. |
+| `test_a_recorded_fire_becomes_a_feed_neutral_event` | A recorded fire becomes a feed neutral event. |
+| `test_the_centre_gdacs_gives_can_lie_outside_the_burned_area` | It is 28 m outside here. The centre only decides which areas are fetched; the area decides who is in the fire. |
+| `test_holes_in_a_burned_area_are_filled` | Unburned ground surrounded by fire is in the fire zone. |
+| `test_a_burned_area_in_several_parts_keeps_every_part` | A burned area in several parts keeps every part. |
+| `test_a_red_fire_as_recorded` | France, July 2026: 47,910 ha in two parts, one with 24 holes. |
+| `test_a_fire_that_has_stopped_with_its_latest_grade_green_is_not_reported` | The fire's own grade is the highest it reached. Once it has stopped, its latest update's grade decides. |
+| `test_a_burning_fire_that_eased_to_green_is_still_reported_at_its_own_grade` | Raised in the review of part 3. GDACS filters the list on a fire's own grade, so one that eased to Green at its latest update is still listed, and while it burns, people in its burned area are still in a fire. |
+| `test_the_latest_grade_maps_onto_the_shared_severity_scale` | The lagrade maps onto the shared severity scale. |
+| `test_a_burning_fire_counts_whatever_its_end_date_says` | While a fire burns, its end date trails real time by one to three days. A burning fire is open-ended. |
+| `test_a_fire_burns_until_the_end_of_its_last_day` | Both Los Angeles fires were last dated 12 January. A window opening late that day still finds them; one opening after it does not, and their areas are not fetched. |
+| `test_a_date_written_with_a_zone_ends_when_that_zones_day_ends` | GDACS writes dates without a zone today. If one comes with a zone, the day ends at that zone's midnight: 08:00 UTC for Los Angeles. |
+| `test_a_fire_too_far_away_is_not_fetched` | A fire too far away is not fetched. |
+| `test_positions_are_reduced_to_longitude_and_latitude` | An altitude is dropped rather than passed through: an unchecked NaN in it would make the whole response invalid JSON. |
+| `test_the_evidence_link_is_built_from_the_ids_not_taken_from_the_payload` | The evidence link is built from the ids not taken from the payload. |
+| `test_no_content_means_no_fires` | GDACS answers an empty search with 204 and no body. |
+| `test_an_unreachable_list_raises` | An unreachable list raises. |
+| `test_an_unreachable_burned_area_raises` | An unreachable burned area raises. |
+| `test_a_full_page_is_not_trusted` | GDACS pages at 100. A full page may have left a fire on the next. |
+| `test_an_unreadable_list_raises_rather_than_reporting_nothing` | An unreadable list raises rather than reporting nothing. |
+| `test_a_fire_that_cannot_be_trusted_fails_the_whole_answer` | A fire is not skipped for being unreadable: it might be the one covering the caller. |
+| `test_the_error_names_the_fire_that_could_not_be_read` | The error names the fire that could not be read. |
+| `test_a_fire_without_an_id_is_still_named_in_the_error` | A fire without an id is still named in the error. |
+| `test_the_error_names_the_fire_whose_burned_area_could_not_be_read` | The error names the fire whose burned area could not be read. |
+| `test_the_error_names_the_request_that_failed` | The error names the request that failed. |
+| `test_a_burned_area_that_cannot_be_trusted_fails_the_whole_answer` | Geometry for another event, or a fire with no area, cannot place the fire - so neither is passed over quietly. Holes are checked too, though they are filled. A later ring that is not inside the first is not a hole, and dropping it would drop burned ground. |
+| `test_the_patch_beside_the_outline_is_inside_its_bounds` | So the test above proves more than a check on bounds alone could. |
+| `test_inside_follows_the_even_odd_rule` | Inside follows the even odd rule. |
+| `test_inside_agrees_with_the_distance_to_each_recorded_outline` | Across a grid over each outline, inside exactly where geometry.distance_to_area_km says the distance is zero. The grid points are the centres of its cells, so none lies on the outline itself, where either answer would do. |
+| `test_every_recorded_hole_lies_inside_its_outline` | Every recorded hole lies inside its outline. |
+| `test_a_burned_area_answered_with_nothing_usable_fails` | A burned area answered with nothing usable fails. |
+| `test_the_fire_list_and_areas_are_reused_for_15_minutes` | The fire list and areas are reused for 15 minutes. |
+| `test_after_15_minutes_the_list_is_fetched_again_but_the_areas_are_not` | A burned area belongs to one update of one fire and never changes. |
+| `test_a_new_update_of_a_fire_fetches_its_own_burned_area` | A new update of a fire fetches its own burned area. |
+| `test_a_new_update_without_its_burned_area_is_an_outage_not_the_older_area` | The older area is smaller: ground burned since would read as clear. |
+| `test_no_fires_is_reused_too` | No fires is reused too. |
+| `test_while_gdacs_is_down_the_last_list_stands_in_marked_stale` | While gdacs is down the last list stands in marked stale. |
+| `test_during_the_pause_after_a_failure_gdacs_is_not_asked_again` | During the pause after a failure gdacs is not asked again. |
+| `test_a_list_older_than_6_hours_does_not_stand_in` | A list older than 6 hours does not stand in. |
+| `test_a_stale_list_cannot_place_a_fire_whose_burned_area_was_never_fetched` | The list stands in, but the area of a fire nobody nearby has asked about yet cannot be fetched - so there is no answer, not a `false`. |
+| `test_an_unreadable_list_is_not_cached` | An unreadable list is not cached. |
+| `test_one_list_serves_every_window` | One list serves every window. |
+| `test_a_request_that_read_the_clock_before_midnight_is_still_covered` | A request reads the clock, then USGS and the flood list are fetched before this list. If midnight passes in between, the shared list must still reach back to the start of the longest window. |
+| `test_the_last_list_stands_in_across_midnight` | The list fetched at 23:30 still stands in at 00:05 the next day. |
+| `test_an_answer_that_came_back_unreadable_never_lets_the_old_list_stand_in` | GDACS answered, so it may be listing a fire the old list does not have. Reported as unavailable, not as the old list's "nothing". |
+| `test_a_burned_area_stands_in_for_up_to_7_days` | An area belongs to one update of one fire and never changes. |
+| `test_a_window_reaching_back_past_the_shared_list_is_asked_for_on_its_own` | A window reaching back past the shared list is asked for on its own. |
+| `test_only_a_gdacs_that_could_not_be_reached_counts_as_unreachable` | Only a gdacs that could not be reached counts as unreachable. |
+
+> 50 test functions expand to 137 cases through parametrisation.
+
 ### `test_generate_answer.py`
 
 *Contract · issue #169 · 50 tests*
@@ -338,6 +596,26 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_absent_gender_and_age_stay_absent` | Absent gender and age stay absent. |
 
 > 44 test functions expand to 50 cases through parametrisation.
+
+### `test_geometry.py`
+
+*Unit · issue #191 · 11 tests*
+
+Distances to published areas - issue #191, part 2.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_point_inside_an_area_is_at_distance_zero` | A point inside an area is at distance zero. |
+| `test_a_point_outside_is_at_the_distance_of_the_nearest_edge` | A point outside is at the distance of the nearest edge. |
+| `test_a_point_beyond_a_corner_is_measured_to_the_corner` | A point beyond a corner is measured to the corner. |
+| `test_a_point_in_a_hole_is_outside_and_measured_to_the_hole_edge` | Dry ground in the middle of a flood is not in the flood. |
+| `test_a_multipolygon_is_measured_to_its_nearest_part` | A multipolygon is measured to its nearest part. |
+| `test_a_ring_that_does_not_repeat_its_first_position_is_still_closed` | A ring that does not repeat its first position is still closed. |
+| `test_an_area_across_the_antimeridian_is_measured_the_short_way` | Fiji's floods sit on the line: 179.9 and -179.9 are 22 km apart. |
+| `test_positions_with_an_altitude_are_accepted` | Positions with an altitude are accepted. |
+| `test_the_farthest_vertex_sets_the_covering_radius` | The farthest vertex sets the covering radius. |
+| `test_anything_but_a_polygon_is_not_an_area` | Anything but a polygon is not an area. |
+| `test_the_recorded_flood_agrees_with_measuring_every_vertex` | Against 11,568 real vertices: the edge distance can only be shorter than the nearest vertex, and with vertices this dense, barely. |
 
 ### `test_import_blast_radius.py`
 
@@ -591,22 +869,36 @@ The shared token counter (issue #159).
 
 ### `test_usgs_earthquakes.py`
 
-*Unit · issue #191 · 49 tests*
+*Unit · issue #191 · 71 tests*
 
 The USGS earthquake adapter, replayed from recorded responses - issue #191.
 
 | Test | Behaviour it protects |
 | --- | --- |
-| `test_the_query_asks_usgs_for_what_was_requested` | The parameters reach the feed, over https, with a caller identified. |
+| `test_the_query_asks_usgs_for_every_earthquake_worldwide_in_the_longest_window` | No location is sent, and the answer reaches back seven days and an hour, the longest window allowed and a margin: one answer serves every caller. |
+| `test_the_start_is_rounded_down_to_the_hour_in_utc` | USGS reads UTC, whatever zone the clock here is in. |
+| `test_a_request_that_read_the_clock_before_the_hour_turned_is_still_covered` | Found while reviewing part 3: a request reads the clock, and the shared answer is fetched a moment later. Read at 11:59:59 and fetched at 12:00:01, a seven-day window must still fit inside that answer, or the request fetches a second one of its own. |
+| `test_a_window_reaching_back_past_the_shared_answer_is_asked_for_on_its_own` | Not reachable through the service, whose longest window is the one the shared answer covers - but never answered from too short an answer. |
 | `test_a_recorded_earthquake_becomes_a_feed_neutral_event` | A recorded earthquake becomes a feed neutral event. |
-| `test_no_events_is_an_empty_list` | No events is an empty list. |
-| `test_the_start_of_the_window_is_sent_in_utc` | USGS reads `starttime` as UTC, whatever zone the clock here is in. |
+| `test_no_events_is_an_empty_answer_not_a_failure` | No events is an empty answer not a failure. |
+| `test_events_before_the_window_are_left_out` | The query starts at the top of the hour; the window may start later. |
 | `test_only_a_reviewed_solution_is_graded_high` | USGS publishes automatic solutions within minutes and revises them. |
+| `test_a_review_status_written_in_capitals_still_counts` | The Pacific Tsunami Warning Center writes REVIEWED, as recorded on 20 October 2026. |
 | `test_impact_radius_follows_the_documented_model` | Impact radius follows the documented model. |
 | `test_impact_radius_is_capped` | The cap is also the search margin, so no event may exceed it. |
 | `test_severity_bands` | Severity bands. |
+| `test_a_second_request_within_a_minute_is_answered_from_the_cache` | A second request within a minute is answered from the cache. |
+| `test_every_window_shares_one_answer_and_keeps_its_own_edge` | Every window shares one answer and keeps its own edge. |
+| `test_the_pause_after_a_failure_covers_every_window` | A caller with another window does not wait out the timeout again. |
+| `test_network_failures_count_as_unreachable` | Network failures count as unreachable. |
+| `test_an_answer_that_came_back_unreadable_is_not_unreachable` | An answer that came back unreadable is not unreachable. |
+| `test_after_a_minute_usgs_is_asked_again` | After a minute usgs is asked again. |
+| `test_an_old_answer_never_stands_in_for_usgs` | An earthquake can happen at any minute, so no earthquake answer is ever reused once USGS stops answering. |
 | `test_an_unreachable_feed_raises_rather_than_reporting_nothing` | An unreachable feed raises rather than reporting nothing. |
 | `test_an_unreadable_answer_raises_rather_than_reporting_nothing` | An unreadable answer raises rather than reporting nothing. |
 | `test_an_event_that_cannot_be_trusted_fails_the_whole_answer` | A feature that cannot be read is not skipped. |
+| `test_the_error_names_the_earthquake_that_could_not_be_read` | Raised in the review of part 6: the answer is worldwide, so one unreadable event fails the feed for every caller, and the logged error has to lead to it. |
+| `test_an_event_without_an_id_is_still_named_in_the_error` | An event without an id is still named in the error. |
+| `test_an_answer_that_failed_is_not_cached` | An answer that failed is not cached. |
 
-> 11 test functions expand to 49 cases through parametrisation.
+> 25 test functions expand to 71 cases through parametrisation.

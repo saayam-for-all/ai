@@ -11,7 +11,7 @@ from unittest import mock
 
 import pytest
 
-from services import feed_cache, gdacs_floods, gdacs_wildfires
+from services import feed_cache, gdacs_floods, gdacs_wildfires, usgs_earthquakes
 
 pytestmark = pytest.mark.unit
 
@@ -244,6 +244,11 @@ def test_clear_all_empties_every_cache(clock):
 # -------------------------------------------------------------------------
 # The settings the feeds use
 # -------------------------------------------------------------------------
+
+def test_earthquakes_are_cached_for_a_minute_and_never_served_stale():
+    assert usgs_earthquakes._ANSWERS.fresh == timedelta(seconds=60)
+    assert usgs_earthquakes._ANSWERS.stale <= usgs_earthquakes._ANSWERS.fresh
+
 
 def test_floods_are_cached_for_15_minutes_and_served_stale_up_to_6_hours():
     assert gdacs_floods._LISTS.fresh == timedelta(minutes=15)

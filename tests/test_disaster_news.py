@@ -7,18 +7,19 @@ from unittest import mock
 
 import pytest
 
-from services import disaster_check as dc, disaster_news as news, usgs_earthquakes as usgs
+from services import disaster_check as dc, disaster_news as news, feed_cache, usgs_earthquakes as usgs
 
 pytestmark = pytest.mark.unit
 NOW = datetime(2023, 2, 6, 12, tzinfo=timezone.utc)
 SNIPPET = "A magnitude 7.8 earthquake struck near Gaziantep, Turkey on 2023-02-06T01:17:34Z."
 POINT = {"latitude": 37.0662, "longitude": 37.3833}
-FIXTURE = Path(__file__).parent / "fixtures/usgs/kahramanmaras_2023-02-06.geojson"
+FIXTURE = Path(__file__).parent / "fixtures/usgs/worldwide_m5_2023-02-06.geojson"
 
 
 @pytest.fixture
 def edges():
-    with mock.patch.object(news.disaster_geocoding, "geocode_place", return_value=POINT) as geo:
+    with mock.patch.object(feed_cache, "utcnow", return_value=NOW), mock.patch.object(
+            news.disaster_geocoding, "geocode_place", return_value=POINT) as geo:
         with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(FIXTURE.read_bytes())) as http:
             yield geo, http
 
@@ -43,12 +44,14 @@ def test_precise_report_matches_one_record_from_recorded_usgs_response(edges):
     edges[0].assert_called_once_with("Gaziantep, Turkey")
 
 
-def test_query_uses_epicentral_distance_and_report_time_without_impact_expansion(edges):
+def test_worldwide_cache_is_filtered_by_epicentral_distance_and_report_time(edges):
+    # Shared USGS retrieval is worldwide now. News still imposes its own
+    # 50 km / 15 minute / magnitude criteria (pinned below), never impact zones.
     check()
     from urllib.parse import parse_qs, urlsplit
     query = parse_qs(urlsplit(edges[1].call_args.args[0].full_url).query)
-    assert query["maxradiuskm"] == ["50.0"]
-    assert query["starttime"] == ["2023-02-06T01:02:34"]
+    assert "latitude" not in query and "maxradiuskm" not in query
+    assert query["starttime"] == ["2023-01-30T11:00:00"]
 
 
 @pytest.mark.parametrize("suffix", ["", " today", " yesterday", " this morning", " on 2023-02-06"])
@@ -156,11 +159,11 @@ def test_no_match_is_not_an_all_clear(edges):
 ])
 def test_nearby_unrelated_or_expired_events_cannot_confirm_the_report(edges, changes):
     event = usgs._to_event(json.loads(FIXTURE.read_text())["features"][0])
-    with mock.patch.object(usgs, "fetch_events", return_value=[{**event, **changes}]):
+    with mock.patch.object(usgs, "fetch_events", return_value=feed_cache.FeedAnswer([{**event, **changes}], NOW, False)):
         assert check()["reason"] == "no_authoritative_match"
 
 
 def test_multiple_matching_records_are_unresolved(edges):
     event = usgs._to_event(json.loads(FIXTURE.read_text())["features"][0])
-    with mock.patch.object(usgs, "fetch_events", return_value=[event, {**event, "event_id": "other"}]):
+    with mock.patch.object(usgs, "fetch_events", return_value=feed_cache.FeedAnswer([event, {**event, "event_id": "other"}], NOW, False)):
         assert check()["reason"] == "multiple_authoritative_matches"

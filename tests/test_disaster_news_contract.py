@@ -8,18 +8,19 @@ from unittest import mock
 import pytest
 
 import lambda_function as LF
-from services import disaster_check as dc, disaster_news as news
+from services import disaster_check as dc, disaster_news as news, feed_cache
 
 pytestmark = pytest.mark.contract
 NOW = datetime(2023, 2, 6, 12, tzinfo=timezone.utc)
 SNIPPET = "A magnitude 7.8 earthquake struck near Gaziantep, Turkey on 2023-02-06T01:17:34Z."
 POINT = {"latitude": 37.0662, "longitude": 37.3833}
-FIXTURE = Path(__file__).parent / "fixtures/usgs/kahramanmaras_2023-02-06.geojson"
+FIXTURE = Path(__file__).parent / "fixtures/usgs/worldwide_m5_2023-02-06.geojson"
 
 
 @pytest.fixture
 def edges():
-    with mock.patch.object(news.disaster_geocoding, "geocode_place", return_value=POINT) as geo:
+    with mock.patch.object(feed_cache, "utcnow", return_value=NOW), mock.patch.object(
+            news.disaster_geocoding, "geocode_place", return_value=POINT) as geo:
         with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(FIXTURE.read_bytes())) as http:
             yield geo, http
 

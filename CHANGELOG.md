@@ -10,6 +10,136 @@ team works and reviews in.
 
 ## Unreleased
 
+### Disaster Check — wildfires from GDACS — [#191](https://github.com/saayam-for-all/ai/issues/191), part 3
+
+**Added**
+
+- Wildfires, from GDACS, which takes them from the European Commission's
+  Global Wildfire Information System. A burning fire is reported while its
+  own grade, the highest it reached, is Orange or Red; a stopped fire while
+  its latest update's grade is. No API key is involved.
+  *Observable difference:* a burning fire that eased to Green is still
+  reported, as `severe` or `extreme`, to callers in its burned area.
+  Raised in the review of part 3.
+  *Observable difference:* a location inside the burned area of a current
+  Orange or Red fire answers `disaster_detected: true` with a `wildfire`
+  event, and `sources_checked` has a third row, `GDACS` with
+  `event_types: ["wildfire"]`.
+- A fire's zone is the area GDACS reports burned, with
+  `boundary_source: "authoritative"`. Holes in it are filled: unburned ground
+  surrounded by fire is in the zone.
+  *Observable difference:* against the recorded 2025 Palisades fire, a point
+  2.6 km inside the burned area is in it; Santa Monica, inside the circle
+  around the fire but 3.9 km from burned ground, is in it only once the
+  caller's radius reaches 3.9 km.
+- A fire counts until the end of the last day GDACS dates it, and while GDACS
+  marks it as burning, with `expires_at: null`.
+- The wildfire list is cached like the flood list, and each burned area by
+  fire and update.
+- Every later ring of a burned polygon must lie inside its first, checked
+  position by position, since only the first is kept. Raised in the review
+  of part 3.
+  *Observable difference:* a burned area with a hole listed first, or with a
+  second burned patch written as an extra ring, is a `502` near that fire
+  rather than a zone missing burned ground.
+- An error logged for the wildfire feed names the fire, or the request,
+  that failed.
+- `tests/fixtures/gdacs/`: every Orange and Red fire since 27 December 2024,
+  and the burned areas of the two Los Angeles fires of January 2025 and of a
+  Red fire in France in July 2026, recorded from GDACS.
+
+**Changed**
+
+- A negative answer now needs the wildfire feed to have answered too.
+  *Observable difference:* a quiet location costs three feed requests when
+  nothing is cached, not two, and a wildfire feed outage with nothing found
+  is a `502`.
+- A failing feed is named in the log with its event types, such as
+  `GDACS (wildfire)`, since two feeds now come from GDACS.
+
+### Disaster Check — caching — [#191](https://github.com/saayam-for-all/ai/issues/191), part 6
+
+**Added**
+
+- `services/feed_cache.py`: an in-memory cache for feed answers, kept by each
+  running Lambda. USGS answers are reused for 1 minute, the GDACS flood list
+  for 15 minutes and each affected area for 24 hours.
+  *Observable difference:* a second request within those times asks no feed,
+  and a negative answer no longer waits for GDACS each time.
+- While GDACS cannot be reached, its last flood list stands in for up to
+  6 hours, reported with `"status": "stale"` in `sources_checked`. It
+  reports the floods it lists, but never backs a `false`: it may be missing
+  a flood raised to Orange since, and a client reading only
+  `disaster_detected` would not see that it was stale (raised by Sameer in
+  the review of part 6). A GDACS that answers with something unreadable or
+  incomplete is unavailable instead, never stood in for. An earthquake
+  answer never stands in.
+  *Observable difference:* during a GDACS outage, a location inside a flood
+  from the earlier list is still detected; a quiet location is a `502`, as
+  before caching.
+- After a feed fails it is not asked again for 60 seconds, so callers are
+  answered at once rather than each waiting 8 seconds.
+
+**Changed**
+
+- `retrieved_at` in `sources_checked` and `verified_by` is when the feed
+  actually answered, not when the request came in. Raised by Sameer in the
+  review of part 1.
+- USGS is asked once for every magnitude 5+ earthquake worldwide in the last
+  seven days, and each request keeps its own window and location. Results for
+  any one location are unchanged when USGS's answer is readable. One
+  unreadable event anywhere now makes USGS unavailable for every caller,
+  where before it affected only callers whose query included it, so the
+  logged error names the event, flood or request that failed.
+- Each shared answer reaches back an hour more than the longest window, so
+  a request made as midnight (or, for USGS, the hour) passes does not fetch
+  a feed twice.
+- A review status written in capitals (`REVIEWED`, as the Pacific Tsunami
+  Warning Center writes it) is now graded `high`, like `reviewed`.
+- `fetch_events` returns a `FeedAnswer` (events, when the feed answered,
+  whether it is stale) instead of a list.
+- The recorded USGS answers in `tests/fixtures/usgs/` are now worldwide ones;
+  the 6 February 2023 answer holds the same 15 earthquakes as before.
+
+### Disaster Check — floods from GDACS — [#191](https://github.com/saayam-for-all/ai/issues/191), part 2
+
+**Added**
+
+- Floods, from GDACS, the UN and European Commission disaster alert system.
+  A flood is reported while the grade of its latest update is Orange or Red;
+  a flood that has eased to Green is not. No API key is involved.
+  *Observable difference:* a location inside the affected area of a current
+  Orange or Red flood answers `disaster_detected: true` with a `flood` event,
+  and `sources_checked` now lists GDACS beside USGS.
+- A flood's zone is the affected area GDACS publishes, with
+  `boundary_source: "authoritative"`, not a circle. Measured across 24
+  floods, affected areas reached 5 km to 567 km from their centres.
+  *Observable difference:* against the recorded India flood, Chennai, 265 km
+  from its centre, is in it; Kochi, 74 km from any of its water, is not.
+  `impact_zone_fallback` is drawn to cover the whole area, Kochi included,
+  so it is for display only: alerts must use `impact_zone`. A response with
+  a flood in it is about 200 to 350 KB.
+- A flood GDACS marks as running is reported with `expires_at: null`. Its
+  end date is only the date of its latest update, which can be days old.
+- `services/geometry.py`: the distance from a point to a published area. The
+  circle code moved here from `services/disaster_check.py`, unchanged.
+- `tests/fixtures/gdacs/`: three responses recorded from GDACS, and the tests
+  that replay them.
+
+**Changed**
+
+- A feed that returns a severity outside `minor`, `moderate`, `severe` and
+  `extreme` is treated as unavailable. Before, the unknown value raised in the
+  sort and the whole request became a `500`, including any earthquake found.
+  Raised by Sameer in the review of part 1.
+  *Observable difference:* none with today's two feeds, which only produce
+  known values; a future feed that passes CAP's `Unknown` through can no
+  longer take the others down.
+- With two feeds, a GDACS outage with nothing found answers `502`
+  `DISASTER_CHECK_UNAVAILABLE`, the same rule as a USGS outage. A negative
+  answer costs one call per feed and takes a few seconds, because GDACS is
+  slow; caching (part 6) is the fix.
+
 ### Disaster Check — coordinate query for earthquakes — [#191](https://github.com/saayam-for-all/ai/issues/191)
 
 The first slice of #191. Not yet built: the news-snippet query, the LLM

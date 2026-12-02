@@ -5,6 +5,7 @@ required. Publication metadata never supplies an occurrence time. No LLM runs.
 """
 import re
 from datetime import datetime, timedelta, timezone
+from datetime import datetime as _datetime_type
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from services import (
@@ -192,6 +193,17 @@ def _area_matches(events, event_type, point, start, end, now):
     return matches
 
 
+def _require_current_answer(answer):
+    """Both USGS and GDACS use FeedAnswer; never re-stamp cached evidence."""
+    if (not isinstance(answer, feed_cache.FeedAnswer)
+            or not isinstance(answer.events, list)
+            or not isinstance(answer.retrieved_at, _datetime_type)
+            or answer.retrieved_at.tzinfo is None
+            or answer.retrieved_at > feed_cache.utcnow()
+            or answer.stale):
+        raise ValueError("No current authoritative answer")
+
+
 def check_news(body, now=None):
     """Resolve one bounded report without inventing a place, time or event."""
     snippet = body["news_snippet"]
@@ -242,15 +254,15 @@ def check_news(body, now=None):
     feed = usgs_earthquakes if kind == "earthquake" else _AREA_FEEDS[kind]
     try:
         if kind == "earthquake":
-            found = feed.fetch_events(point["latitude"], point["longitude"], MATCH_DISTANCE_KM, start - MATCH_TIME)
-            matches = _quake_matches(found, point, start, extracted["magnitude"], now)
-            retrieved_at = dc._iso(now)
+            answer = feed.fetch_events(point["latitude"], point["longitude"], MATCH_DISTANCE_KM, start - MATCH_TIME)
+            _require_current_answer(answer)
+            matches = _quake_matches(answer.events, point, start, extracted["magnitude"], now)
+            retrieved_at = dc._iso(answer.retrieved_at)
         else:
             answer = feed.fetch_events(point["latitude"], point["longitude"], feed.MAX_IMPACT_RADIUS_KM, start)
             # A stale fallback means the required feed failed: do not confirm
             # the report or mask an outage with an unresolved successful answer.
-            if answer.stale or answer.retrieved_at.tzinfo is None or answer.retrieved_at > feed_cache.utcnow():
-                raise ValueError("No current authoritative answer")
+            _require_current_answer(answer)
             retrieved_at = dc._iso(answer.retrieved_at)
             matches = _area_matches(answer.events, kind, point, start, end, now)
         rendered = dc._render(matches[0], feed.SOURCE, retrieved_at) if len(matches) == 1 else None

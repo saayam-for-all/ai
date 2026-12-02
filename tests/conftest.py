@@ -49,6 +49,19 @@ def _no_network(request):
         yield
 
 
+@pytest.fixture(autouse=True)
+def _empty_feed_caches():
+    """Start and end every test with nothing cached.
+
+    The disaster_check feeds keep answers in module-level caches. An answer
+    left by one test would let the next pass without ever asking the feed
+    it claims to test.
+    """
+    feed_cache.clear_all()
+    yield
+    feed_cache.clear_all()
+
+
 # ---------------------------------------------------------------------------
 # The module under test
 # ---------------------------------------------------------------------------
@@ -150,6 +163,36 @@ def no_database():
         LF, "_lookup_request",
         side_effect=AssertionError("the database was read when it should not have been"),
     )
+
+
+class _Response(io.BytesIO):
+    """Just enough of http.client.HTTPResponse for the feed adapters."""
+
+    def __init__(self, body=b"", status=200):
+        super().__init__(body)
+        self.status = status
+
+
+@pytest.fixture
+def web():
+    """Patch the network edge with canned answers, routed by URL prefix.
+
+    ``routes`` maps a URL prefix to the bytes of a 200 answer, to 204 for an
+    empty No Content answer, or to an exception to raise. The first matching
+    prefix wins, and a request that matches none fails the test - so a test
+    also proves which URLs were asked for.
+    """
+    def _patch(routes):
+        def answer(request, *args, **kwargs):
+            url = request.full_url
+            for prefix, reply in routes.items():
+                if url.startswith(prefix):
+                    if isinstance(reply, BaseException):
+                        raise reply
+                    return _Response(status=204) if reply == 204 else _Response(reply)
+            raise AssertionError(f"no canned answer for {url}")
+        return mock.patch("urllib.request.urlopen", side_effect=answer)
+    return _patch
 
 
 @pytest.fixture

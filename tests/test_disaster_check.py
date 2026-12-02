@@ -15,6 +15,7 @@ from unittest import mock
 import pytest
 
 from services import disaster_check as dc
+from services.feed_cache import FeedAnswer
 
 pytestmark = pytest.mark.unit
 
@@ -43,18 +44,20 @@ def _event(event_id="quake-1", latitude=0.0, longitude=0.0, radius_km=100.0,
 class _Feed:
     """A stand-in adapter: the four names FEEDS relies on, and a call log."""
 
-    def __init__(self, events=(), raises=None, source="FEED", event_types=("earthquake",)):
+    def __init__(self, events=(), raises=None, source="FEED", event_types=("earthquake",),
+                 retrieved_at=NOW, stale=False):
         self.SOURCE = source
         self.EVENT_TYPES = event_types
         self.MAX_IMPACT_RADIUS_KM = 1000.0
         self.calls = []
         self._events, self._raises = list(events), raises
+        self._retrieved_at, self._stale = retrieved_at, stale
 
     def fetch_events(self, latitude, longitude, search_radius_km, since):
         self.calls.append((latitude, longitude, search_radius_km, since))
         if self._raises:
             raise self._raises
-        return self._events
+        return FeedAnswer(self._events, self._retrieved_at, self._stale)
 
 
 def _check(*feeds, latitude=0.0, longitude=0.0, radius_km=50.0, window_hours=72.0):
@@ -183,6 +186,196 @@ def test_one_feed_down_is_never_a_negative_answer():
         _check(down, quiet)
     with pytest.raises(dc.DisasterCheckUnavailable):
         _check(quiet, down)
+
+
+def test_two_feeds_from_one_source_are_told_apart_by_event_type(capsys):
+    """GDACS serves floods and wildfires as two feeds. With one of them down,
+    the log and the error say which."""
+    floods = _Feed(source="GDACS", event_types=("flood",))
+    fires = _Feed(raises=RuntimeError("feed down"), source="GDACS", event_types=("wildfire",))
+    with pytest.raises(dc.DisasterCheckUnavailable, match=r"^no current answer from: GDACS \(wildfire\)$"):
+        _check(floods, fires)
+    assert "disaster_check feed GDACS (wildfire) failed" in capsys.readouterr().out
+
+
+def test_every_real_feed_has_what_the_check_relies_on():
+    """The four names, an answer shared across every window a caller may ask
+    for, and event types no other feed also answers for."""
+    for feed in dc.FEEDS:
+        assert isinstance(feed.SOURCE, str) and feed.SOURCE
+        assert feed.EVENT_TYPES and all(isinstance(t, str) for t in feed.EVENT_TYPES)
+        assert feed.MAX_IMPACT_RADIUS_KM > 0
+        assert callable(feed.fetch_events)
+        assert feed.COVER_HOURS >= dc.MAX_WINDOW_HOURS
+    event_types = [t for feed in dc.FEEDS for t in feed.EVENT_TYPES]
+    assert sorted(event_types) == ["earthquake", "flood", "wildfire"]
+
+
+# -------------------------------------------------------------------------
+# When each feed answered
+# -------------------------------------------------------------------------
+
+def test_each_feed_reports_when_it_actually_answered():
+    """A cached answer is older than the request, and says so.
+
+    Raised in the review of part 1: stamping every answer with the request
+    time would make a cached one look current.
+    """
+    earlier = NOW - timedelta(minutes=12)
+    result = _check(
+        _Feed([_event("quake-1")], source="USGS"),
+        _Feed(source="GDACS", event_types=("flood",), retrieved_at=earlier),
+    )
+    assert [(s["source"], s["retrieved_at"]) for s in result["sources_checked"]] == [
+        ("USGS", "2026-10-01T12:00:00Z"), ("GDACS", "2026-10-01T11:48:00Z"),
+    ]
+
+
+def test_an_event_carries_the_time_its_own_feed_answered():
+    earlier = NOW - timedelta(minutes=12)
+    (event,) = _check(_Feed([_event("quake-1")], source="USGS", retrieved_at=earlier))["events"]
+    assert event["verified_by"][0]["retrieved_at"] == "2026-10-01T11:48:00Z"
+
+
+def test_a_stale_answer_never_backs_a_negative_answer():
+    """Raised in the review of part 6. A feed that could not be reached,
+    standing in with an older answer, may be missing an event it has
+    published since - and a client that reads only `disaster_detected` would
+    never see the `stale` beside it. So nothing found is a 502, not `false`."""
+    earlier = NOW - timedelta(hours=2)
+    with pytest.raises(dc.DisasterCheckUnavailable, match=r"^no current answer from: GDACS \(flood\)$"):
+        _check(
+            _Feed(source="USGS"),
+            _Feed(source="GDACS", event_types=("flood",), retrieved_at=earlier, stale=True),
+        )
+
+
+def test_a_stale_answer_still_reports_what_it_lists():
+    """What the older answer does list is still there, so it is reported,
+    named as stale, with the time the feed gave it."""
+    earlier = NOW - timedelta(hours=2)
+    result = _check(
+        _Feed(source="USGS"),
+        _Feed([_event("flood-1")], source="GDACS", event_types=("flood",), retrieved_at=earlier, stale=True),
+    )
+    assert result["disaster_detected"] is True
+    assert [e["event_id"] for e in result["events"]] == ["flood-1"]
+    assert result["events"][0]["verified_by"][0]["retrieved_at"] == "2026-10-01T10:00:00Z"
+    assert [(s["source"], s["status"], s["retrieved_at"]) for s in result["sources_checked"]] == [
+        ("USGS", "ok", "2026-10-01T12:00:00Z"), ("GDACS", "stale", "2026-10-01T10:00:00Z"),
+    ]
+
+
+def test_another_feeds_detection_still_stands_beside_a_stale_one():
+    result = _check(
+        _Feed([_event("quake-1")], source="USGS"),
+        _Feed(source="GDACS", event_types=("flood",), stale=True),
+    )
+    assert result["disaster_detected"] is True
+    assert [(s["source"], s["status"]) for s in result["sources_checked"]] == [("USGS", "ok"), ("GDACS", "stale")]
+
+
+def test_a_stale_answer_does_not_cover_for_a_feed_that_is_down():
+    with pytest.raises(dc.DisasterCheckUnavailable):
+        _check(
+            _Feed(source="USGS", raises=RuntimeError("feed down")),
+            _Feed(source="GDACS", event_types=("flood",), stale=True),
+        )
+
+
+# -------------------------------------------------------------------------
+# Severity outside the shared scale
+# -------------------------------------------------------------------------
+
+def test_an_unknown_severity_takes_down_only_its_own_feed():
+    """CAP's fifth value, "Unknown", is not on the scale events are ranked by.
+
+    Passed through, it used to raise a KeyError in the sort and turn the whole
+    request into a 500, earthquake findings included. Now the feed that sent
+    it counts as unavailable and the others still answer.
+    """
+    careless = _Feed([_event("weather-1", severity="unknown")], source="ALERTS", event_types=("storm",))
+    quakes = _Feed([_event("quake-1")], source="USGS")
+    result = _check(careless, quakes)
+    assert [e["event_id"] for e in result["events"]] == ["quake-1"]
+    assert [(s["source"], s["status"]) for s in result["sources_checked"]] == [
+        ("ALERTS", "unavailable"), ("USGS", "ok"),
+    ]
+
+
+def test_an_unknown_severity_far_away_still_counts_against_its_feed():
+    """Checked on every event the feed returns, not only the ones that reach
+    the caller, so a feed with an unmapped scale is caught on its first answer."""
+    careless = _Feed([_event("weather-1", latitude=60.0, severity="unknown")], source="ALERTS")
+    with pytest.raises(dc.DisasterCheckUnavailable):
+        _check(careless)
+
+
+@pytest.mark.parametrize("unusable", [
+    _event("weather-7", latitude=60.0, severity="unknown"),
+    {**_event("quake-9"), "radius_km": None},
+])
+def test_the_logged_error_names_the_event_that_could_not_be_used(capsys, unusable):
+    """Raised in the review of part 6: one event anywhere can take a feed
+    down for every caller, so the log has to lead to it."""
+    careless = _Feed([_event("quake-1", latitude=60.0), unusable], source="ALERTS")
+    with pytest.raises(dc.DisasterCheckUnavailable):
+        _check(careless)
+    assert f"disaster_check feed ALERTS (earthquake) failed: UnusableEvent: event {unusable['event_id']!r}: " in capsys.readouterr().out
+
+
+def test_an_event_that_is_not_a_record_is_still_reported_as_unusable(capsys):
+    with pytest.raises(dc.DisasterCheckUnavailable):
+        _check(_Feed(["not an event"], source="ALERTS"))
+    assert "disaster_check feed ALERTS (earthquake) failed: UnusableEvent: event None: " in capsys.readouterr().out
+
+
+# -------------------------------------------------------------------------
+# Events with a published area
+# -------------------------------------------------------------------------
+
+# A strip two degrees long and a tenth of a degree high along the equator.
+STRIP = {"type": "MultiPolygon", "coordinates": [[[[0, 0], [2, 0], [2, 0.1], [0, 0.1], [0, 0]]]]}
+
+
+def _flood(**overrides):
+    return {**_event("flood-1", latitude=0.05, longitude=1.0, radius_km=111.3, severity="severe",
+                     confidence="medium"), "area": STRIP, **overrides}
+
+
+@pytest.mark.parametrize("latitude,longitude,radius_km,detected", [
+    (0.05, 1.9, 1.0, True),      # inside the strip, 100 km from its centre
+    (0.6, 1.0, 10.0, False),     # 56 km from the strip, though inside the covering circle
+    (0.6, 1.0, 60.0, True),      # the same place, with a radius that reaches the strip
+])
+def test_an_event_with_a_published_area_is_judged_by_the_area(latitude, longitude, radius_km, detected):
+    result = _check(_Feed([_flood()]), latitude=latitude, longitude=longitude, radius_km=radius_km)
+    assert result["disaster_detected"] is detected
+
+
+def test_a_published_area_is_rendered_as_it_was_published():
+    (event,) = _check(_Feed([_flood()], source="GDACS"), latitude=0.05, longitude=1.0)["events"]
+    assert event["impact_zone"] == STRIP
+    assert event["boundary_source"] == "authoritative"
+    assert event["impact_zone_fallback"] == {"center": [0.05, 1.0], "radius_km": 111.3}
+    assert event["advisory"].endswith("The impact zone is the affected area published by GDACS.")
+
+
+def test_an_area_the_check_cannot_read_takes_down_only_its_own_feed():
+    broken = _Feed([_flood(area={"type": "Point", "coordinates": [1, 0]})], source="GDACS")
+    quakes = _Feed([_event("quake-1")], source="USGS")
+    result = _check(broken, quakes)
+    assert [e["event_id"] for e in result["events"]] == ["quake-1"]
+    assert result["sources_checked"][0]["status"] == "unavailable"
+
+
+def test_earthquakes_and_floods_are_ranked_together():
+    events = _check(
+        _Feed([_flood()], source="GDACS"),
+        _Feed([_event("quake-1", radius_km=100.0, severity="extreme")], source="USGS"),
+        latitude=0.05, longitude=1.0,
+    )["events"]
+    assert [e["event_id"] for e in events] == ["quake-1", "flood-1"]
 
 
 # -------------------------------------------------------------------------
