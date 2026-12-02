@@ -3,14 +3,20 @@
 One supported report, one unambiguous place and one authoritative record are
 required. Publication metadata never supplies an occurrence time. No LLM runs.
 """
+
 import re
 from datetime import datetime, timedelta, timezone
 from datetime import datetime as _datetime_type
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from services import (
-    disaster_check as dc, disaster_geocoding, feed_cache, gdacs_floods, gdacs_wildfires,
-    geometry, usgs_earthquakes,
+    disaster_check as dc,
+    disaster_geocoding,
+    feed_cache,
+    gdacs_floods,
+    gdacs_wildfires,
+    geometry,
+    usgs_earthquakes,
 )
 
 MAX_SNIPPET_LENGTH = 2000
@@ -19,22 +25,45 @@ MATCH_TIME = timedelta(minutes=15)
 MAGNITUDE_TOLERANCE = 0.3
 _CLOCK = r"(?:[01]\d|2[0-3]):[0-5]\d"
 _TIMESTAMP = r"\d{4}-\d{2}-\d{2}T" + _CLOCK + r"(?::[0-5]\d)?(?:Z|[+-]" + _CLOCK + r")"
-_MONTHS = {name: i for i, name in enumerate((
-    "january", "february", "march", "april", "may", "june", "july", "august",
-    "september", "october", "november", "december",
-), 1)}
+_MONTHS = {
+    name: i
+    for i, name in enumerate(
+        (
+            "january",
+            "february",
+            "march",
+            "april",
+            "may",
+            "june",
+            "july",
+            "august",
+            "september",
+            "october",
+            "november",
+            "december",
+        ),
+        1,
+    )
+}
 _DATE = r"(?:\d{4}-\d{2}-\d{2}|(?:" + "|".join(_MONTHS) + r") \d{1,2}, \d{4})"
-_RELATIVE = r"(?:earlier today|this morning|last night|yesterday|today)"
-_SUFFIX = (r"(?P<place>[^.;!?\n]+?)(?:,?\s+(?:on|at)\s+(?P<time>" + _TIMESTAMP +
-           "|" + _DATE + r")|\s+(?P<relative>" + _RELATIVE + r"))?\.?")
+_RELATIVE = r"(?:two days ago|earlier today|this morning|last night|yesterday|today)"
+_SUFFIX = (
+    r"(?P<place>[^.;!?\n]+?)(?:,?\s+(?:on|at)\s+(?P<time>"
+    + _TIMESTAMP
+    + "|"
+    + _DATE
+    + r")|\s+(?P<relative>"
+    + _RELATIVE
+    + r"))?\.?"
+)
 _REPORT = re.compile(
     r"(?:A\s+)?(?:magnitude\s+|M\s*)(?P<magnitude>\d+(?:\.\d+)?)\s+"
     r"earthquake\s+(?:struck|hit|occurred)\s+(?:near|in)\s+" + _SUFFIX,
     re.IGNORECASE,
 )
 _AREA_REPORT = re.compile(
-    r"(?:A\s+)?(?:severe\s+)?(?:flood|wildfire|forest fire)\s+"
-    r"(?:(?:affected|struck|hit)\s+(?:(?:near|in)\s+)?|was reported\s+(?:near|in)\s+)" + _SUFFIX,
+    r"(?:A\s+)?(?:(?P<severity>minor|moderate|severe|extreme)\s+)?(?:flood(?:ing)?|wildfire|forest fire)\s+"
+    r"(?:(?:affected|struck|hit)\s+(?:(?:near|in)\s+)?|(?:was reported|spread)\s+(?:near|in)\s+)" + _SUFFIX,
     re.IGNORECASE,
 )
 _TYPES = {
@@ -87,8 +116,7 @@ def _date_range(text, zone):
 
 
 def _range(start, end, zone):
-    return {"start": dc._iso(start), "end": dc._iso(end),
-            "end_exclusive": True, "timezone": zone.key}
+    return {"start": dc._iso(start), "end": dc._iso(end), "end_exclusive": True, "timezone": zone.key}
 
 
 def _relative_range(text, reference, zone):
@@ -106,6 +134,8 @@ def _relative_range(text, reference, zone):
         phrase = text.lower()
         if phrase == "yesterday":
             start, end = midnight - timedelta(days=1), midnight
+        elif phrase == "two days ago":
+            start, end = midnight - timedelta(days=2), midnight - timedelta(days=1)
         elif phrase == "this morning":
             start, end = midnight, min(midnight + timedelta(hours=12), local)
         elif phrase == "last night":
@@ -123,22 +153,33 @@ def _relative_range(text, reference, zone):
 def extract_report(snippet, *, zone=None, reference=None):
     """Extract literal facts; date-only reports retain day-wide uncertainty."""
     types = [name for name, pattern in _TYPES.items() if re.search(pattern, snippet, re.IGNORECASE)]
-    extracted = {"event_type": types[0] if len(types) == 1 else None,
-                 "reported_location": None, "occurred_at": None,
-                 "occurrence_time_range": None, "time_text": None, "magnitude": None}
+    extracted = {
+        "event_type": types[0] if len(types) == 1 else None,
+        "reported_location": None,
+        "occurred_at": None,
+        "occurrence_time_range": None,
+        "time_text": None,
+        "magnitude": None,
+        "reported_severity": None,
+    }
     if len(types) != 1 or types[0] not in ("earthquake", "flood", "wildfire"):
         return extracted
     match = (_REPORT if types[0] == "earthquake" else _AREA_REPORT).fullmatch(snippet)
     if not match:
         return extracted
     place = match["place"].strip(" ,")
-    if (not re.fullmatch(r"[^\W\d_](?:[^\W\d_]|[ ,'’\-])*", place)
-            or re.search(r"\b(?:and|or|on|at|today|yesterday|not|no|after|before|"
-                         r"denied|drill|if|this|morning|last|night|earlier|unconfirmed)\b", place, re.I)):
+    if not re.fullmatch(r"[^\W\d_](?:[^\W\d_]|[ ,'’\-])*", place) or re.search(
+        r"\b(?:and|or|on|at|today|yesterday|not|no|after|before|"
+        r"denied|drill|if|this|morning|last|night|earlier|two|days|ago|unconfirmed)\b",
+        place,
+        re.I,
+    ):
         return extracted
     extracted.update(reported_location=place, time_text=match["time"] or match["relative"])
     if types[0] == "earthquake":
         extracted["magnitude"] = float(match["magnitude"])
+    elif match["severity"]:
+        extracted["reported_severity"] = match["severity"].lower()
     if match["time"]:
         if re.fullmatch(_TIMESTAMP, match["time"], re.IGNORECASE):
             try:
@@ -153,21 +194,36 @@ def extract_report(snippet, *, zone=None, reference=None):
 
 
 def _unresolved(extracted, reason, sources=None):
-    return {"status": "unresolved", "reason": reason, "disaster_detected": None,
-            "confidence": "unverified", "events": [],
-            "sources_checked": sources or [], "extracted": extracted,
-            "advisory": "This report is unresolved. This is not an all-clear for the location."}
+    return {
+        "status": "unresolved",
+        "reason": reason,
+        "disaster_detected": None,
+        "confidence": "unverified",
+        "events": [],
+        "sources_checked": sources or [],
+        "extracted": extracted,
+        "advisory": "This report is unresolved. This is not an all-clear for the location.",
+    }
 
 
-def _quake_matches(found, point, occurred, magnitude, now):
-    return [event for event in found if (
-        event["event_type"] == "earthquake"
-        and dc.distance_km(point["latitude"], point["longitude"],
-                           event["latitude"], event["longitude"]) <= MATCH_DISTANCE_KM
-        and abs(event["started_at"] - occurred) <= MATCH_TIME
-        and event["started_at"] <= now < event["expires_at"]
-        and abs(event["magnitude"] - magnitude) <= MAGNITUDE_TOLERANCE + 1e-9
-    )]
+def _quake_matches(found, point, occurred, magnitude, now, end=None, published=None):
+    return [
+        event
+        for event in found
+        if (
+            event["event_type"] == "earthquake"
+            and dc.distance_km(point["latitude"], point["longitude"], event["latitude"], event["longitude"])
+            <= MATCH_DISTANCE_KM
+            and (
+                (occurred <= event["started_at"] < end)
+                if end is not None
+                else abs(event["started_at"] - occurred) <= MATCH_TIME
+            )
+            and event["started_at"] <= now < event["expires_at"]
+            and (published is None or event["started_at"] <= published)
+            and abs(event["magnitude"] - magnitude) <= MAGNITUDE_TOLERANCE + 1e-9
+        )
+    ]
 
 
 def _area_matches(events, event_type, point, start, end, now):
@@ -182,8 +238,7 @@ def _area_matches(events, event_type, point, start, end, now):
         # not merely overlap another event that started later that day.
         if begins > start or begins > now:
             continue
-        if expires is not None and (now >= expires or start >= expires
-                                    or (end is not None and end > expires)):
+        if expires is not None and (now >= expires or start >= expires or (end is not None and end > expires)):
             continue
         # The adapter's broad centre-distance margin is only a retrieval bound.
         # Matching requires the place inside the published polygon, including
@@ -195,12 +250,14 @@ def _area_matches(events, event_type, point, start, end, now):
 
 def _require_current_answer(answer):
     """Both USGS and GDACS use FeedAnswer; never re-stamp cached evidence."""
-    if (not isinstance(answer, feed_cache.FeedAnswer)
-            or not isinstance(answer.events, list)
-            or not isinstance(answer.retrieved_at, _datetime_type)
-            or answer.retrieved_at.tzinfo is None
-            or answer.retrieved_at > feed_cache.utcnow()
-            or answer.stale):
+    if (
+        not isinstance(answer, feed_cache.FeedAnswer)
+        or not isinstance(answer.events, list)
+        or not isinstance(answer.retrieved_at, _datetime_type)
+        or answer.retrieved_at.tzinfo is None
+        or answer.retrieved_at > feed_cache.utcnow()
+        or answer.stale
+    ):
         raise ValueError("No current authoritative answer")
 
 
@@ -228,7 +285,7 @@ def check_news(body, now=None):
         return _unresolved(extracted, "missing_location_or_unsupported_wording")
     occurred = extracted["occurred_at"]
     interval = extracted["occurrence_time_range"]
-    if not occurred and (not interval or kind == "earthquake"):
+    if not occurred and not interval:
         return _unresolved(extracted, "missing_or_ambiguous_occurrence_time")
     start = datetime.fromisoformat((occurred or interval["start"]).replace("Z", "+00:00"))
     end = datetime.fromisoformat(interval["end"].replace("Z", "+00:00")) if interval else None
@@ -254,9 +311,12 @@ def check_news(body, now=None):
     feed = usgs_earthquakes if kind == "earthquake" else _AREA_FEEDS[kind]
     try:
         if kind == "earthquake":
-            answer = feed.fetch_events(point["latitude"], point["longitude"], MATCH_DISTANCE_KM, start - MATCH_TIME)
+            since = start if end is not None else start - MATCH_TIME
+            answer = feed.fetch_events(point["latitude"], point["longitude"], MATCH_DISTANCE_KM, since)
             _require_current_answer(answer)
-            matches = _quake_matches(answer.events, point, start, extracted["magnitude"], now)
+            matches = _quake_matches(
+                answer.events, point, start, extracted["magnitude"], now, end=end, published=published
+            )
             retrieved_at = dc._iso(answer.retrieved_at)
         else:
             answer = feed.fetch_events(point["latitude"], point["longitude"], feed.MAX_IMPACT_RADIUS_KM, start)
@@ -265,15 +325,31 @@ def check_news(body, now=None):
             _require_current_answer(answer)
             retrieved_at = dc._iso(answer.retrieved_at)
             matches = _area_matches(answer.events, kind, point, start, end, now)
+        reported_severity = extracted["reported_severity"]
+        conflicting_severity = bool(matches) and bool(reported_severity)
+        if reported_severity:
+            matches = [event for event in matches if event["severity"] == reported_severity]
+        conflicting_severity = conflicting_severity and not matches
         rendered = dc._render(matches[0], feed.SOURCE, retrieved_at) if len(matches) == 1 else None
         confidence = matches[0]["confidence"] if len(matches) == 1 else None
     except Exception:
         raise dc.DisasterCheckUnavailable(f"{feed.SOURCE} {kind} news matching unavailable") from None
-    sources = [{"source": feed.SOURCE, "event_types": [kind],
-                "status": "ok", "retrieved_at": retrieved_at}]
+    sources = [{"source": feed.SOURCE, "event_types": [kind], "status": "ok", "retrieved_at": retrieved_at}]
     if len(matches) != 1:
-        return _unresolved(extracted, "no_authoritative_match" if not matches
-                           else "multiple_authoritative_matches", sources)
-    return {"status": "matched", "disaster_detected": True,
-            "confidence": confidence, "events": [rendered],
-            "sources_checked": sources, "extracted": extracted}
+        return _unresolved(
+            extracted,
+            (
+                "conflicting_reported_severity"
+                if conflicting_severity
+                else "no_authoritative_match" if not matches else "multiple_authoritative_matches"
+            ),
+            sources,
+        )
+    return {
+        "status": "matched",
+        "disaster_detected": True,
+        "confidence": confidence,
+        "events": [rendered],
+        "sources_checked": sources,
+        "extracted": extracted,
+    }
