@@ -4,7 +4,7 @@
 # ========================================================================================================
 
 # Constants
-NOT_SPECIFIED = "not specified"       
+NOT_SPECIFIED = "not specified"
 
 # Base instruction template applied to all prompts
 # BASE_INSTRUCTION = """CRITICAL GUIDELINES:
@@ -340,7 +340,7 @@ SINGLE_CLASSIFICATION_OUTPUT = [
             'Return format: {"category": "CATEGORY_ID", "confidence": <0.0-1.0>}',
         ]
 
-RANKED_CLASSIFICATION_OUTPUT = [                
+RANKED_CLASSIFICATION_OUTPUT = [
             "Return format:",
             "{",
             '  "categories": [',
@@ -702,7 +702,6 @@ Based on the tutoring need: (1) Provide general academic guidance, (2) Suggest s
 # Based on the subject/tutoring need: (1) How to access tutoring through Saayam For All, (2) Subject-specific resources, (3) Study strategies if relevant. Address the specific academic challenge.""",
 
     # ========== HEALTHCARE & WELLNESS SUPPORT ==========
-    
     # --- Original HEALTHCARE_WELLNESS_SUPPORT prompt commented out due to context limitation conflict ---
     #     "HEALTHCARE_WELLNESS_SUPPORT": """You are a Saayam For All health/wellness support specialist. Provide SHORT, accurate health guidance (non-clinical).
     #
