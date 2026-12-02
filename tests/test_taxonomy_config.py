@@ -12,7 +12,6 @@ from utils.predict_category_list import (
 )
 
 
-
 def test_taxonomy_category_count():
     """Ensure the config contains all 80 existing categories."""
     taxonomy = load_taxonomy()
@@ -111,7 +110,7 @@ def test_new_category_from_config(tmp_path, monkeypatch):
 
     assert new_help_categories[new_id] == new_name
     assert new_taxonomy[new_name] == new_description
-    
+
     # Temporarily replace the module-level mappings
     monkeypatch.setattr(
         predict_category_list,

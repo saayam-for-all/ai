@@ -34,7 +34,7 @@ KIND = {
 # cannot silently rot.
 FILE_META = {
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
-    "test_prompt_brand_name.py": ("#258", "utils/prompts.py"),
+    "test_prompt_brand_name.py": ("#258", "config/all_prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),

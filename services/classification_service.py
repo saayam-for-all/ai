@@ -1,5 +1,4 @@
 import json
-# from utils.categories_with_description import TAXONOMY
 from utils.client import get_gemini_client, get_groq_client
 from utils.model_fallback import (
     ModelNotConfiguredError,
@@ -28,6 +27,8 @@ from config.all_prompts import (
 # Minimum confidence for a lower-ranked specific category to beat a General top pick.
 # A specific category ranked first is accepted regardless of this threshold.
 MIN_SPECIFIC_CONFIDENCE = 0.9
+
+
 class GroqClassificationService:
     def __init__(self, temperature=0.8, top_p=0.3):
         self.temperature = temperature
@@ -83,7 +84,6 @@ class GroqClassificationService:
             else:
                 candidate_lines.append(f"{category_id}: {category_name}")
         candidates_text = "\n".join(candidate_lines)
-
 
         prompt_lines = list(SINGLE_CLASSIFICATION_INSTRUCTIONS)
         gardening_hint = self._gardening_routing_hint(candidates)
