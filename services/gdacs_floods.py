@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from services import area_simplification, feed_cache
+from services import area_simplification, deadline, feed_cache
 from services.geometry import distance_km, farthest_km
 
 SOURCE = "GDACS"
@@ -198,14 +198,12 @@ def _get(url, params, what):
         headers={"User-Agent": "saayam-disaster-check"},
     )
     try:
-        # The URLs are module constants, so the scheme is always https.
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
-            if response.status == 204:
-                return None
-            body = response.read()
+        status, body = deadline.read(request, TIMEOUT_SECONDS)
     except (OSError, http.client.HTTPException) as e:
         # GDACS reports its own overload as a 400, so every HTTP error counts.
         raise FeedUnreachable(f"GDACS request for {what} failed: {type(e).__name__}: {e}") from e
+    if status == 204:
+        return None
     try:
         payload = json.loads(body.decode("utf-8-sig"))
     except ValueError as e:

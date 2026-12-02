@@ -6,6 +6,7 @@ from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import ModelChainExhausted
 from services.emergency import get_emergency_services
 from utils.search_orgs import OrganizationSearchError, find_organizations
+from services import deadline
 from services.disaster_check import (
     DisasterCheckUnavailable,
     InvalidQuery,
@@ -581,7 +582,10 @@ def disaster_check_handler(event, context):
         )
 
     try:
-        return _response(200, check_location(**parse_query(body)))
+        # A slow feed must end in this handler's own 502, not in API
+        # Gateway's 504 or a killed function.
+        with deadline.limit(deadline.seconds_for(context)):
+            return _response(200, check_location(**parse_query(body)))
     except InvalidQuery as e:
         return _response(400, {"error": str(e)})
     except DisasterCheckUnavailable as e:

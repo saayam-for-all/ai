@@ -30,12 +30,13 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
+| [`tests/test_deadline.py`](../../tests/test_deadline.py) | Unit | #191 | `services/deadline.py` | 35 |
 | [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 73 |
-| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 62 |
+| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 68 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
-| [`tests/test_feed_cache.py`](../../tests/test_feed_cache.py) | Unit | #191 | `services/feed_cache.py` | 21 |
+| [`tests/test_feed_cache.py`](../../tests/test_feed_cache.py) | Unit | #191 | `services/feed_cache.py` | 23 |
 | [`tests/test_gdacs_floods.py`](../../tests/test_gdacs_floods.py) | Unit | #191 | `services/gdacs_floods.py` | 89 |
 | [`tests/test_gdacs_wildfires.py`](../../tests/test_gdacs_wildfires.py) | Unit | #191 | `services/gdacs_wildfires.py` | 137 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
@@ -49,7 +50,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **932** |
+| | | | **Total** | **975** |
 
 ## Every test
 
@@ -169,6 +170,34 @@ Guard against the utils/client.py import regression that broke dev.
 | `test_client_exports_all_required_names` | Client exports all required names. |
 | `test_core_modules_import` | Core modules import. |
 
+### `test_deadline.py`
+
+*Unit · issue #191 · 35 tests*
+
+The time limit for a whole request - issue #191, part 7.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_an_answer_is_returned_with_its_status` | An answer is returned with its status. |
+| `test_a_failure_is_raised_as_it_was_to_the_caller_who_asked` | Not swallowed in the thread that met it, and not changed on the way. |
+| `test_the_timeout_covers_the_whole_answer` | urlopen's own timeout covers neither a name lookup nor a trickle. |
+| `test_an_attempt_is_cut_off_when_the_request_runs_out_of_time` | An attempt is cut off when the request runs out of time. |
+| `test_a_feed_that_had_its_full_time_failed_by_itself` | With time to spare the feed is to blame, so its own timeout is raised. |
+| `test_a_feed_is_not_asked_when_there_is_no_time_left` | A feed is not asked when there is no time left. |
+| `test_a_feed_is_asked_while_there_is_just_enough_time` | A feed is asked while there is just enough time. |
+| `test_running_out_of_time_is_unreachable_but_not_a_network_error` | Unreachable, so the cache may use an older answer. Not an OSError, or the adapters would turn it into a failure of the feed's and pause it. |
+| `test_a_feed_cut_off_by_the_limit_is_asked_again_next_time` | A feed cut off by the limit is asked again next time. |
+| `test_a_feed_that_trickles_past_its_own_timeout_is_unreachable_and_paused` | A feed that trickles past its own timeout is unreachable and paused. |
+| `test_without_a_limit_there_is_no_time_remaining_to_report` | Without a limit there is no time remaining to report. |
+| `test_the_time_remaining_counts_down_and_stops_at_zero` | The time remaining counts down and stops at zero. |
+| `test_a_limit_inside_another_can_only_shorten_it` | A limit inside another can only shorten it. |
+| `test_a_request_that_fails_leaves_no_limit_behind` | A warm Lambda would otherwise start its next request out of time. |
+| `test_a_request_ends_before_the_function_is_killed` | A request ends before the function is killed. |
+| `test_without_a_usable_lambda_context_the_full_limit_applies` | Without a usable lambda context the full limit applies. |
+| `test_the_limit_fits_under_the_gateway_and_over_two_timeouts` | Under API Gateway's 29 s with time for an area to be simplified, and long enough that two feeds can time out, and be paused, in one request. |
+
+> 17 test functions expand to 35 cases through parametrisation.
+
 ### `test_disaster_check.py`
 
 *Unit · issue #191 · 73 tests*
@@ -222,7 +251,7 @@ Which events reach a location, and the zone drawn around each - issue #191.
 
 ### `test_disaster_check_contract.py`
 
-*Contract · issue #191 · 62 tests*
+*Contract · issue #191 · 68 tests*
 
 The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 
@@ -271,13 +300,19 @@ The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 | `test_an_unreadable_feed_answer_is_an_outage_too` | An unreadable feed answer is an outage too. |
 | `test_an_outage_does_not_leak_the_feed_error` | An outage does not leak the feed error. |
 | `test_an_unexpected_failure_is_a_500_without_internals` | Nothing escapes the handler: a direct invoke has no router to catch it. |
+| `test_a_request_that_runs_out_of_time_is_an_error_not_an_all_clear` | The feeds it did ask listed nothing. The one it did not might have. |
+| `test_what_was_found_before_time_ran_out_is_still_reported` | What was found before time ran out is still reported. |
+| `test_the_retry_finishes_what_the_first_request_started` | The answer that came in time is cached, and the feeds that were never asked are not paused - so `retryable` is true at once, not in a minute. |
+| `test_a_cached_answer_needs_no_time` | A cached answer needs no time. |
+| `test_a_nearby_flood_whose_area_did_not_come_in_time_is_an_error` | A nearby flood whose area did not come in time is an error. |
+| `test_a_hung_feed_is_answered_before_the_function_is_killed` | On the real clock: the function has 1.7 s left, and USGS hangs. |
 | `test_a_news_snippet_is_refused_by_name_without_touching_the_feeds` | The snippet path is not built; ignoring the snippet would be a guess. |
 | `test_an_unusable_query_is_a_400_that_says_why` | An unusable query is a 400 that says why. |
 | `test_a_body_that_is_not_an_object_is_a_400` | A body that is not an object is a 400. |
 | `test_the_router_reaches_the_real_handler` | `"service": "disaster_check"` in the body, as the issue specifies. |
 | `test_a_direct_invoke_where_the_event_is_the_payload` | Another Lambda invoking this one sends no `body` wrapper. |
 
-> 48 test functions expand to 62 cases through parametrisation.
+> 54 test functions expand to 68 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
@@ -378,7 +413,7 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 ### `test_feed_cache.py`
 
-*Unit · issue #191 · 21 tests*
+*Unit · issue #191 · 23 tests*
 
 The feed cache - issue #191, part 6.
 
@@ -390,7 +425,9 @@ The feed cache - issue #191, part 6.
 | `test_a_failed_answer_is_never_stored` | A failed answer is never stored. |
 | `test_after_a_failure_the_feed_is_not_asked_again_for_a_while` | Every caller in the pause is answered at once, not after a timeout. |
 | `test_the_pause_after_a_failure_is_per_key` | The pause after a failure is per key. |
+| `test_a_request_that_ran_out_of_time_does_not_pause_the_feed` | The feed never had its full time, so the next caller asks it. |
 | `test_an_older_answer_stands_in_when_the_feed_fails` | Marked stale, with the time the feed actually answered. |
+| `test_an_older_answer_stands_in_when_the_request_runs_out_of_time` | Marked stale, so it can report an event but never back a `false`. |
 | `test_during_the_pause_an_older_answer_stands_in_at_once` | During the pause an older answer stands in at once. |
 | `test_an_answer_past_the_stale_limit_does_not_stand_in` | An answer past the stale limit does not stand in. |
 | `test_with_no_stale_limit_an_old_answer_never_stands_in` | The earthquake setting: an earthquake can happen at any minute. |

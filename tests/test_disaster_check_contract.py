@@ -15,6 +15,8 @@ The body stays an object on every path, per #170: the web client reads
 ``response.body.<field>`` on non-proxy integration.
 """
 import json
+import threading
+import time
 import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,7 +25,7 @@ from unittest import mock
 import pytest
 
 import lambda_function as LF
-from services import feed_cache, gdacs_floods, gdacs_wildfires, usgs_earthquakes
+from services import deadline, feed_cache, gdacs_floods, gdacs_wildfires, usgs_earthquakes
 
 pytestmark = pytest.mark.contract
 
@@ -749,6 +751,126 @@ def test_an_unexpected_failure_is_a_500_without_internals(broken):
         res = _call(GAZIANTEP)
     assert res["statusCode"] == 500
     assert res["body"] == {"error": "Disaster check failed"}
+
+
+# -------------------------------------------------------------------------
+# Running out of time
+# -------------------------------------------------------------------------
+
+UNAVAILABLE = {"error": "Disaster check failed", "code": "DISASTER_CHECK_UNAVAILABLE", "retryable": True}
+
+
+class _Context:
+    """A Lambda context with this many milliseconds left."""
+
+    def __init__(self, milliseconds):
+        self.milliseconds = milliseconds
+
+    def get_remaining_time_in_millis(self):
+        return self.milliseconds
+
+
+@pytest.fixture
+def slow():
+    """Make every answer from a URL starting with ``prefix`` take the whole limit.
+
+    Only the request's clock moves, so the tests themselves do not wait.
+    """
+    moved = _Clock(1000.0)
+
+    def _slow(urlopen, prefix):
+        answer = urlopen.side_effect
+
+        def slowly(request, *args, **kwargs):
+            if request.full_url.startswith(prefix):
+                moved.now += deadline.REQUEST_SECONDS
+            return answer(request, *args, **kwargs)
+        urlopen.side_effect = slowly
+
+    with mock.patch.object(deadline, "clock", moved):
+        yield _slow
+
+
+def test_a_request_that_runs_out_of_time_is_an_error_not_an_all_clear(feeds, slow):
+    """The feeds it did ask listed nothing. The one it did not might have."""
+    with feeds() as urlopen:
+        slow(urlopen, f"{gdacs_floods.LIST_URL}?eventlist=FL&")
+        res = _call(GAZIANTEP)
+
+    assert not any("eventlist=WF" in u for u in _urls(urlopen))
+    assert (res["statusCode"], res["body"]) == (502, UNAVAILABLE)
+
+
+def test_what_was_found_before_time_ran_out_is_still_reported(feeds, slow, on_the_day_of_the_earthquake):
+    with feeds(usgs=KAHRAMANMARAS) as urlopen:
+        slow(urlopen, usgs_earthquakes.QUERY_URL)
+        body = _call(GAZIANTEP)["body"]
+
+    assert body["disaster_detected"] is True
+    assert [(s["source"], s["status"]) for s in body["sources_checked"]] == [
+        ("USGS", "ok"), ("GDACS", "unavailable"), ("GDACS", "unavailable"),
+    ]
+
+
+def test_the_retry_finishes_what_the_first_request_started(feeds, slow):
+    """The answer that came in time is cached, and the feeds that were never
+    asked are not paused - so `retryable` is true at once, not in a minute."""
+    with feeds() as urlopen:
+        slow(urlopen, usgs_earthquakes.QUERY_URL)
+        assert _call(GAZIANTEP)["statusCode"] == 502
+        res = _call(GAZIANTEP)
+
+    assert res["statusCode"] == 200
+    assert res["body"]["disaster_detected"] is False
+    _every_feed_answered(res["body"])
+    assert urlopen.call_count == 3
+
+
+def test_a_cached_answer_needs_no_time(feeds):
+    with feeds():
+        assert _call(GAZIANTEP)["statusCode"] == 200
+        res = LF.disaster_check_handler({"body": json.dumps(GAZIANTEP)}, _Context(100))
+    assert res["statusCode"] == 200
+    _every_feed_answered(res["body"])
+
+
+def test_a_nearby_flood_whose_area_did_not_come_in_time_is_an_error(feeds, slow, during_the_india_flood):
+    with _india_flood(feeds) as urlopen:
+        slow(urlopen, f"{gdacs_floods.LIST_URL}?eventlist=FL&")
+        res = _call(CHENNAI)
+        assert (res["statusCode"], res["body"]) == (502, UNAVAILABLE)
+        # The list is cached now, so the retry has time for the area.
+        assert [e["event_id"] for e in _call(CHENNAI)["body"]["events"]] == ["gdacs-FL-1104121"]
+
+
+def test_a_hung_feed_is_answered_before_the_function_is_killed():
+    """On the real clock: the function has 1.7 s left, and USGS hangs."""
+    release = threading.Event()
+
+    class _Hung:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def read(self):
+            release.wait(10)
+            return b"{}"
+
+    started = time.monotonic()
+    try:
+        with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: _Hung()) as urlopen:
+            res = LF.lambda_handler({"service": "disaster_check", **GAZIANTEP}, _Context(1700))
+            took = time.monotonic() - started
+    finally:
+        release.set()
+
+    assert (res["statusCode"], res["body"]) == (502, UNAVAILABLE)
+    assert urlopen.call_count == 1
+    assert took < 1.7
 
 
 # -------------------------------------------------------------------------
