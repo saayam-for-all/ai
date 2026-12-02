@@ -916,7 +916,7 @@ def test_repeating_a_description_costs_no_tokens(monkeypatch):
     assert again["session"] == first["session"]
 
 
-def test_only_the_new_text_is_sent_and_results_are_merged(monkeypatch):
+def test_only_the_new_text_is_sent_and_only_its_skills_come_back(monkeypatch):
     first, _ = _session_call(
         monkeypatch, "I'm a licensed electrician.",
         payload={"skills": [_skill("3.3.3", 0.95, "licensed electrician")],
@@ -932,24 +932,53 @@ def test_only_the_new_text_is_sent_and_results_are_merged(monkeypatch):
     user_message = groq.calls[0]["messages"][1]["content"]
     assert "tutor maths" in user_message
     assert "electrician" not in user_message
-    assert [c["category_number"] for c in second["categories"]] == ["3.3.3", "4.3.1"]
-    assert second["unmatched_skills"] == ["accounting", "photography"]
+    assert [c["category_number"] for c in second["categories"]] == ["4.3.1"]
+    assert second["unmatched_skills"] == ["Accounting", "photography"]
     assert [e["text"] for e in second["session"]["entries"]] == [
         "I'm a licensed electrician.", "I also tutor maths at weekends.",
     ]
 
 
-def test_a_skill_named_twice_keeps_its_most_confident_suggestion(monkeypatch):
-    session = {"entries": [{"text": "some gardening", "skills": [_skill("3.3.5", 0.6, "gardening")]}]}
+def test_gardening_then_math_returns_math_only(monkeypatch):
+    """The Volunteer Wizard case: the web app keeps earlier ticks in its own list.
+
+    A volunteer types "good at gardening", ticks the suggestion, clears the box
+    and types "good at math". Sending gardening back with math would re-add a
+    skill they may since have unticked.
+    """
+    first, _ = _session_call(
+        monkeypatch, "good at gardening",
+        payload={"skills": [_skill("3.3.5", 0.9, "gardening")]},
+    )
+    assert [c["category_number"] for c in first["categories"]] == ["3.3.5"]
+
+    second, groq = _session_call(
+        monkeypatch, "good at math", first["session"],
+        payload={"skills": [_skill("4.3.1", 0.9, "math")]},
+    )
+
+    assert len(groq.calls) == 1
+    assert [c["category_number"] for c in second["categories"]] == ["4.3.1"]
+    assert [e["text"] for e in second["session"]["entries"]] == [
+        "good at gardening", "good at math",
+    ]
+
+
+def test_an_earlier_description_does_not_change_this_ones_suggestions(monkeypatch):
+    """Even a more confident copy of the same skill from earlier text stays out."""
+    session = {"entries": [{
+        "text": "I'm a professional landscaper",
+        "skills": [_skill("3.3.5", 0.95, "professional landscaper")],
+    }]}
 
     body, _ = _session_call(
-        monkeypatch, "I'm a professional landscaper", session,
-        payload={"skills": [_skill("3.3.5", 0.95, "professional landscaper")]},
+        monkeypatch, "some gardening", session,
+        payload={"skills": [_skill("3.3.5", 0.6, "gardening")]},
     )
 
     assert len(body["categories"]) == 1
-    assert body["categories"][0]["confidence"] == 0.95
-    assert body["categories"][0]["evidence"] == "professional landscaper"
+    assert body["categories"][0]["confidence"] == 0.6
+    assert body["categories"][0]["evidence"] == "gardening"
 
 
 def test_a_session_from_the_client_is_revalidated_not_trusted(monkeypatch):
@@ -966,11 +995,21 @@ def test_a_session_from_the_client_is_revalidated_not_trusted(monkeypatch):
         {"text": "I sew", "skills": "not a list"},
     ]}
 
-    body, _ = _session_call(monkeypatch, "I can paint", session)
+    # Sending a remembered text again answers from the session, so its stored
+    # skills are what comes back, and they pass the same checks as a model's.
+    remembered, groq = _session_call(monkeypatch, "I volunteer a lot", session)
 
-    assert [c["category_number"] for c in body["categories"]] == ["3.7"]
-    assert body["categories"][0]["confidence"] == 1.0
-    assert [e["text"] for e in body["session"]["entries"]] == [
+    assert groq.calls == []
+    assert remembered["cached"] is True
+    assert [c["category_number"] for c in remembered["categories"]] == ["3.7"]
+    assert remembered["categories"][0]["confidence"] == 1.0
+    assert [e["text"] for e in remembered["session"]["entries"]] == ["I volunteer a lot", "I sew"]
+
+    # A new text gets only the model's answer, and the session keeps the valid entries.
+    new, _ = _session_call(monkeypatch, "I can paint", session)
+
+    assert new["categories"] == []
+    assert [e["text"] for e in new["session"]["entries"]] == [
         "I volunteer a lot", "I sew", "I can paint",
     ]
 
@@ -994,7 +1033,7 @@ def test_a_session_remembers_its_latest_entries_only(monkeypatch):
     assert texts[0] == "entry 6"
 
 
-def test_merged_results_are_capped(monkeypatch):
+def test_results_are_capped(monkeypatch):
     monkeypatch.setenv("SKILL_SUGGESTION_MAX_SESSION_RESULTS", "2")
     session = {"entries": [{"text": "plumbing, painting, roofing", "skills": [
         _skill("3.3.1", 0.9), _skill("3.3.9", 0.8), _skill("3.3.7", 0.7),
@@ -1019,8 +1058,24 @@ def test_handler_round_trips_the_session(monkeypatch):
     assert again["body"]["categories"] == first["categories"]
 
 
-def test_describe_add_more_then_repeat_the_first(monkeypatch):
-    """One volunteer's session: describe, add more, then repeat the first text."""
+def test_handler_returns_only_the_latest_descriptions_skills(monkeypatch):
+    """The same gardening-then-math sequence, through the route the web app calls."""
+    _primary_returns(monkeypatch, {"skills": [_skill("3.3.5", 0.9, "gardening")]})
+    first = LF.predict_category_handler(_volunteer_event("good at gardening"), None)["body"]
+
+    _primary_returns(monkeypatch, {"skills": [_skill("4.3.1", 0.9, "math")]})
+    second = LF.predict_category_handler(
+        _volunteer_event("good at math", session=first["session"]), None
+    )
+
+    assert second["statusCode"] == 200
+    assert [c["category_number"] for c in second["body"]["categories"]] == ["4.3.1"]
+    assert second["body"]["cached"] is False
+    assert len(second["body"]["session"]["entries"]) == 2
+
+
+def test_describe_something_new_then_go_back_to_the_first(monkeypatch):
+    """One volunteer's session: describe, describe something new, then go back."""
     # Call 1: the volunteer describes a first skill.
     first, groq1 = _session_call(
         monkeypatch, "I'm a licensed electrician.",
@@ -1029,7 +1084,8 @@ def test_describe_add_more_then_repeat_the_first(monkeypatch):
     assert len(groq1.calls) == 1
     assert first["cached"] is False
 
-    # Call 2: they add more. Only the new text goes to the model.
+    # Call 2: they describe something new. Only the new text goes to the model,
+    # and only its skills come back.
     second, groq2 = _session_call(
         monkeypatch, "I also tutor maths at weekends.", first["session"],
         payload={"skills": [_skill("4.3.1", 0.9, "tutor maths")]},
@@ -1038,12 +1094,13 @@ def test_describe_add_more_then_repeat_the_first(monkeypatch):
     assert "tutor maths" in user_message
     assert "electrician" not in user_message
     assert second["cached"] is False
-    assert [c["category_number"] for c in second["categories"]] == ["3.3.3", "4.3.1"]
+    assert [c["category_number"] for c in second["categories"]] == ["4.3.1"]
 
-    # Call 3: they repeat the first description. No model call, nothing lost.
+    # Call 3: they go back to the first description. No model call, and only
+    # that description's skills come back.
     third, groq3 = _session_call(monkeypatch, "I'm a licensed electrician.", second["session"])
     assert groq3.calls == []
     assert third["cached"] is True
     assert third["token_usage"]["total_tokens"] == 0
-    assert [c["category_number"] for c in third["categories"]] == ["3.3.3", "4.3.1"]
+    assert [c["category_number"] for c in third["categories"]] == ["3.3.3"]
     assert third["session"] == second["session"]

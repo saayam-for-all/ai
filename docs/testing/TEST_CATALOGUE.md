@@ -57,12 +57,12 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
-| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
+| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **889** |
+| | | | **Total** | **891** |
 
 ## Every test
 
@@ -877,7 +877,7 @@ How volunteer skill suggestions are scored (issue #216).
 
 ### `test_skill_suggestion.py`
 
-*Unit · issue #216 · 76 tests*
+*Unit · issue #216 · 78 tests*
 
 Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (issue #216).
 
@@ -930,16 +930,18 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 | `test_wellbeing_skills_outside_medical_consultation_need_no_quote` | Wellbeing skills outside medical consultation need no quote. |
 | `test_first_call_starts_a_session_holding_the_text` | First call starts a session holding the text. |
 | `test_repeating_a_description_costs_no_tokens` | Repeating a description costs no tokens. |
-| `test_only_the_new_text_is_sent_and_results_are_merged` | Only the new text is sent and results are merged. |
-| `test_a_skill_named_twice_keeps_its_most_confident_suggestion` | A skill named twice keeps its most confident suggestion. |
+| `test_only_the_new_text_is_sent_and_only_its_skills_come_back` | Only the new text is sent and only its skills come back. |
+| `test_gardening_then_math_returns_math_only` | The Volunteer Wizard case: the web app keeps earlier ticks in its own list. |
+| `test_an_earlier_description_does_not_change_this_ones_suggestions` | Even a more confident copy of the same skill from earlier text stays out. |
 | `test_a_session_from_the_client_is_revalidated_not_trusted` | A session from the client is revalidated not trusted. |
 | `test_a_missing_or_malformed_session_is_a_fresh_one` | A missing or malformed session is a fresh one. |
 | `test_a_session_remembers_its_latest_entries_only` | A session remembers its laentries only. |
-| `test_merged_results_are_capped` | Merged results are capped. |
+| `test_results_are_capped` | Results are capped. |
 | `test_handler_round_trips_the_session` | Handler round trips the session. |
-| `test_describe_add_more_then_repeat_the_first` | One volunteer's session: describe, add more, then repeat the first text. |
+| `test_handler_returns_only_the_latest_descriptions_skills` | The same gardening-then-math sequence, through the route the web app calls. |
+| `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
 
-> 55 test functions expand to 76 cases through parametrisation.
+> 57 test functions expand to 78 cases through parametrisation.
 
 ### `test_smoke_tool.py`
 
