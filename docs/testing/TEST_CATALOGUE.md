@@ -28,13 +28,14 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 11 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
 | [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 94 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
+| [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
@@ -48,8 +49,8 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
-| | | | **Total** | **752** |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
+| | | | **Total** | **770** |
 
 ## Every test
 
@@ -124,7 +125,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 9 tests*
+*Unit · issue #193 · 11 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -133,13 +134,15 @@ Unit tests for target-aware LangChain client construction.
 | `test_groq_factory_uses_the_target_model_temperature_and_credentials` | Groq factory uses the target model temperature and credentials. |
 | `test_groq_factory_omits_unconfigured_reasoning_effort` | Groq factory omits unconfigured reasoning effort. |
 | `test_gemini_factory_uses_the_target_model_temperature_and_credentials` | Gemini factory uses the target model temperature and credentials. |
+| `test_factory_reuses_cached_model_for_same_configuration` | Factory reuses cached model for same configuration. |
+| `test_factory_does_not_reuse_model_for_different_configuration` | Factory does not reuse model for different configuration. |
 | `test_factory_rejects_a_target_whose_provider_has_no_key` | Factory rejects a target whose provider has no key. |
 | `test_factory_rejects_an_unsupported_provider` | Factory rejects an unsupported provider. |
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | groq_llm serves subject and answer generation; it must request low effort. |
 
-> 8 test functions expand to 9 cases through parametrisation.
+> 10 test functions expand to 11 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -329,6 +332,29 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 | `test_s3_is_used_as_is_when_no_bundled_copy_is_packaged` | Without a bundled copy there is nothing to compare against. |
 
 > 16 test functions expand to 23 cases through parametrisation.
+
+### `test_gardening_category.py`
+
+*Unit · issue #217 · 15 tests*
+
+Guards issue #217: "Need help gardening" must reach 3.3.5 GARDEN, not General.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_garden_description_matches_category_name` | Garden description matches category name. |
+| `test_gardening_hint_routes_to_the_most_specific_available_category` | Gardening hint routes to the most specific available category. |
+| `test_ranked_prompt_includes_gardening_hint` | Ranked prompt includes gardening hint. |
+| `test_leaf_results_deduplicate_and_exclude_parent_categories` | Leaf results deduplicate and exclude parent categories. |
+| `test_general_is_returned_once_only_when_no_specific_result_exists` | General is returned once only when no specific result exists. |
+| `test_general_is_omitted_when_a_specific_category_exists` | General is omitted when a specific category exists. |
+| `test_gardening_hint_is_absent_when_garden_path_is_not_a_candidate` | Gardening hint is absent when garden path is not a candidate. |
+| `test_walk_descends_past_general_when_a_specific_path_is_offered` | Walk descends past general when a specific path is offered. |
+| `test_walk_keeps_general_when_specific_alternative_is_below_threshold` | Walk keeps general when specific alternative is below threshold. |
+| `test_walk_accepts_specific_top_choice_regardless_of_confidence` | Walk accepts specific top choice regardless of confidence. |
+| `test_walk_keeps_general_when_alternatives_are_below_threshold` | Walk keeps general when alternatives are below threshold. |
+| `test_walk_keeps_general_when_it_is_the_only_option` | Walk keeps general when it is the only option. |
+
+> 12 test functions expand to 15 cases through parametrisation.
 
 ### `test_generate_answer.py`
 
@@ -752,7 +778,7 @@ Unit tests for the Generate Subject service.
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 57 tests*
+*- · issue #159 · 58 tests*
 
 The shared token counter (issue #159).
 
@@ -782,7 +808,8 @@ The shared token counter (issue #159).
 | `test_log_usage_survives_an_unserialisable_label` | Log usage survives an unserialisable label. |
 | `test_subject_generation_reports_its_usage` | Subject generation reports its usage. |
 | `test_answer_generation_reports_its_usage` | Answer generation reports its usage. |
-| `test_a_groq_failure_still_bills_the_gemini_retry` | Only successful model responses contribute recorded token usage. |
+| `test_only_successful_model_responses_are_billed` | Only successful model responses contribute recorded token usage. |
+| `test_empty_model_responses_are_billed` | Empty model responses still contribute recorded token usage. |
 | `test_organization_search_reports_its_usage` | The service that could not report usage at all before #159. |
 | `test_classification_counts_every_call_in_its_walk` | Classification is a loop, and the loop is the cost. |
 | `test_classification_usage_survives_having_no_provider` | No key configured must still return the published (results, usage) pair. |
@@ -803,4 +830,4 @@ The shared token counter (issue #159).
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
 
-> 44 test functions expand to 57 cases through parametrisation.
+> 45 test functions expand to 58 cases through parametrisation.
