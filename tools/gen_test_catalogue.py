@@ -67,6 +67,7 @@ FILE_META = {
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
     "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
     "test_id_handling.py": ("#273", "services/id_handling.py"),
+    "test_search_service.py": ("#273", "services/search_service.py"),
 }
 
 HEADER = """# Test catalogue
