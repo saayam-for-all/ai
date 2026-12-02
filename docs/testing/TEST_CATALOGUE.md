@@ -47,9 +47,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
-| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `utils/prompts.py` | 1 |
-| [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
+| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
+| [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
@@ -61,10 +61,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
+| [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
-| | | | **Total** | **891** |
+| | | | **Total** | **908** |
 
 ## Every test
 
@@ -639,6 +639,24 @@ Prompt brand name.
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_prompts_use_correct_organization_name` | Prompts use correct organization name. |
+
+### `test_prompt_config.py`
+
+*- · issue #160 · 11 tests*
+
+Prompt config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_category_prompt_count` | Ensure all 37 existing prompts are preserved. |
+| `test_general_fallback_exists` | Ensure the default fallback prompt is available. |
+| `test_category_prompt_keys_match` | Ensure both dictionaries support the same categories. |
+| `test_category_prompt_formatting` | Ensure blank lines surround the base instruction. |
+| `test_category_prompt_indentation` | Ensure prompt strings contain no unintended indentation. |
+| `test_standard_prompt_import_consistency` | Ensure the standard prompt module uses the config. |
+| `test_no_hallucination_prompt_import_consistency` | Ensure the no-hallucination module uses the config. |
+
+> 7 test functions expand to 11 cases through parametrisation.
 
 ### `test_provider_key_settings.py`
 

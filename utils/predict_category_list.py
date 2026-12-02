@@ -7,6 +7,7 @@ CONFIG_PATH = (
     / "category_with_desc.json"
 )
 
+
 def load_taxonomy(path=CONFIG_PATH):
     """Load category configuration from a JSON file."""
     with Path(path).open("r", encoding="utf-8") as f:
