@@ -31,7 +31,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
 | [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 71 |
 | [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 62 |
-| [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 64 |
+| [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
@@ -49,7 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **950** |
+| | | | **Total** | **970** |
 
 ## Every test
 
@@ -244,7 +244,7 @@ The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 
 ### `test_disaster_cross_check.py`
 
-*Unit · issue #191 · 64 tests*
+*Unit · issue #191 · 84 tests*
 
 Disaster check part 5: the LLM cross-check - issue #191.
 
@@ -293,8 +293,16 @@ Disaster check part 5: the LLM cross-check - issue #191.
 | `test_without_keys_the_default_path_reports_unavailable_not_an_error` | Locally, and in CI, there are no provider keys: the factory refuses. |
 | `test_parse_verdict_rejects_anything_but_a_known_verdict_object` | Parse verdict rejects anything but a known verdict object. |
 | `test_parse_verdict_normalises_case_and_whitespace` | Parse verdict normalises case and whitespace. |
+| `test_without_time_left_the_cross_check_keeps_its_own_budget` | Without time left the cross check keeps its own budget. |
+| `test_a_request_with_little_time_left_shortens_the_budget` | On top of a full 20 s request limit, 12 s more would pass 29 s. |
+| `test_more_time_left_than_the_budget_does_not_lengthen_it` | More time left than the budget does not lengthen it. |
+| `test_the_shorter_limit_also_stops_the_fallback` | The shorter limit also stops the fallback. |
+| `test_too_little_time_left_calls_no_model_and_keeps_the_detection` | Too little time left calls no model and keeps the detection. |
+| `test_an_unusable_time_left_counts_as_none_left_and_never_raises` | An unusable time left counts as none left and never raises. |
+| `test_an_unresolved_answer_ignores_time_left` | An unresolved answer ignores time left. |
+| `test_budget` | Budget. |
 
-> 43 test functions expand to 64 cases through parametrisation.
+> 51 test functions expand to 84 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 

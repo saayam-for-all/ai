@@ -549,3 +549,77 @@ def test_parse_verdict_rejects_anything_but_a_known_verdict_object(text):
 
 def test_parse_verdict_normalises_case_and_whitespace():
     assert X.parse_verdict('{"verdict": " SAME ", "notes": "a\\n  b"}') == ("same", "a b")
+
+
+# -------------------------------------------------------------------------
+# Sharing the request's time limit (part 7, #296)
+# -------------------------------------------------------------------------
+
+def _with_time_left(time_left, llm, clock=None):
+    return X.cross_check_news_result(_result(_event()), SNIPPET, llm=llm, targets=TARGETS,
+                                     now=NOW, clock=clock or FakeClock(), time_left=time_left)
+
+
+def test_without_time_left_the_cross_check_keeps_its_own_budget():
+    llm = _replies(SAME)
+    _with_time_left(None, llm)
+    assert llm.timeouts[0] == pytest.approx(X._attempt_timeout(X.TIME_BUDGET_SECONDS))
+
+
+def test_a_request_with_little_time_left_shortens_the_budget():
+    """On top of a full 20 s request limit, 12 s more would pass 29 s."""
+    llm = _replies(SAME)
+    out = _with_time_left(4.0, llm)
+    assert out["events"][0]["llm_cross_check"]["status"] == "checked"
+    assert llm.timeouts[0] == pytest.approx(X._attempt_timeout(4.0))
+
+
+def test_more_time_left_than_the_budget_does_not_lengthen_it():
+    llm = _replies(SAME)
+    _with_time_left(60.0, llm)
+    assert llm.timeouts[0] == pytest.approx(X._attempt_timeout(X.TIME_BUDGET_SECONDS))
+
+
+def test_the_shorter_limit_also_stops_the_fallback():
+    clock = FakeClock()
+    llm = _slow(clock, 3, TimeoutError("gemini slow"), SAME)
+    out = _with_time_left(4.0, llm, clock)
+    assert [t.provider for t, _ in llm.calls] == ["gemini"], "1 s left is too little for Groq"
+    assert out["events"][0]["llm_cross_check"]["status"] == "unavailable"
+
+
+@pytest.mark.parametrize("time_left", [0, 1.5, -3])
+def test_too_little_time_left_calls_no_model_and_keeps_the_detection(time_left):
+    llm = _replies()
+    out = _with_time_left(time_left, llm)
+
+    assert llm.calls == []
+    assert out["disaster_detected"] is True
+    assert out["confidence"] == "high"
+    check = out["events"][0]["llm_cross_check"]
+    assert check["status"] == "unavailable"
+    assert "time limit" in check["notes"]
+
+
+@pytest.mark.parametrize("bad", ["soon", float("nan"), object()])
+def test_an_unusable_time_left_counts_as_none_left_and_never_raises(bad):
+    llm = _replies()
+    out = _with_time_left(bad, llm)
+    assert llm.calls == []
+    assert out["events"][0]["llm_cross_check"]["status"] == "unavailable"
+
+
+def test_an_unresolved_answer_ignores_time_left():
+    unresolved = _unresolved()
+    llm = _replies()
+    assert X.cross_check_news_result(unresolved, SNIPPET, llm=llm, targets=TARGETS,
+                                     now=NOW, time_left=0) == unresolved
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize("time_left, expected", [
+    (None, 12), (20, 12), (12, 12), (5, 5), (0, 0), (-1, 0), ("x", 0), (float("nan"), 0),
+    (float("inf"), 12),
+])
+def test_budget(time_left, expected):
+    assert X._budget(time_left) == expected

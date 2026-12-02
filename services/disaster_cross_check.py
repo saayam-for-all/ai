@@ -31,6 +31,7 @@ Rules this module enforces, each one from the issue's verification policy:
    grade stands and ``llm_cross_check`` says ``status: "unavailable"``.
 """
 import json
+import math
 import re
 import time
 from datetime import datetime, timezone
@@ -291,13 +292,37 @@ def grade(feed_confidence, check):
 
 # ------------------------------------------------------------------ entry point
 
+def _budget(time_left):
+    """Seconds the cross-check may spend, given the request's time left.
+
+    ``time_left`` is what the caller has left for the whole request, such as
+    ``deadline.remaining()`` from part 7 (#296), or None when there is no
+    request limit. The cross-check takes the smaller of that and its own
+    TIME_BUDGET_SECONDS: on top of a full request limit, its own 12 s would
+    pass API Gateway's 29 s. A value that is not a usable number counts as no
+    time at all, so the answer is the feed's grade, never a long wait.
+    """
+    if time_left is None:
+        return TIME_BUDGET_SECONDS
+    try:
+        left = float(time_left)
+    except (TypeError, ValueError):
+        return 0.0
+    if math.isnan(left):
+        return 0.0
+    return max(0.0, min(TIME_BUDGET_SECONDS, left))
+
+
 def cross_check_news_result(result, news_snippet, *, llm=None, targets=None, now=None,
-                            clock=time.monotonic):
+                            clock=time.monotonic, time_left=None):
     """Add the cross-check to part 4's answer. Returns a new dict; never raises.
 
     ``result`` is what ``services.disaster_news.check_news`` returned. Only a
     ``matched`` answer with events is cross-checked; anything else is returned
-    unchanged, without a model call. Every event shares one time budget.
+    unchanged, without a model call. Every event shares one time budget: the
+    smaller of TIME_BUDGET_SECONDS and ``time_left``, the seconds the request
+    has left. With less than MIN_CALL_SECONDS of it, no model is called and
+    the feed's grade stands.
     """
     result = dict(result or {})
     events = [dict(e) for e in result.get("events") or []]
@@ -306,7 +331,7 @@ def cross_check_news_result(result, news_snippet, *, llm=None, targets=None, now
         return result
 
     claim = {**(result.get("extracted") or {}), "news_snippet": news_snippet}
-    deadline = clock() + TIME_BUDGET_SECONDS
+    deadline = clock() + _budget(time_left)
     usage = token_usage.new_accumulator()
     try:
         for index, event in enumerate(events):
