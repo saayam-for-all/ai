@@ -40,14 +40,18 @@ LAST_WEEK = "worldwide_m5_2026-10-19.geojson"
 SINCE = datetime(2023, 2, 5, 12, 0, 0, tzinfo=timezone.utc)
 
 
+class _Answer(io.BytesIO):
+    status = 200
+
+
 def _replay(name):
     """Patch the network edge to answer with a recorded response, every time."""
     body = (FIXTURES / name).read_bytes()
-    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(body))
+    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: _Answer(body))
 
 
 def _answering(text):
-    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(text.encode()))
+    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: _Answer(text.encode()))
 
 
 def _feature(**overrides):
@@ -158,6 +162,7 @@ def test_a_recorded_earthquake_becomes_a_feed_neutral_event():
     mainshock = events[0]
     assert mainshock["event_id"] == "usgs-us6000jllz"
     assert mainshock["event_type"] == "earthquake"
+    assert mainshock["magnitude"] == 7.8
     assert mainshock["severity"] == "extreme"
     assert mainshock["headline"].startswith("M 7.8 - Pazarcik earthquake")
     assert mainshock["started_at"] == datetime(2023, 2, 6, 1, 17, 34, 342000, tzinfo=timezone.utc)

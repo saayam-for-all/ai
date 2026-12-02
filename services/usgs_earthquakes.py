@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from services import feed_cache
+from services import deadline, feed_cache
 
 SOURCE = "USGS"
 EVENT_TYPES = ("earthquake",)
@@ -141,9 +141,7 @@ def _worldwide(start):
         headers={"User-Agent": "saayam-disaster-check"},
     )
     try:
-        # QUERY_URL is a module constant, so the scheme is always https.
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
-            body = response.read()
+        _, body = deadline.read(request, TIMEOUT_SECONDS)
     except (OSError, http.client.HTTPException) as e:
         raise FeedUnreachable(f"USGS query failed: {type(e).__name__}: {e}") from e
     try:
@@ -201,6 +199,7 @@ def _to_event(feature):
     return {
         "event_id": f"usgs-{feature['id']}",
         "event_type": "earthquake",
+        "magnitude": magnitude,
         "severity": severity_for(magnitude),
         "headline": str(properties["title"]),
         "started_at": started_at,

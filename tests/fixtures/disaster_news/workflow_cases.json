@@ -1,0 +1,148 @@
+{
+  "provenance": "Explicitly synthetic normalized provider records for deterministic workflow tests; not recordings or live evidence. Recorded USGS/GDACS adapter tests live in their existing fixture directories.",
+  "cases": [
+    {
+      "name": "earthquake",
+      "now": "2026-12-02T18:00:00Z",
+      "point": {
+        "latitude": 35.68,
+        "longitude": 139.69
+      },
+      "source": "USGS",
+      "body": {
+        "service": "disaster_check",
+        "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan yesterday.",
+        "timezone": "Asia/Tokyo",
+        "published_at": "2026-12-02T12:30:00Z",
+        "reference_at": "2026-12-02T12:00:00Z"
+      },
+      "event": {
+        "event_id": "fixture-earthquake-1",
+        "event_type": "earthquake",
+        "severity": "severe",
+        "headline": "Synthetic earthquake fixture; not a real event claim",
+        "started_at": "2026-12-01T06:00:00Z",
+        "expires_at": "2026-12-04T06:00:00Z",
+        "latitude": 35.68,
+        "longitude": 139.69,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "high",
+        "url": "https://example.test/usgs/earthquake",
+        "magnitude": 6.5
+      }
+    },
+    {
+      "name": "flood",
+      "now": "2026-12-02T18:00:00Z",
+      "point": {
+        "latitude": 13.0827,
+        "longitude": 80.2707
+      },
+      "source": "GDACS",
+      "body": {
+        "service": "disaster_check",
+        "news_snippet": "Severe flooding was reported in Chennai, India on November 28, 2026.",
+        "timezone": "Asia/Kolkata",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "event": {
+        "event_id": "fixture-flood-1",
+        "event_type": "flood",
+        "severity": "severe",
+        "headline": "Synthetic flood fixture; not a real event claim",
+        "started_at": "2026-11-27T00:00:00Z",
+        "expires_at": null,
+        "latitude": 13.0827,
+        "longitude": 80.2707,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "medium",
+        "url": "https://example.test/gdacs/flood",
+        "area": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                80.17070000000001,
+                12.982700000000001
+              ],
+              [
+                80.3707,
+                12.982700000000001
+              ],
+              [
+                80.3707,
+                13.1827
+              ],
+              [
+                80.17070000000001,
+                13.1827
+              ],
+              [
+                80.17070000000001,
+                12.982700000000001
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "wildfire",
+      "now": "2026-12-02T18:00:00Z",
+      "point": {
+        "latitude": 34.1082,
+        "longitude": -118.5336
+      },
+      "source": "GDACS",
+      "body": {
+        "service": "disaster_check",
+        "news_snippet": "A wildfire spread near Los Angeles, California on November 29, 2026.",
+        "timezone": "America/Los_Angeles",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "event": {
+        "event_id": "fixture-wildfire-1",
+        "event_type": "wildfire",
+        "severity": "severe",
+        "headline": "Synthetic wildfire fixture; not a real event claim",
+        "started_at": "2026-11-28T00:00:00Z",
+        "expires_at": null,
+        "latitude": 34.1082,
+        "longitude": -118.5336,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "high",
+        "url": "https://example.test/gdacs/wildfire",
+        "area": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -118.6336,
+                34.008199999999995
+              ],
+              [
+                -118.43360000000001,
+                34.008199999999995
+              ],
+              [
+                -118.43360000000001,
+                34.2082
+              ],
+              [
+                -118.6336,
+                34.2082
+              ],
+              [
+                -118.6336,
+                34.008199999999995
+              ]
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

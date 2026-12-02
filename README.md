@@ -467,11 +467,11 @@ Answers whether a natural disaster is affecting a location, from authoritative
 feeds, and returns the impact zone of each event
 ([issue #191](https://github.com/saayam-for-all/ai/issues/191)).
 
-**What is built so far is three slices of that issue:** the
-latitude/longitude query, for **earthquakes** from the USGS feed, and
-**floods** and **wildfires** from GDACS. All the feeds are public, so this
-service needs no API key. The news-snippet query and the LLM cross-check are
-not built yet.
+**Implemented here:** coordinate checks and conservative news matching for
+earthquakes (USGS), floods and wildfires (GDACS), with cached authoritative
+feeds. Matched news is corroborated by Gemini, with Groq as fallback; the model
+cannot establish a disaster without feed evidence. News geocoding uses a
+maps.co key in Parameter Store. See [Part 4 setup, policies and examples](docs/disaster_news_part4.md).
 
 It is reachable through the unified router as `"service": "disaster_check"`.
 It has no dedicated Lambda function or API Gateway route yet.
@@ -498,6 +498,71 @@ It has no dedicated Lambda function or API Gateway route yet.
 away an epicentre may be. An event is returned when its **impact zone reaches
 that area**, so a large earthquake 150 km away is reported to a caller who
 asked about 50 km.
+
+#### News-snippet requests (Parts 4 and 5)
+
+```json
+{
+  "service": "disaster_check",
+  "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan yesterday.",
+  "reference_at": "2026-12-02T12:00:00Z",
+  "timezone": "Asia/Tokyo",
+  "published_at": "2026-12-02T12:30:00Z"
+}
+```
+
+This illustrates syntax, not an actual event claim. News processing now supports
+bounded earthquake, flood/flooding and wildfire/forest-fire reports, including
+`Severe flooding was reported in Chennai, India on November 28, 2026.` and
+`A wildfire spread near Los Angeles, California on November 29, 2026.`
+
+| Field | Requirement |
+|---|---|
+| `news_snippet` | One nonempty report, at most 2000 characters |
+| `published_at` | Optional publication timestamp with explicit timezone; never supplies occurrence time |
+| `timezone` | Explicit IANA name for calendar/relative dates |
+| `reference_at` | Independently trusted timezone-aware reference, required for relative expressions |
+
+ISO occurrence timestamps keep their explicit offset. Calendar dates and
+`yesterday`, `today`, `earlier today`, `this morning`, `last night`, and
+`two days ago` retain a half-open `extracted.occurrence_time_range`; no precise
+`occurred_at` is invented. Calendar arithmetic respects DST. A relative report
+with only `published_at` remains unresolved; the parser never substitutes it
+or request time for a missing reference. See [Part 4](docs/disaster_news_part4.md)
+for the exact grammar, timezone policy, matching rules and prerequisites.
+
+Earthquakes require one active USGS record within 50 km and 0.3 magnitude units,
+with a reported magnitude from 5 through 10. Explicit occurrence instants use a
+15-minute tolerance; date/relative ranges require the origin inside that range.
+Flood/wildfire matching instead requires the geocoded place inside the official
+GDACS polygon and the event activity interval to contain the entire reported
+instant/range. No earthquake magnitude or distance threshold applies to GDACS.
+Explicit supported severity must agree with the record. Expired, conflicting
+or non-unique candidates cannot confirm a report.
+
+Both feed adapters return `FeedAnswer`; cached retrieval timestamps are preserved.
+Only a unique authoritative match goes to Sundar's Gemini-first/Groq-fallback
+cross-check, inside the request deadline and with its remaining time budget.
+Agreement preserves the feed's confidence; disagreement lowers it one step;
+uncertainty or model unavailability leaves it unchanged. The model cannot
+establish a disaster without feed evidence or add/remove events.
+
+Matched responses keep the event/evidence schema and add `status: matched`,
+`extracted`, event `llm_cross_check`, and `cross_check_summary`. Unresolved news
+returns HTTP 200 with `disaster_detected: null`, `confidence: unverified`, an
+explanation and empty events, without model calls. This is not an all-clear.
+Consumers must require exact boolean true before treating it as a detection.
+
+Do not mix snippets with `latitude`, `longitude`, `radius_km` or `window_hours`,
+even null fields: mixed modes and invalid snippets/metadata return 400. Required
+feed/geocoder failures and stale news feed fallbacks return retryable 502
+`DISASTER_CHECK_UNAVAILABLE`, without a detection boolean. A model outage alone
+does not invalidate authoritative evidence.
+
+[Deterministic mock examples](docs/examples/disaster_news_workflow.json) show
+all three matched event types, publication-only uncertainty and no official
+match. Reproduce them with `python -m tools.replay_disaster_news`; these examples
+are not live provider verification.
 
 #### Response
 The Gaziantep query above, replayed against the feed's record of 6 February
@@ -616,10 +681,9 @@ Reading the fields:
 
 | Status | Meaning |
 |---|---|
-| 200 | Every feed answered now, or one of them found something. Read `disaster_detected`. |
-| 400 | `latitude` or `longitude` missing, or a value out of range. `error` says which. |
-| 501 | `NEWS_SNIPPET_NOT_SUPPORTED` — the request carried a `news_snippet`. |
-| 502 | `DISASTER_CHECK_UNAVAILABLE` — a feed could not be reached or its answer could not be read, or only an earlier answer could stand in for it, and nothing was detected. Retryable. |
+| 200 | Coordinate finding (including partial/stale evidence), or news `matched` / `unresolved` result. Read the status and `disaster_detected`. |
+| 400 | Invalid coordinates, invalid snippet/publication timestamp, or mixed input modes. `error` says which. |
+| 502 | `DISASTER_CHECK_UNAVAILABLE` — a required feed, geocoder or geocoding credentials could not be used. Retryable; back off on provider throttling. |
 | 500 | An unexpected failure. The body is `{"error": "Disaster check failed"}`. |
 
 **A `502` or `500` body carries no `disaster_detected` field at all.** An
@@ -846,7 +910,8 @@ twice.
   as a full page, may be listing something the earlier answer does not have,
   so that feed is unavailable instead. Because there is one answer per feed,
   it stands in across midnight and for every window.
-- **After a failure, the feed is not asked again for 60 seconds**, whatever
+- **After a feed failure, it is not asked again for 60 seconds** (a request
+  budget cutoff is not a feed failure and does not cause this pause), whatever
   the caller's window. In that minute, callers get the stale answer if one is
   allowed, or a `502` at once, instead of each waiting out an 8-second
   timeout.
@@ -866,16 +931,16 @@ twice.
 
 These durations are first-pass values **awaiting review**.
 
-#### Still to build
+#### Implementation status and follow-up
 
 The rest of [#191](https://github.com/saayam-for-all/ai/issues/191), as
 tracked there. Each part is its own pull request.
 
 | Part | What | Notes |
 | ---: | --- | --- |
-| 4 | The news-snippet query | A first draft for earthquakes is open in #238. Follow-up: model-assisted extraction and geocoding (the issue's step (a)) for reports the fixed patterns cannot read; today those come back `unresolved` |
-| 5 | The LLM cross-check, and `unverified` | In review in #254. Wiring into `disaster_check_handler`, passing `time_left=deadline.remaining()` once part 7's deadline (#296) is in, with a contract test through `lambda_handler` for a matched and an unresolved snippet, goes in with whichever of #238 and #254 merges second |
-| 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and an overall deadline per request, so that a slow feed gives `502` rather than the gateway's `504` |
+| 4 | News-snippet processing | Implemented here for bounded earthquake, flood and wildfire reports, with explicit/range time matching; broader model-assisted extraction remains follow-up |
+| 5 | LLM cross-check | #254 is merged; wired here through the unified handler with the remaining request budget and deterministic end-to-end verdict/failure tests |
+| 7 | Deployment and request limits | Request deadline API reused from #296 without the #256 branch; AWS routing, model key provisioning, usage plans and an external shared cache still need deployment work |
 | 8 | Polygons and corroboration | Simplifying large published areas; merging the same event reported twice; if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
 | 9 | Hand-off to Geospatial | Volunteer and victim searches use `impact_zone` when `boundary_source` is `authoritative`, never the fallback circle |
 | 10 | Monitoring | |
@@ -894,17 +959,12 @@ tracked there. Each part is its own pull request.
   affected area, measured in October 2026, and over 20 s while it was
   overloaded. With caching, only the first request in 15 minutes waits for
   it, per running Lambda. The first request after a cold start still does.
-- **The time budget behind API Gateway (part 7).** The feeds are asked one
-  after another: USGS, the flood list, the wildfire list, then the area of
-  each nearby flood or fire not yet cached. The 8-second limit applies to
-  each wait for data, not to a whole request, because that is how
-  `urlopen`'s `timeout` works, so an answer that keeps trickling in can take
-  longer. A check that waits on several of them, as the first one after a
-  cold start can, may pass API Gateway's 29-second integration timeout, and
-  the caller then gets the gateway's `504` instead of
-  `502 DISASTER_CHECK_UNAVAILABLE`. The two GDACS feeds keep separate pauses
-  after a failure, so while GDACS is down each waits out its own timeout.
-  Part 7 should give each request an overall deadline.
+- **Request timing:** the handler now uses the #296 request deadline: 20 s,
+  capped at Lambda time left minus 1 s. Feed/geocoding/SSM I/O is bounded for
+  the whole operation; a cut-short feed is not put into backoff. Part 5 gets
+  the remaining time, rather than adding its 12 s on top. Work on an answer
+  already received is not preempted, SDK model timeouts still apply, and a
+  timed-out worker may finish in the background with its result ignored.
 - One answer is shared worldwide, so one event in it that cannot be read
   makes that feed unavailable for every caller, not only those near it. That
   fails safe, as a `502`, and USGS and GDACS answers are well-formed in
@@ -966,8 +1026,13 @@ returns anything else, such as CAP's `Unknown`, is treated as unavailable.
 path (part 4, `services/disaster_news.py`):
 
 ```python
+from services import deadline
+from services.disaster_news import check_news
 from services.disaster_cross_check import cross_check_news_result
-response = cross_check_news_result(check_news(body), body["news_snippet"])
+with deadline.limit(deadline.seconds_for(context)):
+    response = cross_check_news_result(
+        check_news(body), body["news_snippet"], time_left=deadline.remaining(),
+    )
 ```
 
 The feeds decide; the model only corroborates. When part 4 has matched the
@@ -1039,7 +1104,7 @@ model's, but a client must still escape it like any other user content.
 
 | File | Proves |
 | --- | --- |
-| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale; a `news_snippet` is a `501`; the body is an object on every path. |
+| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale; mixed snippet/coordinate inputs are rejected with `400`; the body is an object on every path. |
 | `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation. |
 | `test_disaster_cross_check.py` | Against part 4's answer shape: an `unresolved` report is returned unchanged, still `unverified`, and costs no model call; agreement keeps the feed's grade; disagreement drops it one step and is reported; `unsure` is not disagreement; the model cannot raise a grade or add, remove or edit an event; a snippet cannot close its own data block or reach the model without a feed record; Gemini failing falls back to Groq; an unusable reply is a failed attempt; every model down keeps the detection; provider error text never reaches the response; only the first three events cost a model call; each call has a per-attempt time limit and the answer one shared time budget, after which no new call starts and the feed's grade stands; the budget shrinks to the request's `time_left` when that is shorter, and with too little left, or an unusable value, no model is called; one run over a recorded USGS answer through `check_location`. |
 | `test_usgs_earthquakes.py` | The worldwide query sent to USGS; the recorded payload becomes events with latitude and longitude the right way round; events before the window are left out; one answer is shared for a minute and never stands in once USGS is down; an unreachable feed, an unreadable answer, or an event with a NaN or out-of-range magnitude or position raises rather than returning an empty list. |
@@ -1050,6 +1115,11 @@ model's, but a client must still escape it like any other user content.
 
 The fixtures are in `tests/fixtures/usgs/` and `tests/fixtures/gdacs/`. No
 test in the default run calls either feed.
+| `test_disaster_news.py`, `test_disaster_news_contract.py` | Earthquake extraction, matching, news routing and outage contracts. |
+| `test_disaster_news_gdacs.py`, `test_disaster_news_time.py` | Flood/wildfire news matching, explicit time ranges and relative-date policies. |
+| `test_disaster_geocoding.py` | Unique places, ambiguous/unknown results, encoded requests and lazy credentials. |
+| `test_disaster_news_workflow.py` | Full router flow for all three types, model verdicts/fallback/outages, no-match/no-model, invalid input, deadlines and coordinate queries. |
+| `test_deadline.py`, `test_disaster_deadline_integration.py` | Shared request/whole-answer limits, no late cache writes, and bounded geocoding/SSM I/O. |
 
 #### curl Command
 ```bash
