@@ -1,4 +1,5 @@
 """Geocoding transport, ambiguity and credential isolation."""
+
 import http.client
 import io
 import json
@@ -15,6 +16,12 @@ pytestmark = pytest.mark.unit
 REAL_API_KEY = geo._api_key
 
 
+def _http_response(body):
+    response = io.BytesIO(body)
+    response.status = 200
+    return response
+
+
 @pytest.fixture(autouse=True)
 def credentials():
     REAL_API_KEY.cache_clear()
@@ -24,7 +31,9 @@ def credentials():
 
 
 def answer(payload):
-    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(json.dumps(payload).encode()))
+    return mock.patch(
+        "urllib.request.urlopen", side_effect=lambda *a, **k: _http_response(json.dumps(payload).encode())
+    )
 
 
 def test_unique_place_and_bounded_encoded_request():
@@ -45,18 +54,36 @@ def test_unknown_or_ambiguous_place_never_selects_first_result(payload):
         assert geo.geocode_place("Springfield") is None
 
 
-@pytest.mark.parametrize("payload", [{}, None, "", [{}], [{"lat": "nan", "lon": 2}],
-    [{"lat": 91, "lon": 2}], [{"lat": 1, "lon": 181}], [{"lat": True, "lon": 2}],
-    [{"lat": None, "lon": 2}], [{"lat": 1, "lon": "inf"}]])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        None,
+        "",
+        [{}],
+        [{"lat": "nan", "lon": 2}],
+        [{"lat": 91, "lon": 2}],
+        [{"lat": 1, "lon": 181}],
+        [{"lat": True, "lon": 2}],
+        [{"lat": None, "lon": 2}],
+        [{"lat": 1, "lon": "inf"}],
+    ],
+)
 def test_malformed_geocoding_is_an_outage_not_unknown_location(payload):
     with answer(payload), pytest.raises(DisasterCheckUnavailable):
         geo.geocode_place("Tokyo")
 
 
-@pytest.mark.parametrize("failure", [TimeoutError("secret"), urllib.error.URLError("secret"),
-    http.client.IncompleteRead(b"secret"),
-    urllib.error.HTTPError("https://provider/secret", 429, "Slow down", {}, None),
-    urllib.error.HTTPError("https://provider/secret", 503, "Unavailable", {}, None)])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        TimeoutError("secret"),
+        urllib.error.URLError("secret"),
+        http.client.IncompleteRead(b"secret"),
+        urllib.error.HTTPError("https://provider/secret", 429, "Slow down", {}, None),
+        urllib.error.HTTPError("https://provider/secret", 503, "Unavailable", {}, None),
+    ],
+)
 def test_network_failures_are_sanitized_and_not_retried(failure):
     with mock.patch("urllib.request.urlopen", side_effect=failure) as http:
         with pytest.raises(DisasterCheckUnavailable) as error:
@@ -66,7 +93,7 @@ def test_network_failures_are_sanitized_and_not_retried(failure):
 
 
 def test_unreadable_json_is_unavailable():
-    with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b"<html>down</html>")):
+    with mock.patch("urllib.request.urlopen", return_value=_http_response(b"<html>down</html>")):
         with pytest.raises(DisasterCheckUnavailable):
             geo.geocode_place("Tokyo")
 

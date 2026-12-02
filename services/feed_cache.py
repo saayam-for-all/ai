@@ -41,6 +41,10 @@ class Unreachable(Exception):
     """
 
 
+class OutOfTime(Unreachable):
+    """Request budget exhausted; the feed itself must not be put in backoff."""
+
+
 class BackingOff(Exception):
     """The feed failed moments ago and is not being asked again yet."""
 
@@ -92,7 +96,8 @@ class FeedCache:
             value = fetch()
         except Exception as e:
             unreachable = isinstance(e, Unreachable)
-            self._failed[key] = (now, unreachable)
+            if not isinstance(e, OutOfTime):
+                self._failed[key] = (now, unreachable)
             return self._stale_or_raise(key, entry, now, e, unreachable)
 
         # Stamped when the answer arrived, not when it was asked for.

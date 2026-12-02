@@ -40,14 +40,18 @@ LAST_WEEK = "worldwide_m5_2026-10-19.geojson"
 SINCE = datetime(2023, 2, 5, 12, 0, 0, tzinfo=timezone.utc)
 
 
+class _Answer(io.BytesIO):
+    status = 200
+
+
 def _replay(name):
     """Patch the network edge to answer with a recorded response, every time."""
     body = (FIXTURES / name).read_bytes()
-    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(body))
+    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: _Answer(body))
 
 
 def _answering(text):
-    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(text.encode()))
+    return mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: _Answer(text.encode()))
 
 
 def _feature(**overrides):

@@ -1,4 +1,5 @@
 """News-snippet routing, validation and provider failure response contracts."""
+
 import io
 import json
 from datetime import datetime, timezone
@@ -8,7 +9,7 @@ from unittest import mock
 import pytest
 
 import lambda_function as LF
-from services import disaster_check as dc, disaster_news as news, feed_cache
+from services import disaster_check as dc, disaster_news as news, disaster_cross_check, feed_cache
 
 pytestmark = pytest.mark.contract
 NOW = datetime(2023, 2, 6, 12, tzinfo=timezone.utc)
@@ -17,11 +18,22 @@ POINT = {"latitude": 37.0662, "longitude": 37.3833}
 FIXTURE = Path(__file__).parent / "fixtures/usgs/worldwide_m5_2023-02-06.geojson"
 
 
+def _http_response(body):
+    response = io.BytesIO(body)
+    response.status = 200
+    return response
+
+
 @pytest.fixture
 def edges():
-    with mock.patch.object(feed_cache, "utcnow", return_value=NOW), mock.patch.object(
-            news.disaster_geocoding, "geocode_place", return_value=POINT) as geo:
-        with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(FIXTURE.read_bytes())) as http:
+    with mock.patch.object(
+        disaster_cross_check, "_default_llm", return_value='{"verdict":"same","notes":"Fixture agreement"}'
+    ), mock.patch.object(feed_cache, "utcnow", return_value=NOW), mock.patch.object(
+        news.disaster_geocoding, "geocode_place", return_value=POINT
+    ) as geo:
+        with mock.patch(
+            "urllib.request.urlopen", side_effect=lambda *a, **k: _http_response(FIXTURE.read_bytes())
+        ) as http:
             yield geo, http
 
 

@@ -6,7 +6,9 @@ from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import ModelChainExhausted
 from services.emergency import get_emergency_services
 from utils.search_orgs import OrganizationSearchError, find_organizations
+from services import deadline
 from services.disaster_news import check_news
+from services.disaster_cross_check import cross_check_news_result
 from services.disaster_check import (
     DisasterCheckUnavailable,
     InvalidQuery,
@@ -572,9 +574,13 @@ def disaster_check_handler(event, context):
         return _response(400, {"error": "Request body must be a JSON object"})
 
     try:
-        if "news_snippet" in body:
-            return _response(200, check_news(body))
-        return _response(200, check_location(**parse_query(body)))
+        with deadline.limit(deadline.seconds_for(context)):
+            if "news_snippet" in body:
+                result = check_news(body)
+                return _response(200, cross_check_news_result(
+                    result, body["news_snippet"], time_left=deadline.remaining(),
+                ))
+            return _response(200, check_location(**parse_query(body)))
     except InvalidQuery as e:
         return _response(400, {"error": str(e)})
     except DisasterCheckUnavailable as e:
