@@ -38,6 +38,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
+| [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
@@ -65,7 +66,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **941** |
+| | | | **Total** | **957** |
 
 ## Every test
 
@@ -448,6 +449,31 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_absent_gender_and_age_stay_absent` | Absent gender and age stay absent. |
 
 > 47 test functions expand to 53 cases through parametrisation.
+
+### `test_id_handling.py`
+
+*- · issue #273 · 16 tests*
+
+Id handling.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_classify_tokens` | Classify tokens. |
+| `test_own_request_opens_in_full` | Own request opens in full. |
+| `test_managed_request_opens_for_volunteer_only` | Managed request opens for volunteer only. |
+| `test_others_open_request_is_summary` | Others open request is summary. |
+| `test_others_resolved_request_is_not_found_below_steward` | Others resolved request is not found below steward. |
+| `test_deleted_never_shows` | Deleted never shows. |
+| `test_unknown_id_is_not_found` | Unknown id is not found. |
+| `test_sid_visibility_by_role` | Sid visibility by role. |
+| `test_partial_id_beneficiary_only_own` | Partial id beneficiary only own. |
+| `test_partial_id_volunteer_own_and_managed` | Partial id volunteer own and managed. |
+| `test_partial_id_steward_all_requests_and_volunteer_sids` | Partial id steward all requests and volunteer sids. |
+| `test_partial_id_admin_includes_all_sids` | Partial id admin includes all sids. |
+| `test_partial_never_fuzzy` | Partial never fuzzy. |
+| `test_deleted_excluded_from_partial` | Deleted excluded from partial. |
+| `test_rate_limit_blocks_after_limit` | Rate limit blocks after limit. |
+| `test_plain_words_do_not_use_rate_limit` | Plain words do not use rate limit. |
 
 ### `test_import_blast_radius.py`
 
