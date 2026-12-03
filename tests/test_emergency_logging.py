@@ -1,3 +1,4 @@
+
 """Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 
 The Frankfurt, Prague and Vienna reports could only be diagnosed from Lambda
@@ -30,6 +31,9 @@ HOUSTON_IP = {"postal": "77001", "city": "Houston", "region": "Texas", "country"
 @pytest.fixture(autouse=True)
 def _shipped_data(monkeypatch):
     """Answer from the repository's file, never S3."""
+    with em._LOCATION_CACHE_LOCK:
+        em._LOCATION_CACHE.clear()
+
     with open(em.DATA_FILE, encoding="utf-8") as f:
         monkeypatch.setattr(em, "_emergency_numbers_cache", json.load(f))
 
@@ -64,6 +68,39 @@ def _lookup(params, ip=CALLER_IP, *responses):
 
 def _http_error(code):
     return urllib.error.HTTPError("https://example.invalid", code, "error", None, None)
+
+
+def test_nominatim_reverse_lookup_uses_cache():
+    params = {"lat": "50.0755", "lng": "14.4378"}
+
+    first = _lookup(params, CALLER_IP, PRAGUE)
+    second = _lookup(params, CALLER_IP)
+
+    assert first["status"] == 200
+    assert second["status"] == 200
+    assert second["body"]["country"] == "CZ"
+
+
+def test_ipinfo_lookup_uses_cache():
+    first = _lookup({}, CALLER_IP, HOUSTON_IP)
+    second = _lookup({}, CALLER_IP)
+
+    assert first["status"] == 200
+    assert second["status"] == 200
+    assert second["body"]["country"] == "US"
+
+
+def test_location_cache_expires_entries(monkeypatch):
+    current_time = [100.0]
+    monkeypatch.setattr(em.time, "monotonic", lambda: current_time[0])
+
+    em._location_cache_set(("test",), {"country": "IN"}, 10)
+
+    assert em._location_cache_get(("test",)) == {"country": "IN"}
+
+    current_time[0] = 111.0
+
+    assert em._location_cache_get(("test",)) is None
 
 
 # -------------------------------------------------------------------------
@@ -246,10 +283,28 @@ def test_an_invalid_caller_ip_is_logged_without_the_value(logs):
 @pytest.mark.parametrize("lat, lng, message", [
     ("north", "east", "lat/lng are not numbers"),
     ("91", "0", "lat/lng out of range"),
+    pytest.param(10 ** 400, "0", "lat/lng are not numbers", id="too-large-for-a-float"),
 ])
 def test_unusable_coordinates_are_logged(logs, lat, lng, message):
     _lookup({"lat": lat, "lng": lng}, None)
     assert message in logs.text
+
+
+def test_a_coordinate_too_large_for_a_float_is_ignored_not_a_500(logs):
+    """JSON allows an integer of any length, and float() cannot hold one with
+    400 digits. It used to escape `_coarse()` and `_reverse_geocode()` as an
+    OverflowError and turn the request into a 500 (follow-up to #229).
+    Now it is an unusable coordinate like any other, and the IP answers."""
+    huge = "1" + "0" * 400
+    event = {
+        "body": f'{{"lat": {huge}, "lng": {huge}}}',
+        "requestContext": {"identity": {"sourceIp": CALLER_IP}},
+    }
+    with mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen(HOUSTON_IP)):
+        response = LF.emergency_contacts_handler(event, None)
+    assert response["statusCode"] == 200
+    assert "lat/lng are not numbers" in logs.text
+    assert em._coarse(int(huge)) is None
 
 
 # -------------------------------------------------------------------------
@@ -266,6 +321,20 @@ def test_a_404_logs_why(logs, params, ip, responses, reason):
     result = _lookup(params, ip, *responses)
     assert result["status"] == 404
     assert f"status=404 reason={reason}" in logs.text
+
+
+def test_both_location_lookups_fail_without_guessing_country():
+    result = _lookup(
+        {"lat": "50.0755", "lng": "14.4378"},
+        CALLER_IP,
+        socket.timeout("timed out"),
+        OSError("IP lookup failed"),
+    )
+
+    assert result == {
+        "status": 404,
+        "body": {"error": "Emergency services not found"},
+    }
 
 
 def test_an_unexpected_error_is_logged_with_its_traceback(logs):

@@ -34,6 +34,7 @@ KIND = {
 # cannot silently rot.
 FILE_META = {
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
+    "test_prompt_brand_name.py": ("#258", "config/all_prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
@@ -56,6 +57,23 @@ FILE_META = {
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
+    "test_lambda_session_memory.py": ("#197", "generate_answer_handler session memory"),
+    "test_answer_memory.py": ("#197", "utils/__init__.py memory_context"),
+    "test_session_sqlite.py": ("#197", "services/sqlite_memory_store.py"),
+    "test_session_memory_privacy.py": ("#197", "services/session_memory.py redaction"),
+    "test_session_memory_corrections.py": ("#197", "services/session_memory.py corrections"),
+    "test_memory_validation.py": ("#197", "services/memory_validation.py"),
+    "test_memory_summarizer.py": ("#197", "services/memory_summarizer.py"),
+    "test_memory_controls.py": ("#197", "local_memory_controls_handler"),
+    "test_memory_integration.py": ("#197", "session_memory + SQLite store"),
+    "test_provider_key_settings.py": ("#252", "utils/client.py key names"),
+    "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
+    "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
+    "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
+    "test_search_service.py": ("#273", "services/search_service.py"),
+    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
+    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
+
 }
 
 HEADER = """# Test catalogue
