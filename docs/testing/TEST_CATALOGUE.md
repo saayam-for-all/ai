@@ -48,7 +48,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 50 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
@@ -69,7 +69,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1091** |
+| | | | **Total** | **1117** |
 
 ## Every test
 
@@ -693,7 +693,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 24 tests*
+*Unit · issue #193 · 50 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -712,8 +712,18 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_missing_routing_configuration_is_refused` | A missing routing configuration is refused. |
 | `test_a_duplicate_target_in_a_supplied_chain_is_tried_once` | The one-attempt-per-model bound also holds for a caller's own chain. |
 | `test_a_validator_that_raises_advances_the_chain` | A result that crashes validation is a failed attempt, not an outage. |
+| `test_groq_error_classification` | Groq error classification. |
+| `test_groq_connection_errors` | Groq connection errors. |
+| `test_google_client_error_classification` | Google client error classification. |
+| `test_google_server_error_classification` | Google server error classification. |
+| `test_langchain_google_error_classification` | Langchain google error classification. |
+| `test_langchain_google_server_error_classification` | Langchain google server error classification. |
+| `test_langchain_wrapped_error` | Langchain wrapped error. |
+| `test_unknown_error` | Unknown error. |
+| `test_model_failover_warning_has_correct_error_class` | Model failover warning has correct error class. |
+| `test_all_failover_warnings_have_error_class` | All failover warnings have error class. |
 
-> 13 test functions expand to 24 cases through parametrisation.
+> 23 test functions expand to 50 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 
