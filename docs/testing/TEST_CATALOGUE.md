@@ -26,7 +26,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 16 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 21 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 11 |
@@ -49,7 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
-| | | | **Total** | **800** |
+| | | | **Total** | **805** |
 
 ## Every test
 
@@ -86,7 +86,7 @@ What the model is actually asked, turn by turn - issue #183.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 16 tests*
+*Contract · issue #277 · 21 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -106,8 +106,13 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_generate_subject_busy_when_gemini_is_not_configured` | Generate subject busy when gemini is not configured. |
 | `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
 | `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
+| `test_more_organizations_returns_busy_and_keeps_the_organizations_list` | More organizations returns busy and keeps the organizations list. |
+| `test_more_organizations_busy_when_gemini_is_not_configured` | More organizations busy when gemini is not configured. |
+| `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
+| `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
+| `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
 
-> 14 test functions expand to 16 cases through parametrisation.
+> 19 test functions expand to 21 cases through parametrisation.
 
 ### `test_classification_privacy.py`
 

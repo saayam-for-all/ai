@@ -265,3 +265,78 @@ def test_generate_subject_never_logs_the_description(monkeypatch, capsys, descri
     _subject(description)
 
     assert "Elm Street" not in capsys.readouterr().out
+
+
+# --- More Organizations (own Groq then Gemini loop) -------------------------
+
+def _orgs(monkeypatch, providers):
+    """Run the real org search loop with ``providers`` as (name, outcome)."""
+    import utils.search_orgs as so
+
+    llms = {name: object() for name, _ in providers}
+    outcomes = {llms[name]: outcome for name, outcome in providers}
+
+    def invoke(llm, *_args):
+        outcome = outcomes[llm]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(
+        so, "_providers",
+        lambda: [
+            (name, (lambda llm=llms[name]: llm) if outcome is not None else (lambda: None))
+            for name, outcome in providers
+        ],
+    )
+    monkeypatch.setattr(so, "_invoke_provider", invoke)
+    monkeypatch.setattr(so, "build_prompt", lambda *_args: object())
+    body = {"subject": "Food", "description": "No groceries this week", "location": "Austin, TX"}
+    return LF.search_orgs_handler({"body": json.dumps(body)}, None)
+
+
+def test_more_organizations_returns_busy_and_keeps_the_organizations_list(monkeypatch):
+    res = _orgs(monkeypatch, [
+        ("groq", _groq_error(RateLimitError, 429, retry_after=11)),
+        ("gemini", _groq_error(RateLimitError, 429)),
+    ])
+
+    _assert_busy(res, retry_after=11)
+    # The data team's aggregator reads body.organizations directly.
+    assert res["body"]["organizations"] == []
+
+
+def test_more_organizations_busy_when_gemini_is_not_configured(monkeypatch):
+    res = _orgs(monkeypatch, [
+        ("groq", _groq_error(RateLimitError, 429)),
+        ("gemini", None),
+    ])
+
+    _assert_busy(res)
+
+
+def test_more_organizations_a_provider_that_answered_empty_is_not_busy(monkeypatch):
+    res = _orgs(monkeypatch, [
+        ("groq", _groq_error(RateLimitError, 429)),
+        ("gemini", {"organizations": []}),
+    ])
+
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "ORG_SEARCH_UNAVAILABLE"
+
+
+def test_more_organizations_auth_failure_is_not_busy(monkeypatch):
+    res = _orgs(monkeypatch, [
+        ("groq", _groq_error(RateLimitError, 429)),
+        ("gemini", _groq_error(AuthenticationError, 401)),
+    ])
+
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "ORG_SEARCH_UNAVAILABLE"
+    assert res["body"]["organizations"] == []
+
+
+def test_busy_org_search_is_still_an_organization_search_error():
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError
+
+    assert issubclass(OrganizationSearchBusy, OrganizationSearchError)

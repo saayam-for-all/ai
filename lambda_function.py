@@ -15,7 +15,11 @@ from utils.model_fallback import (
     ModelChainExhausted,
 )
 from services.emergency import get_emergency_services
-from utils.search_orgs import OrganizationSearchError, find_organizations
+from utils.search_orgs import (
+    OrganizationSearchBusy,
+    OrganizationSearchError,
+    find_organizations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -407,6 +411,11 @@ def search_orgs_handler(event, context):
 
         return _response(200, orgs)
 
+    except OrganizationSearchBusy as e:
+        # Every provider is rate limited or timed out (#277). Keep
+        # organizations: [] because the aggregator reads that field.
+        print("ERROR: organization search busy: every provider is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds, organizations=[])
     except OrganizationSearchError as e:
         # Every provider failed. The caller needs to know this is a provider
         # outage rather than a bad request, and the detail belongs in
