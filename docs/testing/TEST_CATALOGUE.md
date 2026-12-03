@@ -36,8 +36,11 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
 | [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 100 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
+| [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
-| [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
+| [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
+| [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
+| [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
@@ -45,24 +48,29 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 50 |
+| [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
-| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `utils/prompts.py` | 1 |
-| [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `utils/prompts.py answer prompts` | 17 |
+| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
+| [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
+| [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
+| [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
-| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
+| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
+| [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
-| | | | **Total** | **898** |
+| [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
+| | | | **Total** | **1134** |
 
 ## Every test
 
@@ -365,6 +373,38 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 > 16 test functions expand to 23 cases through parametrisation.
 
+### `test_endpoint_availability.py`
+
+*- · issue #260 · 54 tests*
+
+Deterministic tests for #260 weekly availability counting (no AWS access).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_success_5xx_excluded_4xx_and_denominator` | Success 5xx excluded 4xx and denominator. |
+| `test_429_needs_explicit_origin` | 429 needs explicit origin. |
+| `test_server_and_caller_429_are_not_conflated` | Server and caller 429 are not conflated. |
+| `test_200_degraded_is_not_a_success` | 200 degraded is not a success. |
+| `test_no_eligible_traffic_is_not_100_percent` | No eligible traffic is not 100 percent. |
+| `test_identical_duplicate_same_request_id_is_counted_once` | Identical duplicate same request id is counted once. |
+| `test_conflicting_duplicate_request_id_is_rejected` | Conflicting duplicate request id is rejected. |
+| `test_same_request_id_different_apis_and_endpoints_counts_separately` | Same request id different apis and endpoints counts separately. |
+| `test_other_weeks_are_excluded_boundary_is_end_exclusive` | Other weeks are excluded boundary is end exclusive. |
+| `test_mixed_stages_fail_instead_of_silent_merging` | Mixed stages fail instead of silent merging. |
+| `test_invalid_inputs_fail_closed` | Invalid inputs fail closed. |
+| `test_monday_is_required` | Monday is required. |
+| `test_jsonl_cli_success` | Jsonl cli success. |
+| `test_jsonl_cli_rejects_malformed_file` | Jsonl cli rejects malformed file. |
+| `test_timezone_offset_normalizes_to_utc` | Timezone offset normalizes to utc. |
+| `test_request_id_is_scoped_by_api_not_only_logical_endpoint` | Request id is scoped by api not only logical endpoint. |
+| `test_same_api_request_assigned_to_two_endpoints_is_a_conflict` | Same api request assigned to two endpoints is a conflict. |
+| `test_normalized_record_requires_api_id` | Normalized record requires api id. |
+| `test_identity_fields_reject_missing_or_placeholder_values` | Identity fields reject missing or placeholder values. |
+| `test_report_does_not_overwrite_input_through_alias` | Report does not overwrite input through alias. |
+| `test_report_writes_separate_output_and_preserves_input` | Report writes separate output and preserves input. |
+
+> 21 test functions expand to 54 cases through parametrisation.
+
 ### `test_gardening_category.py`
 
 *Unit · issue #217 · 15 tests*
@@ -390,7 +430,7 @@ Guards issue #217: "Need help gardening" must reach 3.3.5 GARDEN, not General.
 
 ### `test_generate_answer.py`
 
-*Contract · issue #169 · 50 tests*
+*Contract · issue #169 · 53 tests*
 
 Tests for the generate_answer endpoint - issue #169.
 
@@ -425,13 +465,16 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_an_unexpected_lookup_exception_is_a_500_with_no_internals` | An unexpected lookup exception is a 500 with no internals. |
 | `test_unified_router_reaches_generate_answer` | Unified router reaches generate answer. |
 | `test_a_follow_up_question_is_answered_when_the_request_store_is_down` | The person asked something answerable. An outage is not their problem. |
+| `test_follow_up_without_user_id_uses_conversation` | Follow up without user id uses conversation. |
+| `test_follow_up_from_non_owner_uses_conversation` | Follow up from non owner uses conversation. |
+| `test_missing_owner_with_empty_history_still_returns_400` | Missing owner with empty history still returns 400. |
+| `test_non_owner_with_empty_history_still_returns_404` | Non owner with empty history still returns 404. |
 | `test_a_follow_up_question_is_answered_when_the_schema_has_moved` | The failure this issue is about. It must not reach the beneficiary. |
 | `test_degrading_still_logs_the_failure_it_degraded_around` | A fallback that hides the outage from CloudWatch is how #169 lasted 13 days. |
 | `test_the_degraded_flag_is_absent_on_a_healthy_call` | Nothing that does not care about degradation has to learn a new key. |
 | `test_the_opening_call_has_no_question_to_fall_back_to_and_still_fails` | conversation_history is [] on the first click: there is nothing to answer. |
 | `test_a_history_with_no_user_turn_does_not_fabricate_a_question` | A history with no user turn does not fabricate a question. |
 | `test_a_blank_user_turn_is_not_a_question` | A blank user turn is not a question. |
-| `test_a_request_that_does_not_exist_is_never_answered_from_the_history` | The owner check is what makes 404 a 404. Degrading past it is a leak. |
 | `test_a_store_failure_carries_text_a_client_can_show` | So a dead end reads as "not right now" rather than as a broken page. |
 | `test_the_presentable_message_is_not_called_answer` | It is never advice, so it must never land in a field rendered as advice. |
 | `test_the_presentable_message_names_nothing_about_our_infrastructure` | The presentable message names nothing about our infrastructure. |
@@ -441,7 +484,89 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_gender_and_age_are_passed_through_when_the_caller_sends_them` | The prompt builder has always accepted these; the handler never sent them. |
 | `test_absent_gender_and_age_stay_absent` | Absent gender and age stay absent. |
 
-> 44 test functions expand to 50 cases through parametrisation.
+> 47 test functions expand to 53 cases through parametrisation.
+
+### `test_grounded_orgs.py`
+
+*Unit · issue #197 · 48 tests*
+
+Tests for grounded organization retrieval - issue #197, stack 3.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_fixture_records_are_all_servable` | The fixture itself must satisfy the rules, or the other tests prove nothing. |
+| `test_a_record_nobody_verified_is_never_served` | No named verifier means no result, however well the record matches. |
+| `test_a_claim_without_a_source_drops_the_whole_record` | A phone number nobody can trace is a claim; the record is not served. |
+| `test_a_source_must_be_https` | A source must be https. |
+| `test_blank_rating_and_size_make_no_claim_and_need_no_source` | Unknown is allowed. Inventing a rating or size to fill the column is not. |
+| `test_load_records_keeps_only_servable_records` | Load records keeps only servable records. |
+| `test_a_missing_default_dataset_returns_nothing_not_an_error` | A missing default dataset returns nothing not an error. |
+| `test_the_shipped_dataset_follows_its_own_rules` | Every record committed to services/organizations.json must pass, so a bad commit fails the build instead of reaching a user. |
+| `test_edges_come_from_the_dotted_ids` | Edges come from the dotted ids. |
+| `test_the_general_category_key_is_a_root_not_a_child` | "0.0.0.0.0" contains dots but its would-be parent does not exist. |
+| `test_ancestors_run_nearest_first_and_descendants_cover_the_subtree` | Ancestors run nearest first and descendants cover the subtree. |
+| `test_resolve_accepts_an_id_or_a_category_name` | Resolve accepts an id or a category name. |
+| `test_infer_picks_the_most_specific_category_from_free_text` | Infer picks the most specific category from free text. |
+| `test_infer_is_conservative` | A wrong category is worse than none. |
+| `test_the_default_taxonomy_is_the_classifiers_dictionary` | The default taxonomy is the classifiers dictionary. |
+| `test_exact_beats_broader_and_the_graph_finds_what_a_flat_lookup_misses` | Plumbing: the plumbing org is exact, the housing org (3) is broader. A flat exact-match lookup would return only the first. |
+| `test_a_narrower_organization_is_found_for_a_broad_request` | A narrower organization is found for a broad request. |
+| `test_a_category_can_be_inferred_from_the_request_text` | A category can be inferred from the request text. |
+| `test_keywords_catch_requests_no_category_name_matches` | Keywords catch requests no category name matches. |
+| `test_nothing_matching_returns_nothing_not_something_plausible` | Nothing matching returns nothing not something plausible. |
+| `test_location_filters_by_city_state_and_national` | Location filters by city state and national. |
+| `test_ca_does_not_match_chicago` | Whole-word matching: a state code must not match inside another word. |
+| `test_an_unspecified_location_returns_only_national_records` | The handler sends "United States" when the caller gave none. A city's records cannot help someone we cannot place, so only national ones answer. |
+| `test_the_limit_is_respected` | Two records fit this request, so a limit of one must cut the list to one. |
+| `test_the_same_request_always_gives_the_same_answer` | The same request always gives the same answer. |
+| `test_every_row_carries_every_contract_field` | Every row carries every contract field. |
+| `test_aggregator_and_tab_columns_are_present_and_filled` | Aggregator and tab columns are present and filled. |
+| `test_the_envelope_the_aggregator_reads_keeps_body_an_object` | payload['body']['organizations'] must work: body is a dict, not a string. |
+| `test_source_is_the_organizations_own_source_url` | Source is the organizations own source url. |
+| `test_a_blank_location_or_cause_is_never_filled_in_from_the_request` | The model-output normalizer fills a blank location and causes from the request. Here that would present a claim no source supports. |
+| `test_the_relevance_line_is_deterministic_text_not_model_output` | The relevance line is deterministic text not model output. |
+| `test_the_grounding_block_names_the_source_of_every_field` | The grounding block names the source of every field. |
+| `test_a_model_written_organization_with_no_record_is_unsupported` | A model written organization with no record is unsupported. |
+| `test_an_organization_matching_its_record_is_supported` | An organization matching its record is supported. |
+| `test_a_differing_field_is_reported_as_contradicted` | A differing field is reported as contradicted. |
+| `test_formatting_differences_are_not_contradictions` | Formatting differences are not contradictions. |
+| `test_a_blank_record_field_is_not_contradicted_but_is_reported_as_unsourced` | The record makes no rating or size claim, so a model that states both has contradicted nothing; the audit lists them as unverified instead. |
+| `test_a_field_the_record_does_state_is_still_contradicted_when_it_differs` | Skipping blanks must not weaken the check on fields that have a value. |
+| `test_a_models_short_location_agrees_when_the_service_area_covers_it` | The model says "San Jose, CA"; the record holds a full address. That is agreement. A different city is a contradiction. |
+| `test_the_handler_can_serve_grounded_results` | Swap the model search for the grounded one behind the real handler and check the envelope the aggregator reads. |
+| `test_proxy_records_are_labelled_so_nobody_mistakes_them_for_real` | Made-up records must say so in their name and may only cite reserved example domains, so they can never pass for a verified organization. |
+| `test_a_shelter_request_gets_only_its_own_citys_record` | Housing in Chicago returns the Chicago shelter, not Houston's or Seattle's. |
+| `test_a_narrower_housing_request_reaches_the_broader_record` | Looking for a rental (3.5) finds the shelter filed under Housing (3): the category graph at work, which a flat lookup would miss. |
+| `test_a_category_nobody_covers_returns_nothing` | Tutoring has no proxy record, so the answer is empty, not invented. |
+| `test_an_uncovered_city_gets_only_the_national_record` | Denver has no local record; only the nationwide helpline may answer. |
+| `test_one_citys_record_never_leaks_into_another_city` | Housing in Houston returns Houston's shelter and never Chicago's: a record must not widen its own service area. |
+| `test_the_demo_prints_matches_with_sources_and_says_when_nothing_matches` | The demo shows the main behaviours in plain text: a local match, a match through the category graph, a national fallback, and two empty answers. |
+| `test_the_demo_flag_runs_the_demo_and_other_arguments_search` | ``--demo`` runs the demo; any other arguments run one search and print JSON. |
+
+### `test_id_handling.py`
+
+*- · issue #273 · 16 tests*
+
+Id handling.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_classify_tokens` | Classify tokens. |
+| `test_own_request_opens_in_full` | Own request opens in full. |
+| `test_managed_request_opens_for_volunteer_only` | Managed request opens for volunteer only. |
+| `test_others_open_request_is_summary` | Others open request is summary. |
+| `test_others_resolved_request_is_not_found_below_steward` | Others resolved request is not found below steward. |
+| `test_deleted_never_shows` | Deleted never shows. |
+| `test_unknown_id_is_not_found` | Unknown id is not found. |
+| `test_sid_visibility_by_role` | Sid visibility by role. |
+| `test_partial_id_beneficiary_only_own` | Partial id beneficiary only own. |
+| `test_partial_id_volunteer_own_and_managed` | Partial id volunteer own and managed. |
+| `test_partial_id_steward_all_requests_and_volunteer_sids` | Partial id steward all requests and volunteer sids. |
+| `test_partial_id_admin_includes_all_sids` | Partial id admin includes all sids. |
+| `test_partial_never_fuzzy` | Partial never fuzzy. |
+| `test_deleted_excluded_from_partial` | Deleted excluded from partial. |
+| `test_rate_limit_blocks_after_limit` | Rate limit blocks after limit. |
+| `test_plain_words_do_not_use_rate_limit` | Plain words do not use rate limit. |
 
 ### `test_import_blast_radius.py`
 
@@ -569,7 +694,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 24 tests*
+*Unit · issue #193 · 50 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -588,8 +713,45 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_missing_routing_configuration_is_refused` | A missing routing configuration is refused. |
 | `test_a_duplicate_target_in_a_supplied_chain_is_tried_once` | The one-attempt-per-model bound also holds for a caller's own chain. |
 | `test_a_validator_that_raises_advances_the_chain` | A result that crashes validation is a failed attempt, not an outage. |
+| `test_groq_error_classification` | Groq error classification. |
+| `test_groq_connection_errors` | Groq connection errors. |
+| `test_google_client_error_classification` | Google client error classification. |
+| `test_google_server_error_classification` | Google server error classification. |
+| `test_langchain_google_error_classification` | Langchain google error classification. |
+| `test_langchain_google_server_error_classification` | Langchain google server error classification. |
+| `test_langchain_wrapped_error` | Langchain wrapped error. |
+| `test_unknown_error` | Unknown error. |
+| `test_model_failover_warning_has_correct_error_class` | Model failover warning has correct error class. |
+| `test_all_failover_warnings_have_error_class` | All failover warnings have error class. |
 
-> 13 test functions expand to 24 cases through parametrisation.
+> 23 test functions expand to 50 cases through parametrisation.
+
+### `test_normalize_apigateway_access_logs.py`
+
+*- · issue #260 · 32 tests*
+
+Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_rest_access_log_has_only_whitelisted_output` | Rest access log has only whitelisted output. |
+| `test_http_api_route_key_used` | Http api route key used. |
+| `test_unknown_route_rejected_instead_of_dropping_request` | Unknown route rejected instead of dropping request. |
+| `test_default_route_rejected_when_service_cannot_be_identified` | Default route rejected when service cannot be identified. |
+| `test_malformed_epoch_rejected` | Malformed epoch rejected. |
+| `test_http_429_requires_reviewed_origin` | Http 429 requires reviewed origin. |
+| `test_route_map_rejects_default_endpoint` | Route map rejects default endpoint. |
+| `test_normalizer_and_weekly_report_end_to_end` | Normalizer and weekly report end to end. |
+| `test_fail_does_not_write_partial_output` | Fail does not write partial output. |
+| `test_placeholder_extended_id_falls_back_to_request_id` | Placeholder extended id falls back to request id. |
+| `test_missing_usable_request_id_fails_closed` | Missing usable request id fails closed. |
+| `test_non_string_extended_id_is_a_validation_error` | Non string extended id is a validation error. |
+| `test_two_apis_do_not_collapse_into_one_request` | Two apis do not collapse into one request. |
+| `test_placeholder_ids_do_not_collapse_distinct_requests` | Placeholder ids do not collapse distinct requests. |
+| `test_normalizer_cannot_overwrite_input_or_route_map` | Normalizer cannot overwrite input or route map. |
+| `test_normalize_jsonl_direct_call_rejects_input_alias` | Normalize jsonl direct call rejects input alias. |
+
+> 16 test functions expand to 32 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 
@@ -634,6 +796,24 @@ Prompt brand name.
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_prompts_use_correct_organization_name` | Prompts use correct organization name. |
+
+### `test_prompt_config.py`
+
+*- · issue #160 · 11 tests*
+
+Prompt config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_category_prompt_count` | Ensure all 37 existing prompts are preserved. |
+| `test_general_fallback_exists` | Ensure the default fallback prompt is available. |
+| `test_category_prompt_keys_match` | Ensure both dictionaries support the same categories. |
+| `test_category_prompt_formatting` | Ensure blank lines surround the base instruction. |
+| `test_category_prompt_indentation` | Ensure prompt strings contain no unintended indentation. |
+| `test_standard_prompt_import_consistency` | Ensure the standard prompt module uses the config. |
+| `test_no_hallucination_prompt_import_consistency` | Ensure the no-hallucination module uses the config. |
+
+> 7 test functions expand to 11 cases through parametrisation.
 
 ### `test_prompt_emergency_numbers.py`
 
@@ -769,6 +949,17 @@ Router-level regression tests - issue #171.
 
 > 16 test functions expand to 34 cases through parametrisation.
 
+### `test_search_service.py`
+
+*Unit · issue #273 · 33 tests*
+
+Query cleanup and the parallel result fetch for navbar search (issue #273).
+
+| Test | Behaviour it protects |
+| --- | --- |
+
+> 0 test functions expand to 33 cases through parametrisation.
+
 ### `test_session_memory_corrections.py`
 
 *Integration · issue #197 · 1 tests*
@@ -894,7 +1085,7 @@ How volunteer skill suggestions are scored (issue #216).
 
 ### `test_skill_suggestion.py`
 
-*Unit · issue #216 · 76 tests*
+*Unit · issue #216 · 78 tests*
 
 Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (issue #216).
 
@@ -947,16 +1138,18 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 | `test_wellbeing_skills_outside_medical_consultation_need_no_quote` | Wellbeing skills outside medical consultation need no quote. |
 | `test_first_call_starts_a_session_holding_the_text` | First call starts a session holding the text. |
 | `test_repeating_a_description_costs_no_tokens` | Repeating a description costs no tokens. |
-| `test_only_the_new_text_is_sent_and_results_are_merged` | Only the new text is sent and results are merged. |
-| `test_a_skill_named_twice_keeps_its_most_confident_suggestion` | A skill named twice keeps its most confident suggestion. |
+| `test_only_the_new_text_is_sent_and_only_its_skills_come_back` | Only the new text is sent and only its skills come back. |
+| `test_gardening_then_math_returns_math_only` | The Volunteer Wizard case: the web app keeps earlier ticks in its own list. |
+| `test_an_earlier_description_does_not_change_this_ones_suggestions` | Even a more confident copy of the same skill from earlier text stays out. |
 | `test_a_session_from_the_client_is_revalidated_not_trusted` | A session from the client is revalidated not trusted. |
 | `test_a_missing_or_malformed_session_is_a_fresh_one` | A missing or malformed session is a fresh one. |
 | `test_a_session_remembers_its_latest_entries_only` | A session remembers its laentries only. |
-| `test_merged_results_are_capped` | Merged results are capped. |
+| `test_results_are_capped` | Results are capped. |
 | `test_handler_round_trips_the_session` | Handler round trips the session. |
-| `test_describe_add_more_then_repeat_the_first` | One volunteer's session: describe, add more, then repeat the first text. |
+| `test_handler_returns_only_the_latest_descriptions_skills` | The same gardening-then-math sequence, through the route the web app calls. |
+| `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
 
-> 55 test functions expand to 76 cases through parametrisation.
+> 57 test functions expand to 78 cases through parametrisation.
 
 ### `test_smoke_tool.py`
 
@@ -1000,6 +1193,21 @@ Unit tests for the Generate Subject service.
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
+
+### `test_taxonomy_config.py`
+
+*- · issue #160 · 6 tests*
+
+Taxonomy config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_taxonomy_category_count` | Ensure the config contains all 80 existing categories. |
+| `test_taxonomy_parent_ids` | Ensure every parent is null or references a valid category. |
+| `test_help_categories_matches_config` | Ensure category ID-to-name mapping matches the config. |
+| `test_taxonomy_descriptions_match_config` | Ensure category name-to-description mapping matches the config. |
+| `test_top_level_categories_unchanged` | Ensure the seven existing top-level categories are preserved. |
+| `test_new_category_from_config` | Ensure a new config category is recognized by the classifier. |
 
 ### `test_token_usage.py`
 
@@ -1056,3 +1264,18 @@ The shared token counter (issue #159).
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
 
 > 45 test functions expand to 58 cases through parametrisation.
+
+### `test_webapp_chat_contract.py`
+
+*Contract · issue #219 · 5 tests*
+
+The exact payloads AI Chat sends, replayed against generate_answer - issue #219.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_first_answer_is_generated_from_the_owners_request` | Opening AI Chat sends the owner's id and an empty history. |
+| `test_a_follow_up_without_user_id_is_answered` | The payload behind the empty bubble reported in #219. |
+| `test_a_follow_up_with_the_owners_user_id_is_answered` | The payload the chat sends once the webapp fix lands. |
+| `test_five_follow_ups_are_each_answered_with_the_earlier_turns` | Every question the chat allows gets an answer that can draw on the turns before it. |
+
+> 4 test functions expand to 5 cases through parametrisation.

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-PROMPTS_FILE = Path(__file__).resolve().parents[1] / "utils" / "prompts.py"
+PROMPTS_FILE = Path(__file__).resolve().parents[1] / "config" / "all_prompts.py"
 
 
 def test_prompts_use_correct_organization_name():

@@ -14,7 +14,7 @@ team works and reviews in.
 
 **Changed**
 
-- **Nine answer prompts in `utils/prompts.py` no longer give the model
+- **Nine answer prompts in `config/all_prompts.py` no longer give the model
   emergency numbers as examples.** They used to say "911 for US, 112 for EU"
   and, for mental health, "988 for US, Crisis Text Line 741741". A model
   repeats examples, so a user outside the US or EU asking for urgent help
@@ -38,6 +38,22 @@ team works and reviews in.
   fails if any contains a number from `services/emergency_numbers.json`, a
   well-known hotline, or any other run of three or more digits. It also fails
   if an urgent prompt stops pointing to Emergency Contacts.
+
+### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
+
+**Changed**
+
+- `volunteer_skills` mode returns only the skills found in the description
+  just sent. It used to merge every description in the session, so "good at
+  gardening" and then "good at math" returned both. The Volunteer Wizard keeps
+  the skills already ticked in its own list, so returning earlier ones would
+  bring back skills the volunteer had unticked. `unmatched_skills` follows the
+  same rule, and the session still answers a repeated description with no
+  model call.
+  *Observable difference:* after "good at gardening", sending "good at math"
+  returns math only. Sending "good at gardening" again returns gardening only,
+  with `cached: true`.
+
 
 ### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
 
