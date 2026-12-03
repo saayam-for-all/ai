@@ -34,6 +34,27 @@ def test_response_body_stays_an_object():
     assert res["body"]["categories"][0]["category_name"] == "MATH"
 
 
+def test_busy_response_shape_is_pinned():
+    """#277: one busy shape for every service; the web client checks body.code."""
+    res = LF._busy_response(14)
+
+    assert res["statusCode"] == 503
+    assert res["body"] == {
+        "error": "AI service is busy",
+        "code": "AI_BUSY",
+        "retryable": True,
+        "retry_after_seconds": 14,
+    }
+
+
+def test_busy_response_falls_back_to_the_default_wait_and_keeps_extra_fields():
+    res = LF._busy_response(None, organizations=[])
+
+    assert res["body"]["retry_after_seconds"] == 15
+    assert res["body"]["organizations"] == []
+    assert res["body"]["code"] == "AI_BUSY"
+
+
 def test_predict_returns_ranked_objects_under_categories():
     ranked = [
         {"category_number": "4.3.1", "category_name": "MATH",

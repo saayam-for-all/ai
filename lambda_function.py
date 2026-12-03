@@ -9,7 +9,10 @@ from services.skill_suggestion_service import (
 )
 from utils.categories import help_categories
 from utils.generate_answer_service import generate_ai_answer
-from utils.model_fallback import ModelChainExhausted
+from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    ModelChainExhausted,
+)
 from services.emergency import get_emergency_services
 from utils.search_orgs import OrganizationSearchError, find_organizations
 
@@ -176,6 +179,28 @@ def _response(status_code, body):
         # those reads becomes undefined.
         "body": body,
     }
+
+
+AI_BUSY_CODE = "AI_BUSY"
+
+
+def _busy_response(retry_after_seconds=None, **extra):
+    """Every model is busy: answer fast and tell the client to try again.
+
+    One shape for every service (#277), so the web client needs one check:
+    statusCode 503 and body.code == "AI_BUSY". retry_after_seconds lives in the
+    body because a Retry-After header does not reach the browser through non
+    proxy integration. ``extra`` adds fields a caller still expects, such as
+    organizations: [] for the org aggregator.
+    """
+    body = {
+        "error": "AI service is busy",
+        "code": AI_BUSY_CODE,
+        "retryable": True,
+        "retry_after_seconds": retry_after_seconds or DEFAULT_RETRY_AFTER_SECONDS,
+    }
+    body.update(extra)
+    return _response(503, body)
 
 
 def _proxy_response(status_code, body):
