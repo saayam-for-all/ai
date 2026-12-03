@@ -147,3 +147,54 @@ def test_volunteer_skills_auth_failure_is_not_busy(monkeypatch):
 
     assert res["statusCode"] == 502
     assert res["body"]["code"] == "SKILL_SUGGESTION_UNAVAILABLE"
+
+
+# --- Generate Answer --------------------------------------------------------
+
+class _FailingChatModel:
+    """LangChain chat model fake: invoke raises ``error``."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def invoke(self, _messages):
+        raise self.error
+
+
+def _answer(monkeypatch, error):
+    import utils
+
+    monkeypatch.setattr(
+        utils, "create_chat_model",
+        lambda target, temperature: _FailingChatModel(error),
+    )
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+    return LF.generate_answer_handler({"body": json.dumps(body)}, None)
+
+
+def test_generate_answer_returns_busy_when_every_model_is_rate_limited(monkeypatch):
+    res = _answer(monkeypatch, _groq_error(RateLimitError, 429, retry_after=20))
+
+    _assert_busy(res, retry_after=20)
+
+
+def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
+    import utils
+    from utils.model_fallback import ModelNotConfiguredError
+
+    def create(target, temperature):
+        if target.provider == "gemini":
+            raise ModelNotConfiguredError("Gemini API key is not configured")
+        return _FailingChatModel(_groq_error(RateLimitError, 429))
+
+    monkeypatch.setattr(utils, "create_chat_model", create)
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+
+    _assert_busy(LF.generate_answer_handler({"body": json.dumps(body)}, None))
+
+
+def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
+    res = _answer(monkeypatch, _groq_error(AuthenticationError, 401))
+
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"

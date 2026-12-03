@@ -601,6 +601,11 @@ def generate_answer_handler(event, context):
                 age=body.get("age"),
                 conversation_history=conversation_history,
             )
+        except ModelChainBusy as e:
+            # Every model is rate limited or timed out (#277). The chat shows
+            # "busy, try again" instead of an empty reply.
+            print("ERROR: generate_answer busy: every model is rate limited or timed out")
+            return _busy_response(e.retry_after_seconds)
         except Exception as e:
             # Reporting a model failure as a 200 whose answer is the string
             # "Error: Failed to generate answer" hid Groq outages and retired
