@@ -38,6 +38,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
+| [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
@@ -66,7 +67,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **957** |
+| | | | **Total** | **1005** |
 
 ## Every test
 
@@ -449,6 +450,63 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_absent_gender_and_age_stay_absent` | Absent gender and age stay absent. |
 
 > 47 test functions expand to 53 cases through parametrisation.
+
+### `test_grounded_orgs.py`
+
+*Unit · issue #197 · 48 tests*
+
+Tests for grounded organization retrieval - issue #197, stack 3.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_fixture_records_are_all_servable` | The fixture itself must satisfy the rules, or the other tests prove nothing. |
+| `test_a_record_nobody_verified_is_never_served` | No named verifier means no result, however well the record matches. |
+| `test_a_claim_without_a_source_drops_the_whole_record` | A phone number nobody can trace is a claim; the record is not served. |
+| `test_a_source_must_be_https` | A source must be https. |
+| `test_blank_rating_and_size_make_no_claim_and_need_no_source` | Unknown is allowed. Inventing a rating or size to fill the column is not. |
+| `test_load_records_keeps_only_servable_records` | Load records keeps only servable records. |
+| `test_a_missing_default_dataset_returns_nothing_not_an_error` | A missing default dataset returns nothing not an error. |
+| `test_the_shipped_dataset_follows_its_own_rules` | Every record committed to services/organizations.json must pass, so a bad commit fails the build instead of reaching a user. |
+| `test_edges_come_from_the_dotted_ids` | Edges come from the dotted ids. |
+| `test_the_general_category_key_is_a_root_not_a_child` | "0.0.0.0.0" contains dots but its would-be parent does not exist. |
+| `test_ancestors_run_nearest_first_and_descendants_cover_the_subtree` | Ancestors run nearest first and descendants cover the subtree. |
+| `test_resolve_accepts_an_id_or_a_category_name` | Resolve accepts an id or a category name. |
+| `test_infer_picks_the_most_specific_category_from_free_text` | Infer picks the most specific category from free text. |
+| `test_infer_is_conservative` | A wrong category is worse than none. |
+| `test_the_default_taxonomy_is_the_classifiers_dictionary` | The default taxonomy is the classifiers dictionary. |
+| `test_exact_beats_broader_and_the_graph_finds_what_a_flat_lookup_misses` | Plumbing: the plumbing org is exact, the housing org (3) is broader. A flat exact-match lookup would return only the first. |
+| `test_a_narrower_organization_is_found_for_a_broad_request` | A narrower organization is found for a broad request. |
+| `test_a_category_can_be_inferred_from_the_request_text` | A category can be inferred from the request text. |
+| `test_keywords_catch_requests_no_category_name_matches` | Keywords catch requests no category name matches. |
+| `test_nothing_matching_returns_nothing_not_something_plausible` | Nothing matching returns nothing not something plausible. |
+| `test_location_filters_by_city_state_and_national` | Location filters by city state and national. |
+| `test_ca_does_not_match_chicago` | Whole-word matching: a state code must not match inside another word. |
+| `test_an_unspecified_location_returns_only_national_records` | The handler sends "United States" when the caller gave none. A city's records cannot help someone we cannot place, so only national ones answer. |
+| `test_the_limit_is_respected` | Two records fit this request, so a limit of one must cut the list to one. |
+| `test_the_same_request_always_gives_the_same_answer` | The same request always gives the same answer. |
+| `test_every_row_carries_every_contract_field` | Every row carries every contract field. |
+| `test_aggregator_and_tab_columns_are_present_and_filled` | Aggregator and tab columns are present and filled. |
+| `test_the_envelope_the_aggregator_reads_keeps_body_an_object` | payload['body']['organizations'] must work: body is a dict, not a string. |
+| `test_source_is_the_organizations_own_source_url` | Source is the organizations own source url. |
+| `test_a_blank_location_or_cause_is_never_filled_in_from_the_request` | The model-output normalizer fills a blank location and causes from the request. Here that would present a claim no source supports. |
+| `test_the_relevance_line_is_deterministic_text_not_model_output` | The relevance line is deterministic text not model output. |
+| `test_the_grounding_block_names_the_source_of_every_field` | The grounding block names the source of every field. |
+| `test_a_model_written_organization_with_no_record_is_unsupported` | A model written organization with no record is unsupported. |
+| `test_an_organization_matching_its_record_is_supported` | An organization matching its record is supported. |
+| `test_a_differing_field_is_reported_as_contradicted` | A differing field is reported as contradicted. |
+| `test_formatting_differences_are_not_contradictions` | Formatting differences are not contradictions. |
+| `test_a_blank_record_field_is_not_contradicted_but_is_reported_as_unsourced` | The record makes no rating or size claim, so a model that states both has contradicted nothing; the audit lists them as unverified instead. |
+| `test_a_field_the_record_does_state_is_still_contradicted_when_it_differs` | Skipping blanks must not weaken the check on fields that have a value. |
+| `test_a_models_short_location_agrees_when_the_service_area_covers_it` | The model says "San Jose, CA"; the record holds a full address. That is agreement. A different city is a contradiction. |
+| `test_the_handler_can_serve_grounded_results` | Swap the model search for the grounded one behind the real handler and check the envelope the aggregator reads. |
+| `test_proxy_records_are_labelled_so_nobody_mistakes_them_for_real` | Made-up records must say so in their name and may only cite reserved example domains, so they can never pass for a verified organization. |
+| `test_a_shelter_request_gets_only_its_own_citys_record` | Housing in Chicago returns the Chicago shelter, not Houston's or Seattle's. |
+| `test_a_narrower_housing_request_reaches_the_broader_record` | Looking for a rental (3.5) finds the shelter filed under Housing (3): the category graph at work, which a flat lookup would miss. |
+| `test_a_category_nobody_covers_returns_nothing` | Tutoring has no proxy record, so the answer is empty, not invented. |
+| `test_an_uncovered_city_gets_only_the_national_record` | Denver has no local record; only the nationwide helpline may answer. |
+| `test_one_citys_record_never_leaks_into_another_city` | Housing in Houston returns Houston's shelter and never Chicago's: a record must not widen its own service area. |
+| `test_the_demo_prints_matches_with_sources_and_says_when_nothing_matches` | The demo shows the main behaviours in plain text: a local match, a match through the category graph, a national fallback, and two empty answers. |
+| `test_the_demo_flag_runs_the_demo_and_other_arguments_search` | ``--demo`` runs the demo; any other arguments run one search and print JSON. |
 
 ### `test_id_handling.py`
 
