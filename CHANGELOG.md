@@ -49,14 +49,77 @@ A tester can observe:
 - an auth error, a model that answered with bad output, or an empty result is
   not busy: the service returns its existing `502` code as before.
 
-
-### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
 
 **Changed**
 
-- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
-- Each failed model attempt logs a `MODEL_FAILOVER` warning.
-- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+- `volunteer_skills` mode returns only the skills found in the description
+  just sent. It used to merge every description in the session, so "good at
+  gardening" and then "good at math" returned both. The Volunteer Wizard keeps
+  the skills already ticked in its own list, so returning earlier ones would
+  bring back skills the volunteer had unticked. `unmatched_skills` follows the
+  same rule, and the session still answers a repeated description with no
+  model call.
+  *Observable difference:* after "good at gardening", sending "good at math"
+  returns math only. Sending "good at gardening" again returns gardening only,
+  with `cached: true`.
+
+
+### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
+
+**Changed**
+
+- `GROQ_PARAM_NAME` and `GEMINI_PARAM_NAME` (#252) are read when the keys are first loaded, not at import. Unset uses `/dev/saayam/GenAI/groq/key` and `/dev/saayam/GenAI/gemini/key`; an empty name still skips that provider. The warning for a parameter missing from SSM now reads `Parameters not found in SSM, continuing without them`. Caching, the 30s retry backoff and the short SSM timeouts are unchanged.
+
+**Fixed**
+
+- If the function can't read one provider's key because of a permission error (`AccessDeniedException`), it logs a warning naming that parameter and keeps working with the other provider. Previously one denied parameter failed the whole read, so neither provider loaded.
+
+### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
+
+**Changed**
+
+- Provider keys and provider SDKs (`groq`, `google.genai`, `langchain_groq`, `langchain_google_genai`) are loaded on first model use, not at import, so cold starts (including Emergency Contacts) skip SSM and provider SDK imports.
+- Import-time singletons replaced by accessors: `get_groq_client()`, `get_gemini_client()`, `get_groq_llm()`, `get_gemini_llm()`, `has_groq()`.
+- The `INIT LOG: ... Key Found` lines now appear on first model use, not at cold start.
+
+**Fixed**
+
+- A failed SSM read is no longer cached for the container's lifetime; it is retried after 30s.
+- The SSM client uses 2s connect/read timeouts and at most 2 attempts, staying under API Gateway's 29s limit.
+
+### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+
+**Added**
+
+- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
+  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
+  skips that provider. The deployed functions keep today's names, so nothing
+  changes for them. The test function points at its own test-only Groq key and
+  runs Groq-only.
+  *Observable difference:* none on `dev`. On `test`, model-backed requests
+  succeed once the function's settings and role are in place.
+- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
+  each sample in `tests/smoke/` to the test function and fails the run on a
+  server error or a missing field. Contributors add their own samples.
+  *Observable difference:* the deploy run on `test` lists one line per sample
+  with its status, time and a preview of the response.
+- **A "Sync dev into test" pull request after every merge into `dev`**, and
+  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
+  `test` does not check.
+
+### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Fixed**
+
+- **A coordinate too large for a float no longer crashes the request.** JSON
+  allows an integer of any length, and `float()` raises `OverflowError` on one
+  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
+  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
+  500. Both now treat it as an unusable coordinate, like any other.
+  *Observable difference:* that request now answers from the caller's IP and
+  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
+  The web app sends a query string, so it never sent such a value.
 
 ### Volunteer skill suggestions — [#216](https://github.com/saayam-for-all/ai/issues/216)
 
@@ -148,6 +211,15 @@ A tester can observe:
 
 - A request without `mode`, or with `mode` null or `""`, returns exactly what
   it did before. `tests/test_skill_suggestion.py` pins the full response.
+
+### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+
+**Changed**
+
+- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
+- Each failed model attempt logs a `MODEL_FAILOVER` warning.
+- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+
 
 ### Emergency Contacts: request logging and location fields — [#146](https://github.com/saayam-for-all/ai/issues/146) · PR [#229](https://github.com/saayam-for-all/ai/pull/229)
 
