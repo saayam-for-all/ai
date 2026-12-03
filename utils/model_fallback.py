@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,19 @@ class ModelRoutingConfigError(ValueError):
 
 class ModelChainExhausted(RuntimeError):
     """Every configured model failed to produce a valid result."""
+
+
+class ModelChainBusy(ModelChainExhausted):
+    """Every model in the chain was busy: rate limited or timed out.
+
+    Raised instead of a plain ``ModelChainExhausted`` so a handler can answer
+    with a fast, retryable busy response. It subclasses the exhausted error,
+    so any handler that only catches ``ModelChainExhausted`` keeps working.
+    """
+
+    def __init__(self, message: str, retry_after_seconds: int):
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -236,6 +250,14 @@ class ModelResponseError(ValueError):
     """
 
 
+class ModelNotConfiguredError(ModelResponseError):
+    """A target can't be tried here, for example its API key isn't set.
+
+    Kept apart from other failures so the busy check can skip it: a missing
+    Gemini key must not turn "every Groq model is busy" into a plain failure.
+    """
+
+
 # Provider error codes worth keeping when an SDK reports them in message text.
 # The rest is not logged because the Groq SDK may include the full HTTP
 # response body. For ``json_validate_failed``, it can contain
@@ -310,6 +332,62 @@ def _failure_reason(error: Exception) -> str:
     return describe_model_error(error)
 
 
+# Failures that mean "try again shortly", and failures that mean the target
+# can't be used at all. A chain is busy when at least one attempt was busy and
+# every other attempt was unusable. Anything else (an auth error, a model that
+# answered with bad output) is a real failure, not load.
+_BUSY_CLASSES = frozenset({"rate_limited", "timeout_or_unavailable"})
+_UNUSABLE_CLASSES = frozenset({"model_not_found", "not_configured"})
+_ANSWERED = "answered"
+
+DEFAULT_RETRY_AFTER_SECONDS = 15
+MAX_RETRY_AFTER_SECONDS = 60
+
+
+def _attempt_class(error: Exception) -> str:
+    """Classify one failed attempt for the busy check."""
+    if isinstance(error, ModelNotConfiguredError):
+        return "not_configured"
+    return classify_provider_error(error)
+
+
+def _is_busy(attempt_classes: Sequence[str]) -> bool:
+    if not any(cls in _BUSY_CLASSES for cls in attempt_classes):
+        return False
+    return all(cls in _BUSY_CLASSES | _UNUSABLE_CLASSES for cls in attempt_classes)
+
+
+def _retry_after_from_error(error: Exception) -> float | None:
+    """Read the provider's retry-after header, if the error carries one."""
+    seen = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        response = getattr(current, "response", None)
+        headers = getattr(response, "headers", None)
+        if headers is not None:
+            try:
+                value = float(headers.get("retry-after"))
+            except (TypeError, ValueError):
+                value = None
+            if value is not None and value >= 0:
+                return value
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def busy_retry_after_seconds(hints: Sequence[float]) -> int:
+    """Turn retry-after hints into the number we send the client.
+
+    Uses the soonest hint, since that's when the first model frees up, rounded
+    up and capped. Falls back to the default when no provider sent one.
+    """
+    if not hints:
+        return DEFAULT_RETRY_AFTER_SECONDS
+    soonest = math.ceil(min(hints))
+    return max(1, min(soonest, MAX_RETRY_AFTER_SECONDS))
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],
@@ -333,6 +411,8 @@ def run_model_chain(
     chain = _DEFAULT_MODEL_CHAIN if targets is None else tuple(targets)
     operation = str(operation or "model_operation").strip()
     attempted: set[tuple[str, str]] = set()
+    attempt_classes: list[str] = []
+    retry_after_hints: list[float] = []
 
     for target in chain:
         identity = (target.provider, target.model)
@@ -352,6 +432,10 @@ def run_model_chain(
         try:
             result = invoke(target)
         except Exception as error:
+            attempt_classes.append(_attempt_class(error))
+            hint = _retry_after_from_error(error)
+            if hint is not None:
+                retry_after_hints.append(hint)
             logger.warning(
                 "MODEL_FAILOVER operation=%s provider=%s model=%s "
                 "error_class=%s reason=%s",
@@ -363,9 +447,11 @@ def run_model_chain(
             )
             continue
 
+        # From here on the model answered, so this chain isn't busy.
         try:
             valid = bool(is_valid(result))
         except Exception as error:
+            attempt_classes.append(_ANSWERED)
             logger.warning(
                 "MODEL_FAILOVER operation=%s provider=%s model=%s "
                 "error_class=%s reason=result_validation_failed: %s",
@@ -380,12 +466,20 @@ def run_model_chain(
         if valid:
             return result
 
+        attempt_classes.append(_ANSWERED)
         logger.warning(
             "MODEL_FAILOVER operation=%s provider=%s model=%s "
             "error_class=other reason=invalid_or_empty_result",
             operation,
             target.provider,
             target.model,
+        )
+
+    if _is_busy(attempt_classes):
+        raise ModelChainBusy(
+            f"{operation} failed: every model is busy after "
+            f"{len(attempted)} attempt(s)",
+            retry_after_seconds=busy_retry_after_seconds(retry_after_hints),
         )
 
     raise ModelChainExhausted(
