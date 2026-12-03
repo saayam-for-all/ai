@@ -48,6 +48,7 @@ import os
 
 from utils.client import client, _use_groq, _gemini_client
 from utils.model_fallback import (
+    ModelNotConfiguredError,
     ModelResponseError,
     ModelTarget,
     describe_model_error,
@@ -281,7 +282,7 @@ class SkillSuggestionService:
         """
         if target.provider == "groq":
             if not (_use_groq and client):
-                raise ModelResponseError("Groq client not initialized")
+                raise ModelNotConfiguredError("Groq client not initialized")
 
             try:
                 response = client.chat.completions.create(
@@ -302,7 +303,7 @@ class SkillSuggestionService:
             content = response.choices[0].message.content
         elif target.provider == "gemini":
             if not _gemini_client:
-                raise ModelResponseError("Gemini client not initialized")
+                raise ModelNotConfiguredError("Gemini client not initialized")
 
             try:
                 response = _gemini_client.models.generate_content(

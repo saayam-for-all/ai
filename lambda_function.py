@@ -11,6 +11,7 @@ from utils.categories import help_categories
 from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
     ModelChainExhausted,
 )
 from services.emergency import get_emergency_services
@@ -269,6 +270,11 @@ def predict_category_handler(event, context):
         # label from category_name. Return the ranked objects unchanged.
         return _response(200, {"categories": ranked_categories, "token_usage": token_usage})
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out. Answer now so the screen
+        # can fall back to the category picker (#277).
+        print("ERROR: category prediction busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted as e:
         print(f"ERROR: category prediction model chain exhausted: {e}")
         return _response(
@@ -319,6 +325,9 @@ def _suggest_skills_response(body):
             suggest_skills_for_session(description, session, suggest=suggest_skills),
         )
 
+    except ModelChainBusy as e:
+        print("ERROR: suggest_skills busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted:
         # The exception text names only the operation, but it is not needed:
         # the model chain has already logged each provider failure.

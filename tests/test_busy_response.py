@@ -1,0 +1,149 @@
+"""
+Every model busy: the services answer fast with AI_BUSY (#277).
+
+When Groq rate limits every model (or every call times out), a service must
+not wait out retry delays or return a generic 502. It returns statusCode 503
+with body.code == "AI_BUSY", so the screen can fall back to its manual path.
+
+The real service code runs here. Only the provider clients are faked: the
+Groq fake raises the same RateLimitError the SDK raises on a 429. No network
+and no API keys.
+"""
+
+import json
+import time
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from groq import AuthenticationError, RateLimitError
+
+import lambda_function as LF
+import services.classification_service as cs
+import services.skill_suggestion_service as ss
+from utils.model_fallback import DEFAULT_RETRY_AFTER_SECONDS
+
+
+pytestmark = pytest.mark.contract
+
+
+def _groq_error(error_type, status, retry_after=None):
+    request = httpx.Request("POST", "https://api.groq.com")
+    headers = {"retry-after": str(retry_after)} if retry_after is not None else {}
+    response = httpx.Response(status, request=request, headers=headers)
+    return error_type("Simulated provider error", response=response, body={})
+
+
+class _FailingGroq:
+    """Raw Groq client fake: every completion raises ``error``."""
+
+    def __init__(self, error):
+        self.calls = 0
+        outer = self
+
+        class _Completions:
+            def create(self, **_kwargs):
+                outer.calls += 1
+                raise error
+
+        self.chat = SimpleNamespace(completions=_Completions())
+
+
+class _FailingGemini:
+    """Raw Gemini client fake: every call raises ``error``."""
+
+    def __init__(self, error):
+        def generate_content(**_kwargs):
+            raise error
+
+        self.models = SimpleNamespace(generate_content=generate_content)
+
+
+def _install(monkeypatch, module, groq, gemini):
+    monkeypatch.setattr(module, "client", groq)
+    monkeypatch.setattr(module, "_use_groq", groq is not None)
+    monkeypatch.setattr(module, "_gemini_client", gemini)
+
+
+def _predict(body):
+    return LF.predict_category_handler({"body": json.dumps(body)}, None)
+
+
+def _assert_busy(res, retry_after=DEFAULT_RETRY_AFTER_SECONDS):
+    assert res["statusCode"] == 503
+    assert res["body"]["code"] == "AI_BUSY"
+    assert res["body"]["retryable"] is True
+    assert res["body"]["retry_after_seconds"] == retry_after
+
+
+# --- Predict Category -------------------------------------------------------
+
+def test_predict_category_returns_busy_when_every_model_is_rate_limited(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429))
+    _install(monkeypatch, cs, groq, gemini=None)
+
+    started = time.perf_counter()
+    res = _predict({"description": "I need help with math"})
+
+    _assert_busy(res)
+    assert groq.calls >= 1
+    assert time.perf_counter() - started < 1, "busy must not wait"
+
+
+def test_predict_category_busy_passes_on_the_providers_retry_after(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429, retry_after=13.5))
+    _install(monkeypatch, cs, groq, gemini=None)
+
+    _assert_busy(_predict({"description": "I need help with math"}), retry_after=14)
+
+
+def test_predict_category_busy_when_gemini_is_retired(monkeypatch):
+    from google.genai import errors as google_errors
+
+    retired = google_errors.ClientError(404, {"error": {"message": "no longer available"}})
+    _install(
+        monkeypatch, cs,
+        _FailingGroq(_groq_error(RateLimitError, 429)),
+        _FailingGemini(retired),
+    )
+
+    _assert_busy(_predict({"description": "I need help with math"}))
+
+
+def test_predict_category_auth_failure_is_not_busy(monkeypatch):
+    _install(monkeypatch, cs, _FailingGroq(_groq_error(AuthenticationError, 401)), gemini=None)
+
+    res = _predict({"description": "I need help with math"})
+
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "CATEGORY_PREDICTION_UNAVAILABLE"
+
+
+def test_predict_category_busy_does_not_log_the_description(monkeypatch, capsys):
+    _install(monkeypatch, cs, _FailingGroq(_groq_error(RateLimitError, 429)), gemini=None)
+
+    _predict({"description": "my landlord at 12 Elm Street"})
+
+    assert "Elm Street" not in capsys.readouterr().out
+
+
+# --- Volunteer skills (same endpoint, mode "volunteer_skills") -------------
+
+def test_volunteer_skills_returns_busy_when_every_model_is_rate_limited(monkeypatch):
+    # The skills service re-raises provider errors as ModelResponseError
+    # "from None"; the 429 must still be found underneath.
+    groq = _FailingGroq(_groq_error(RateLimitError, 429, retry_after=7))
+    _install(monkeypatch, ss, groq, gemini=None)
+
+    res = _predict({"description": "I can tutor math", "mode": "volunteer_skills"})
+
+    _assert_busy(res, retry_after=7)
+
+
+def test_volunteer_skills_auth_failure_is_not_busy(monkeypatch):
+    _install(monkeypatch, ss, _FailingGroq(_groq_error(AuthenticationError, 401)), gemini=None)
+
+    res = _predict({"description": "I can tutor math", "mode": "volunteer_skills"})
+
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "SKILL_SUGGESTION_UNAVAILABLE"
