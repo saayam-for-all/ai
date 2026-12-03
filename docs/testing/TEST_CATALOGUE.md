@@ -26,7 +26,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 10 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 16 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 11 |
@@ -49,7 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 76 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
-| | | | **Total** | **794** |
+| | | | **Total** | **800** |
 
 ## Every test
 
@@ -86,7 +86,7 @@ What the model is actually asked, turn by turn - issue #183.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 10 tests*
+*Contract · issue #277 · 16 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -102,6 +102,12 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_generate_answer_returns_busy_when_every_model_is_rate_limited` | Generate answer returns busy when every model is rate limited. |
 | `test_generate_answer_busy_skips_a_provider_with_no_key` | Generate answer busy skips a provider with no key. |
 | `test_generate_answer_auth_failure_is_not_busy` | Generate answer auth failure is not busy. |
+| `test_generate_subject_returns_busy_instead_of_the_description` | Generate subject returns busy instead of the description. |
+| `test_generate_subject_busy_when_gemini_is_not_configured` | Generate subject busy when gemini is not configured. |
+| `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
+| `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
+
+> 14 test functions expand to 16 cases through parametrisation.
 
 ### `test_classification_privacy.py`
 

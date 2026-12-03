@@ -388,6 +388,30 @@ def busy_retry_after_seconds(hints: Sequence[float]) -> int:
     return max(1, min(soonest, MAX_RETRY_AFTER_SECONDS))
 
 
+def busy_error(
+    errors: Sequence[Exception], operation: str
+) -> ModelChainBusy | None:
+    """Return ``ModelChainBusy`` if these provider failures add up to busy.
+
+    For services that run their own provider loop instead of
+    ``run_model_chain`` (Generate Subject, More Organizations). ``errors`` is
+    every exception their providers raised, in order. A provider that was
+    skipped because it isn't configured should simply not be in the list.
+    """
+    if _is_busy([_attempt_class(error) for error in errors]):
+        hints = [
+            hint
+            for hint in (_retry_after_from_error(error) for error in errors)
+            if hint is not None
+        ]
+        return ModelChainBusy(
+            f"{operation} failed: every model is busy after "
+            f"{len(errors)} attempt(s)",
+            retry_after_seconds=busy_retry_after_seconds(hints),
+        )
+    return None
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],

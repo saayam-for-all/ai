@@ -679,6 +679,11 @@ def generate_subject_handler(event, context):
             "description_length": len(description)
         })
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out (#277). The web client
+        # already falls back to its own subject when body.subject is missing.
+        print("ERROR: generate_subject busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except Exception as e:
         return _response(500, {"error": str(e)})
 

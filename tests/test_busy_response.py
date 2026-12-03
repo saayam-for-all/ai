@@ -198,3 +198,70 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
 
     assert res["statusCode"] == 502
     assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"
+
+
+# --- Generate Subject (own Groq then Gemini loop) ---------------------------
+
+_SHORT = "My heater stopped working at 12 Elm Street"
+_LONG = "My heater stopped working at 12 Elm Street. " * 5
+
+
+def _install_subject_llms(monkeypatch, groq_error=None, gemini_error=None):
+    import utils.subject_generator as sg
+
+    monkeypatch.setattr(sg, "groq_llm", _FailingChatModel(groq_error) if groq_error else None)
+    monkeypatch.setattr(sg, "_use_groq", groq_error is not None)
+    monkeypatch.setattr(sg, "gemini_llm", _FailingChatModel(gemini_error) if gemini_error else None)
+    monkeypatch.setattr(sg, "_use_gemini", gemini_error is not None)
+
+
+def _subject(description):
+    return LF.generate_subject_handler({"body": json.dumps({"description": description})}, None)
+
+
+@pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
+def test_generate_subject_returns_busy_instead_of_the_description(monkeypatch, description):
+    _install_subject_llms(
+        monkeypatch,
+        groq_error=_groq_error(RateLimitError, 429, retry_after=9),
+        gemini_error=_groq_error(RateLimitError, 429),
+    )
+
+    res = _subject(description)
+
+    _assert_busy(res, retry_after=9)
+    assert "subject" not in res["body"]
+
+
+def test_generate_subject_busy_when_gemini_is_not_configured(monkeypatch):
+    _install_subject_llms(monkeypatch, groq_error=_groq_error(RateLimitError, 429))
+
+    _assert_busy(_subject(_SHORT))
+
+
+def test_generate_subject_non_busy_failure_keeps_the_old_fallback(monkeypatch):
+    # Not busy (an auth error), so behaviour is unchanged: the truncated
+    # description comes back as before. Making that visible is its own item.
+    _install_subject_llms(
+        monkeypatch,
+        groq_error=_groq_error(RateLimitError, 429),
+        gemini_error=_groq_error(AuthenticationError, 401),
+    )
+
+    res = _subject(_SHORT)
+
+    assert res["statusCode"] == 200
+    assert res["body"]["subject"] == _SHORT
+
+
+@pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
+def test_generate_subject_never_logs_the_description(monkeypatch, capsys, description):
+    _install_subject_llms(
+        monkeypatch,
+        groq_error=_groq_error(RateLimitError, 429),
+        gemini_error=_groq_error(AuthenticationError, 401),
+    )
+
+    _subject(description)
+
+    assert "Elm Street" not in capsys.readouterr().out
