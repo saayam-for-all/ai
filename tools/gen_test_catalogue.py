@@ -36,7 +36,7 @@ FILE_META = {
     "test_normalize_apigateway_access_logs.py": ("#260", "scripts/normalize_apigateway_access_logs.py"),
     "test_endpoint_availability.py": ("#260", "scripts/endpoint_availability.py"),
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
-    "test_prompt_brand_name.py": ("#258", "utils/prompts.py"),
+    "test_prompt_brand_name.py": ("#258", "config/all_prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
@@ -71,6 +71,13 @@ FILE_META = {
     "test_provider_key_settings.py": ("#252", "utils/client.py key names"),
     "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
     "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
+    "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
+    "test_search_service.py": ("#273", "services/search_service.py"),
+    "test_id_handling.py": ("#273", "services/id_handling.py"),
+    "test_grounded_orgs.py": ("#197", "utils/grounded_orgs.py"),
+    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
+    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
+
 }
 
 HEADER = """# Test catalogue
