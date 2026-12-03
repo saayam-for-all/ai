@@ -10,6 +10,45 @@ team works and reviews in.
 
 ## Unreleased
 
+### Busy response when every model is busy — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **`AI_BUSY` from all five model-backed services.** When every model is rate
+  limited or timed out, Predict Category, volunteer skills, Generate Answer,
+  Generate Subject and More Organizations now answer straight away with
+  `statusCode` `503` and
+  `{"error": "AI service is busy", "code": "AI_BUSY", "retryable": true, "retry_after_seconds": N}`,
+  instead of a generic `502` or a gateway timeout. `retry_after_seconds` is
+  Groq's own retry-after when it sends one (the soonest across models, rounded
+  up, capped at 60), otherwise 15. It sits in the body because a header does
+  not reach the browser through non proxy integration. More Organizations also
+  keeps `organizations: []`, so the data team's aggregator is unaffected.
+- **`ModelChainBusy`**, raised by `run_model_chain` when at least one attempt
+  was rate limited or timed out and every other one was a retired model or a
+  provider with no key. It subclasses `ModelChainExhausted`, so existing
+  handlers keep working. `busy_error()` applies the same rule to the two
+  services that run their own provider loop.
+- **`ModelNotConfiguredError`** for a provider with no API key, raised by
+  `create_chat_model` and the raw-client paths in place of a plain
+  `ValueError` / `ModelResponseError`. It still subclasses both, and lets the
+  busy check skip a missing Gemini key.
+
+**Changed**
+
+- Generate Subject no longer logs the description (`print("truncated", ...)`),
+  and its provider errors are logged through `describe_model_error`.
+
+A tester can observe:
+
+- every model answering `429`: each service returns `503` with
+  `body.code == "AI_BUSY"` in well under a second (with #264's no-retry
+  settings in place);
+- Generate Subject returns `AI_BUSY` instead of the description's first 70
+  characters dressed up as a subject;
+- an auth error, a model that answered with bad output, or an empty result is
+  not busy: the service returns its existing `502` code as before.
+
 
 ### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
 

@@ -60,9 +60,18 @@ class _FailingGemini:
 
 
 def _install(monkeypatch, module, groq, gemini):
-    monkeypatch.setattr(module, "client", groq)
-    monkeypatch.setattr(module, "_use_groq", groq is not None)
-    monkeypatch.setattr(module, "_gemini_client", gemini)
+    """Stub the raw provider clients a service reads.
+
+    `test` reads them through getters (#253), `dev` through module globals.
+    Patch whichever this branch has, so the file is the same on both.
+    """
+    if hasattr(module, "get_groq_client"):
+        monkeypatch.setattr(module, "get_groq_client", lambda: groq)
+        monkeypatch.setattr(module, "get_gemini_client", lambda: gemini)
+    else:
+        monkeypatch.setattr(module, "client", groq)
+        monkeypatch.setattr(module, "_use_groq", groq is not None)
+        monkeypatch.setattr(module, "_gemini_client", gemini)
 
 
 def _predict(body):
@@ -209,10 +218,17 @@ _LONG = "My heater stopped working at 12 Elm Street. " * 5
 def _install_subject_llms(monkeypatch, groq_error=None, gemini_error=None):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "groq_llm", _FailingChatModel(groq_error) if groq_error else None)
-    monkeypatch.setattr(sg, "_use_groq", groq_error is not None)
-    monkeypatch.setattr(sg, "gemini_llm", _FailingChatModel(gemini_error) if gemini_error else None)
-    monkeypatch.setattr(sg, "_use_gemini", gemini_error is not None)
+    groq = _FailingChatModel(groq_error) if groq_error else None
+    gemini = _FailingChatModel(gemini_error) if gemini_error else None
+    # Getters on `test` (#253), module globals on `dev`; see _install.
+    if hasattr(sg, "get_groq_llm"):
+        monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
+        monkeypatch.setattr(sg, "get_gemini_llm", lambda: gemini)
+    else:
+        monkeypatch.setattr(sg, "groq_llm", groq)
+        monkeypatch.setattr(sg, "_use_groq", groq is not None)
+        monkeypatch.setattr(sg, "gemini_llm", gemini)
+        monkeypatch.setattr(sg, "_use_gemini", gemini is not None)
 
 
 def _subject(description):
