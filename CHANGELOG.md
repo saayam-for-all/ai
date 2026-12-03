@@ -10,6 +10,229 @@ team works and reviews in.
 
 ## Unreleased
 
+### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
+
+**Changed**
+
+- `volunteer_skills` mode returns only the skills found in the description
+  just sent. It used to merge every description in the session, so "good at
+  gardening" and then "good at math" returned both. The Volunteer Wizard keeps
+  the skills already ticked in its own list, so returning earlier ones would
+  bring back skills the volunteer had unticked. `unmatched_skills` follows the
+  same rule, and the session still answers a repeated description with no
+  model call.
+  *Observable difference:* after "good at gardening", sending "good at math"
+  returns math only. Sending "good at gardening" again returns gardening only,
+  with `cached: true`.
+
+
+### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
+
+**Changed**
+
+- `GROQ_PARAM_NAME` and `GEMINI_PARAM_NAME` (#252) are read when the keys are first loaded, not at import. Unset uses `/dev/saayam/GenAI/groq/key` and `/dev/saayam/GenAI/gemini/key`; an empty name still skips that provider. The warning for a parameter missing from SSM now reads `Parameters not found in SSM, continuing without them`. Caching, the 30s retry backoff and the short SSM timeouts are unchanged.
+
+**Fixed**
+
+- If the function can't read one provider's key because of a permission error (`AccessDeniedException`), it logs a warning naming that parameter and keeps working with the other provider. Previously one denied parameter failed the whole read, so neither provider loaded.
+
+### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
+
+**Changed**
+
+- Provider keys and provider SDKs (`groq`, `google.genai`, `langchain_groq`, `langchain_google_genai`) are loaded on first model use, not at import, so cold starts (including Emergency Contacts) skip SSM and provider SDK imports.
+- Import-time singletons replaced by accessors: `get_groq_client()`, `get_gemini_client()`, `get_groq_llm()`, `get_gemini_llm()`, `has_groq()`.
+- The `INIT LOG: ... Key Found` lines now appear on first model use, not at cold start.
+
+**Fixed**
+
+- A failed SSM read is no longer cached for the container's lifetime; it is retried after 30s.
+- The SSM client uses 2s connect/read timeouts and at most 2 attempts, staying under API Gateway's 29s limit.
+
+### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+
+**Added**
+
+- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
+  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
+  skips that provider. The deployed functions keep today's names, so nothing
+  changes for them. The test function points at its own test-only Groq key and
+  runs Groq-only.
+  *Observable difference:* none on `dev`. On `test`, model-backed requests
+  succeed once the function's settings and role are in place.
+- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
+  each sample in `tests/smoke/` to the test function and fails the run on a
+  server error or a missing field. Contributors add their own samples.
+  *Observable difference:* the deploy run on `test` lists one line per sample
+  with its status, time and a preview of the response.
+- **A "Sync dev into test" pull request after every merge into `dev`**, and
+  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
+  `test` does not check.
+
+### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Fixed**
+
+- **A coordinate too large for a float no longer crashes the request.** JSON
+  allows an integer of any length, and `float()` raises `OverflowError` on one
+  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
+  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
+  500. Both now treat it as an unusable coordinate, like any other.
+  *Observable difference:* that request now answers from the caller's IP and
+  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
+  The web app sends a query string, so it never sent such a value.
+
+### Volunteer skill suggestions — [#216](https://github.com/saayam-for-all/ai/issues/216)
+
+**Added**
+
+- **`"mode": "volunteer_skills"` on `predict_category_api`.** A volunteer's
+  free-text description of their skills now returns matching skill categories
+  for the Become a Volunteer wizard to pre-select. The new
+  `services/skill_suggestion_service.py` makes one model call over all 69
+  selectable leaf categories, rather than walking one branch of the tree, so a
+  volunteer who tutors, gardens and offers emotional support gets all three.
+  It does not apply the elderly keyword shortcut, because "retired" describes
+  the volunteer. The response uses the same `categories[]` fields as help
+  requests, plus an optional `evidence` phrase per item and an
+  `unmatched_skills` list. A tester can observe:
+  - every returned `category_number` is a leaf, never General or a parent
+    such as `4.3`, with at most 6 items, highest confidence first;
+  - "nothing matched" is a `200` with `categories: []`;
+  - a total model outage is a `502` with `SKILL_SUGGESTION_UNAVAILABLE`;
+  - an unknown `mode` is a `400`.
+- **`suggest_skills` in the unified router**, served by
+  `lambda_function.suggest_skills_handler`, so the mode can move to its own
+  Lambda later without code changes.
+- **A labelled evaluation set and an accuracy harness**, so the accuracy claim
+  behind this feature is reproducible.
+  `docs/metrics/volunteer_skills_eval_set.json` holds 67 volunteer
+  descriptions covering the cases the issue named: bare professions, profiles
+  spanning several areas, text that calls the volunteer retired or senior,
+  five non-English languages, descriptions over 1,000 characters and
+  descriptions stating no skill the taxonomy covers. Eight of them (#239) pair
+  a medical skill named outright with the same skill only described, so the
+  cost of the medical evidence rule is measured. A labelled skill carries
+  a set of acceptable IDs, because 5.1.1 and 5.1.11, and 6.5 and 6.6, say the
+  same thing twice and a model is not wrong for picking either.
+  `python tools/measure_skill_suggestion_accuracy.py` runs it twice against
+  live models and writes `docs/metrics/volunteer_skills_eval.json`; the
+  counting rules live in `tools/skill_eval_scoring.py` and are unit tested.
+  Findings are written up in `docs/metrics/VOLUNTEER_SKILLS_EVAL.md`.
+  `--classifier help_request` runs the same set through today's classifier
+  for comparison, and each pass reports prompt and completion tokens, p95
+  latency, failovers, the cases a fallback model answered, and the medical
+  suggestions the evidence rule dropped. `--session-demo` measures a
+  describe / add more / repeat session. The issue's own ten cases are in
+  `docs/metrics/volunteer_skills_issue_cases.json`, outside the scored set.
+- **Session memory.** The request may carry a `session`, and every response
+  returns the updated one for the web app to send back next time, the same
+  client-held pattern as `conversation_history` in Generate Answer. It holds
+  the free text the volunteer has written in this sitting and what was
+  suggested for each piece; nothing is stored server-side. A description
+  already in the session is answered with no model call (`"cached": true`,
+  zero tokens), and a new one sends only the new text to the model and merges
+  its suggestions with the earlier ones (at most 12, highest first). A session
+  coming back from the client is re-validated like model output.
+- **An explanation on every suggestion**: `explanation.user_said` (the quote
+  from the volunteer's text), `explanation.matched_to` (the category path) and
+  `explanation.why` (the model's reason, at most about ten words). A quote that
+  is not actually in the text is not shown. Medical consultation categories
+  (`5.1.*`) are suggested automatically, but only with such a quote; without
+  one the suggestion is dropped.
+
+**Changed**
+
+- **The prompt is 60% smaller** (4,808 characters, from 11,897). The category
+  list was 86% of it: a full path and the help-request description for every
+  leaf, and the medical descriptions are long symptom-triage text that does not
+  help match a skill. It now writes each group's path once and a short
+  skill-side hint per leaf (`SKILL_HINTS`). A test holds the prompt under 5,000
+  characters. The accuracy figures above were measured on the old prompt and
+  must be re-run on this one.
+
+**Fixed**
+
+- **User text no longer reaches failover logs or the help-request `500`**
+  (from #220, with Surabhi Nair). The model chain logged `str(error)` on
+  every failover, and the Groq SDK's message is the whole HTTP response body:
+  for `json_validate_failed` that includes `failed_generation`, the model's
+  output, which can quote the description. A failover reason now keeps only
+  the exception type, HTTP status and provider error code
+  (`describe_model_error` in `utils/model_fallback.py`), for every service, so
+  a 429 or a timeout still shows. Messages our own code writes are raised as
+  `ModelResponseError` and kept verbatim. An unexpected error in
+  `predict_category` returns `{"error": "Category prediction failed"}` instead
+  of the exception text.
+  *Observable difference:* a rate-limited failover logs
+  `reason=RateLimitError status=429 code=rate_limit_exceeded` and nothing from
+  the response body.
+
+**Unchanged**
+
+- A request without `mode`, or with `mode` null or `""`, returns exactly what
+  it did before. `tests/test_skill_suggestion.py` pins the full response.
+
+### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+
+**Changed**
+
+- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
+- Each failed model attempt logs a `MODEL_FAILOVER` warning.
+- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+
+
+### Emergency Contacts: request logging and location fields — [#146](https://github.com/saayam-for-all/ai/issues/146) · PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Added**
+
+- **A log line for each step of a request.** The Frankfurt, Prague and Vienna
+  reports could only be diagnosed from Lambda durations: the location lookups
+  failed silently, and nothing recorded what the browser had sent. Each request
+  now logs what was sent, how the location was found, why a lookup failed, and
+  what was returned. Coordinates are rounded, a zip keeps only its first three
+  characters, the IP is masked, and tokens are never logged. Text from the
+  caller or a geocoder is quoted or escaped and capped, so it cannot break a
+  log line. A crash in the handler is logged with its traceback as one record.
+  The level comes from `EMERGENCY_LOG_LEVEL` (default INFO).
+  *Observable difference:* CloudWatch shows `emergency request:` and
+  `emergency response: status=...` lines, with the request ID, for every call.
+- **`location_source` in the response** (`gps`, `place`, `city_directory`,
+  `country_param` or `ip`), so the page can label a location estimated from
+  the caller's IP. In the Prague case the browser did send a position, but the
+  lookup failed and the IP decided, which the page could not see.
+  *Observable difference:* a request with neither `lat`/`lng` nor `country`
+  returns `"location_source": "ip"`.
+- **`display_location` in the response**: a ready-to-show place name built only
+  from the parts that exist, so a city-state no longer reads "Wien, null (AT)".
+  *Observable difference:* Vienna returns `"display_location": "Vienna (AT)"`.
+
+**Changed**
+
+- Place names are requested from OpenStreetMap in English. The directory's
+  state, city and zip keys (Karnataka, Bengaluru, Mysuru, 560001) come back
+  unchanged, so the numbers do not change.
+  *Observable difference:* `resolved_location.city` is "Vienna", not "Wien".
+
+**Fixed**
+
+- A position that resolves to no country (a point at sea) now falls back to the
+  caller's IP. Its empty fields used to keep the IP's answer out, so the caller
+  got a `404` although ipinfo had answered.
+  *Observable difference:* `lat=30&lng=-40` from a US IP returns US numbers with
+  `"location_source": "ip"` instead of a `404`.
+- A `500` from the lookup sent the internal exception text to the browser,
+  although the README documents a generic message. It now returns
+  `{"error": "Emergency services lookup failed"}`, the same as the handler's
+  own error path; the detail is in CloudWatch.
+  *Observable difference:* forcing an internal error returns that generic body.
+- A JSON body with a list, an object or `true`/`false` where text belongs (for
+  example `"city": ["a"]`) made the lookup a `500`. Such a value is now treated
+  as not sent, and a number is read as text.
+  *Observable difference:* `{"city": ["a"], "country": "IN"}` returns India's
+  numbers instead of a `500`.
+
+
 ### Token usage tracking & reasoning effort — [#194](https://github.com/saayam-for-all/ai/issues/194)
 
 **Fixed**

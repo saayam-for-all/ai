@@ -1,11 +1,22 @@
+import os
+import re
+from pathlib import Path
 import json
+import logging
 from utils.subject_generator import generate_subject_from_description
 from services.classification_service import predict_categories
+from services.skill_suggestion_service import (
+    MAX_DESCRIPTION_CHARS,
+    suggest_skills,
+    suggest_skills_for_session,
+)
 from utils.categories import help_categories
 from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import ModelChainExhausted
 from services.emergency import get_emergency_services
 from utils.search_orgs import OrganizationSearchError, find_organizations
+
+logger = logging.getLogger(__name__)
 
 # -------------------------------------------------------------
 # Common Utility Helpers
@@ -212,6 +223,18 @@ def predict_category_handler(event, context):
         if isinstance(body, str):
             body = json.loads(body)
 
+        # Volunteer skills share this endpoint (issue #216). A request without
+        # `mode` must behave exactly as it always has, so the branch is taken
+        # only when a mode is actually given.
+        mode = body.get("mode")
+        if mode not in (None, ""):
+            if isinstance(mode, str) and mode.strip().lower() == VOLUNTEER_SKILLS_MODE:
+                return _suggest_skills_response(body)
+            return _response(
+                400,
+                {"error": "Unsupported mode", "supported_modes": [VOLUNTEER_SKILLS_MODE]},
+            )
+
         description = body.get("description")
 
         if not description:
@@ -234,7 +257,80 @@ def predict_category_handler(event, context):
             },
         )
     except Exception as e:
-        return _response(500, {"error": str(e)})
+        # str(e) can quote the description, so neither the log nor the caller
+        # gets it. The exception type is enough to find the failure.
+        print(f"ERROR: category prediction failed: {type(e).__name__}")
+        return _response(500, {"error": "Category prediction failed"})
+
+
+# 1b. Suggest Volunteer Skills (predict_category with mode "volunteer_skills")
+VOLUNTEER_SKILLS_MODE = "volunteer_skills"
+
+
+def _suggest_skills_response(body):
+    """Suggest skill categories for a parsed request body.
+
+    The description is the volunteer's own account of themselves, and the
+    `evidence` quotes in the result are copied from it. Neither is logged, and
+    nor is the `session`, which carries earlier descriptions: only the body's
+    keys, the description's length and the number of session entries.
+    """
+    try:
+        description = body.get("description")
+        if not isinstance(description, str) or not description.strip():
+            return _response(400, {"error": "Description is required"})
+        description = description.strip()[:MAX_DESCRIPTION_CHARS]
+
+        session = body.get("session")
+        session_entries = session.get("entries") if isinstance(session, dict) else None
+        print(
+            "LOG: suggest_skills invoked, body keys:", sorted(body.keys()),
+            "description_chars:", len(description),
+            "session_entries:", len(session_entries) if isinstance(session_entries, list) else 0,
+        )
+
+        # Same item fields the client already reads for help requests, plus
+        # `evidence` and `explanation`. Every category_number is a selectable
+        # leaf. The client sends `session` back unchanged on its next call.
+        return _response(
+            200,
+            suggest_skills_for_session(description, session, suggest=suggest_skills),
+        )
+
+    except ModelChainExhausted:
+        # The exception text names only the operation, but it is not needed:
+        # the model chain has already logged each provider failure.
+        print("ERROR: suggest_skills model chain exhausted")
+        return _response(
+            502,
+            {
+                "error": "Skill suggestion failed",
+                "code": "SKILL_SUGGESTION_UNAVAILABLE",
+            },
+        )
+    except Exception as e:
+        # Only the type: a message here could quote the volunteer's text.
+        print(f"ERROR: suggest_skills failed: {type(e).__name__}")
+        return _response(500, {"error": "Skill suggestion failed"})
+
+
+def suggest_skills_handler(event, context):
+    """AWS Lambda entry point for volunteer skill suggestions.
+
+    The web app reaches this through predict_category_api with
+    `"mode": "volunteer_skills"`. This entry point exists so the router can
+    name it directly, and so it can move to its own Lambda without code
+    changes.
+    """
+    try:
+        body = _parse_event_body(event)
+        if isinstance(body, str):
+            body = json.loads(body)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return _response(400, {"error": "Request body is not valid JSON"})
+    if not isinstance(body, dict):
+        return _response(400, {"error": "Request body must be a JSON object"})
+    return _suggest_skills_response(body)
 
 
 # 2. More Organizations (Search Orgs)
@@ -310,10 +406,182 @@ def emergency_contacts_handler(event, context):
         # proxy shape too. Returning an object body here made API Gateway reject
         # the response and the page saw a 502 with no diagnosis - the failure
         # mode reported in issue #146. The detail goes to CloudWatch rather than
-        # to the caller.
-        print(f"ERROR: emergency_contacts failed: {type(e).__name__}: {e}")
+        # to the caller. Logged rather than printed: Lambda turns each printed
+        # line into a log event of its own, while a logged record, traceback
+        # included, stays one event that carries the request ID.
+        logger.exception("emergency_contacts failed: %s", type(e).__name__)
         return _proxy_response(500, {"error": "Emergency services lookup failed"})
 
+
+class _MemoryRequestRejected(Exception):
+    """A session-memory error the caller must see, with its HTTP status.
+
+    Defined here, not in services/, so generate_answer_handler can catch it
+    without importing the memory modules on requests where the demo is off.
+    """
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _local_session_memory(body, conversation_history):
+    """Retrieve session memory for the local SQLite demo only."""
+
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    # A local SQLite file is not safe as shared Lambda persistence.
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    session_id = body.get("session_id")
+
+    if session_id is None:
+        return None
+
+    if (
+        not isinstance(session_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", session_id)
+    ):
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    if conversation_history is None:
+        return None
+
+    # Lazy imports preserve behavior for unrelated Lambda services.
+    from services.memory_validation import InvalidMemoryRequest
+    from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
+    from services.session_memory import update_session_memory
+    from services.memory_summarizer import summarize_memory
+
+    try:
+        db_path = Path(
+            os.getenv(
+                "SAAYAM_MEMORY_SQLITE_PATH",
+                ".local/session_memory.db",
+            )
+        )
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        store = SQLiteMemoryStore(db_path)
+
+        memory, _ = update_session_memory(
+            store,
+            session_id,
+            conversation_history,
+            summarize_memory,
+        )
+
+    except SessionDeleted:
+        raise _MemoryRequestRejected(410, "Session deleted. Start a new session.")
+
+    except InvalidMemoryRequest:
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    except Exception as e:
+        # Memory is optional context. A model chain outage, a broken route,
+        # a VersionConflict from two tabs on one session or a locked SQLite
+        # file costs the answer its memory, not the answer itself.
+        print(
+            "WARNING: generate_answer session memory unavailable, "
+            f"answering without it: {type(e).__name__}: {e}"
+        )
+        return None
+
+    return memory or None
+
+def _local_memory_controls_store():
+    """Return the SQLite demo store only outside AWS Lambda."""
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    from services.sqlite_memory_store import SQLiteMemoryStore
+
+    db_path = Path(
+        os.getenv(
+            "SAAYAM_MEMORY_SQLITE_PATH",
+            ".local/session_memory.db",
+        )
+    )
+
+    return SQLiteMemoryStore(db_path)
+
+
+def local_memory_controls_handler(event, context):
+    """Local-only, non-routed handler for viewing or deleting memory."""
+    try:
+        # The store constructor creates directories and opens SQLite, so a bad
+        # SAAYAM_MEMORY_SQLITE_PATH must land in the 503 branch below.
+        store = _local_memory_controls_store()
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
+    if store is None:
+        return _response(404, {"error": "Memory controls unavailable"})
+
+    try:
+        body = _parse_event_body(event)
+
+        if not isinstance(body, dict):
+            raise ValueError("Invalid request")
+
+        session_id = body.get("session_id")
+        action = body.get("action")
+
+        if not isinstance(session_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{8,128}", session_id
+        ):
+            raise ValueError("Invalid session identifier")
+
+        if action == "view":
+            state, _ = store.load(session_id)
+
+            return _response(
+                200,
+                {
+                    "session_id": session_id,
+                    "memory": state.get("memory", ""),
+                },
+            )
+
+        if action == "delete":
+            store.delete(session_id)
+
+            return _response(
+                200,
+                {
+                    "message": "Session memory deleted",
+                    "new_session_required": True,
+                },
+            )
+
+        return _response(400, {"error": "Unsupported memory action"})
+
+    except ValueError as error:
+        from services.sqlite_memory_store import SessionDeleted
+
+        if isinstance(error, SessionDeleted):
+            return _response(
+                410,
+                {"error": "Session deleted. Start a new session."},
+            )
+
+        return _response(400, {"error": "Invalid memory request"})
+
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
 
 # 4. Generate Answer
 def generate_answer_handler(event, context):
@@ -364,25 +632,29 @@ def generate_answer_handler(event, context):
         additional_info = ""
 
         if not subject or not description:
-            if not user_id or not req_id:
-                return _response(
-                    400,
-                    {
-                        "error": (
-                            "Provide either subject and description, or "
-                            "user_id and req_id to look them up"
-                        )
-                    },
-                )
+            has_identifiers = bool(user_id and req_id)
+            data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
 
-            data = _lookup_request(str(user_id), str(req_id))
-            if err := data.get("error"):
-                if data.get("error_kind") == "not_found":
+            if not has_identifiers:
+                if not follow_up:
+                    return _response(
+                        400,
+                        {
+                            "error": (
+                                "Provide either subject and description, or "
+                                "user_id and req_id to look them up"
+                            )
+                        },
+                    )
+                degraded_from = "REQUEST_OWNER_MISSING"
+            elif data.get("error") and data.get("error_kind") == "not_found":
+                if not follow_up:
                     return _response(
                         404,
                         {"error": "No request found for the given user_id and req_id"},
                     )
-
+                degraded_from = "REQUEST_NOT_FOUND"
+            elif err := data.get("error"):
                 if data.get("error_kind") == "schema_mismatch":
                     # Our SQL no longer matches the database - a table or
                     # column was renamed underneath us. That is our defect, and
@@ -412,15 +684,6 @@ def generate_answer_handler(event, context):
                     )
 
                 if follow_up:
-                    # Degraded, not broken. The person asked a question we can
-                    # answer on its own merits; losing the request row costs us
-                    # the tailoring, not the reply. The failure is still logged
-                    # above and still named in the response, so this never
-                    # hides an outage from whoever is triaging one - it only
-                    # stops the outage reaching the beneficiary as a dead end.
-                    subject = subject or follow_up[:120]
-                    description = follow_up
-                    source = "conversation"
                     degraded_from = failure[2]
                 else:
                     status, message, code, retryable = failure
@@ -446,6 +709,12 @@ def generate_answer_handler(event, context):
                     category = help_categories.get(str(data.get("req_cat_id")))
                 additional_info = _describe_additional_info(data.get("additional_info"))
 
+        if degraded_from:
+            subject = subject or follow_up[:120]
+            description = follow_up
+            source = "conversation"
+            print(f"WARN: generate_answer answering from conversation: {degraded_from}")
+
         if not description:
             return _response(400, {"error": "description is required and was empty"})
         if not subject:
@@ -461,17 +730,35 @@ def generate_answer_handler(event, context):
                 f"{description}\n\n"
                 f"Additional details provided with this request:\n{additional_info}"
             )
+        # Only a client error in the memory lookup may answer 400. A ValueError
+        # raised while generating the answer - "Gemini client not initialized"
+        # when Groq has already failed - is a provider outage, not a bad
+        # request, and server-side memory failures degrade to no memory.
+        try:
+            memory_context = _local_session_memory(
+                body,
+                conversation_history,
+            )
+
+        except _MemoryRequestRejected as rejected:
+            return _response(rejected.status, {"error": rejected.message})
 
         try:
-            answer = generate_ai_answer(
-                category=category,
-                subject=subject,
-                description=description,
-                location=location,
-                gender=body.get("gender"),
-                age=body.get("age"),
-                conversation_history=conversation_history,
-            )
+            answer_kwargs = {
+                "category": category,
+                "subject": subject,
+                "description": description,
+                "location": location,
+                "gender": body.get("gender"),
+                "age": body.get("age"),
+                "conversation_history": conversation_history,
+            }
+
+            if memory_context:
+                answer_kwargs["memory_context"] = memory_context
+
+            answer = generate_ai_answer(**answer_kwargs)
+
         except Exception as e:
             # Reporting a model failure as a 200 whose answer is the string
             # "Error: Failed to generate answer" hid Groq outages and retired
@@ -588,7 +875,7 @@ def _without_routing_key(event, service):
 def lambda_handler(event, context):
     """
     Unified Lambda handler that routes requests to appropriate service.
-    Supports: predict_category, generate_subject, generate_answer, emergency_contacts, search_orgs
+    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs
     """
     service = None
     try:
@@ -616,6 +903,8 @@ def lambda_handler(event, context):
         # Route to appropriate handler
         if service == "predict_category":
             return predict_category_handler(event, context)
+        elif service == "suggest_skills":
+            return suggest_skills_handler(event, context)
         elif service == "generate_subject":
             return generate_subject_handler(event, context)
         elif service == "generate_answer":
@@ -625,7 +914,7 @@ def lambda_handler(event, context):
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
         else:
-            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, generate_subject, generate_answer, emergency_contacts, search_orgs"})
+            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs"})
 
     except Exception as e:
         # str(e) put the raw exception text in the response. Provider and driver
