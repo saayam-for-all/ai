@@ -35,6 +35,9 @@ This codebase supports two hosting paradigms:
 ai/
 ├── .github/workflows/
 │   └── deploy_aws_lambda.yml      # CI/CD pipeline deploying all 5 functions in parallel
+├── config/
+│   ├── category_with_desc.json    # Category mappings along with descriptions
+│   ├── all_prompts.py             # Prompts Database
 ├── services/
 │   ├── emergency.py               # Emergency contact geolocation and lookup logic
 │   ├── emergency_numbers.json     # Global emergency numbers database by country/state/city
@@ -48,7 +51,6 @@ ai/
 │   └── skill_suggestion_service.py # Volunteer skill suggestions (predict_category mode "volunteer_skills")
 ├── utils/
 │   ├── categories.py              # Category mappings
-│   ├── categories_with_description.py # Category description mappings
 │   ├── client.py                  # SSM Parameter Store LLM client bootstrap (Groq/Gemini)
 │   ├── generate_answer_service.py # Core answer generation service
 │   ├── request_db.py              # Database request details fetcher
