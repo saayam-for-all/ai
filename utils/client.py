@@ -13,7 +13,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 
-from utils.model_fallback import ModelTarget
+from utils.model_fallback import ModelNotConfiguredError, ModelTarget
 
 logger = logging.getLogger(__name__)
 _THIS_MODULE = sys.modules[__name__]
@@ -214,7 +214,9 @@ def create_chat_model(target: ModelTarget, *, temperature: float):
 
     if not api_key:
         provider_name = "Groq" if target.provider == "groq" else "Gemini"
-        raise ValueError(f"{provider_name} API key is not configured")
+        # A ValueError subclass, so existing callers still catch it. The busy
+        # check (#277) skips it: a missing key isn't the same as a busy model.
+        raise ModelNotConfiguredError(f"{provider_name} API key is not configured")
 
     return _create_chat_model_cached(
         target.provider,
