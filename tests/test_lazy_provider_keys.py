@@ -261,7 +261,9 @@ def test_accessors_recover_once_keys_become_available(monkeypatch, clock):
     _install_ssm(monkeypatch, fake)
     built = []
     monkeypatch.setattr(
-        client_module, "Groq", lambda api_key: built.append(api_key) or object()
+        client_module,
+        "Groq",
+        lambda **kwargs: built.append(kwargs["api_key"]) or object(),
     )
 
     assert client_module.get_groq_client() is None

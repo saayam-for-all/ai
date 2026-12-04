@@ -16,7 +16,7 @@ This codebase supports two hosting paradigms:
 
 | Lambda Service | Entry Point Handler | Recommended Memory | Recommended Timeout |
 | :--- | :--- | :--- | :--- |
-| **Predict Category** | `lambda_function.predict_category_handler` (also serves `"mode": "volunteer_skills"`) | 256 MB | 15 seconds |
+| **Predict Category** | `lambda_function.predict_category_handler` (also serves `"mode": "volunteer_skills"`) | 256 MB | 25 seconds |
 | **Generate Subject** | `lambda_function.generate_subject_handler` | 256 MB | 15 seconds |
 | **Generate Answer** | `lambda_function.generate_answer_handler` | 1024 MB | 60 seconds |
 | **Emergency Contacts** | `lambda_function.emergency_contacts_handler` | 256 MB | 15 seconds |

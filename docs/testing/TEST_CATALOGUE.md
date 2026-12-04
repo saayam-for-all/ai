@@ -27,9 +27,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 21 |
+| [`tests/test_classification_deadline.py`](../../tests/test_classification_deadline.py) | Unit | #283 | `predict_category request deadline and skip-after-timeout` | 6 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -40,7 +41,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 17 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 62 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 65 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
@@ -51,7 +52,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **835** |
+| | | | **Total** | **852** |
 
 ## Every test
 
@@ -116,6 +117,21 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 
 > 19 test functions expand to 21 cases through parametrisation.
 
+### `test_classification_deadline.py`
+
+*Unit · issue #283 · 6 tests*
+
+Predict Category request deadline and skip-after-timeout (#283).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_timed_out_primary_is_skipped_on_later_taxonomy_levels` | A hang at depth 0 must not burn another 5 s on the same model at depth 1. |
+| `test_tight_deadline_returns_clear_502_when_nothing_usable` | No time left for even one call -> explicit unavailability, not a hang. |
+| `test_partial_answer_when_later_level_hits_deadline` | If depth 0 succeeded and depth 1 exhausts the deadline, do not raise. |
+| `test_partial_answer_returns_mid_level_when_deeper_level_fails` | A successful mid-level ranking is returned when the next level times out. |
+| `test_request_deadline_helper_uses_lambda_remaining_time` | Request deadline helper uses lambda remaining time. |
+| `test_handler_forwards_deadline_to_predict_categories` | Handler forwards deadline to predict categories. |
+
 ### `test_classification_privacy.py`
 
 *Unit · issue #216 · 11 tests*
@@ -156,7 +172,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 12 tests*
+*Unit · issue #193 · 20 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -171,10 +187,18 @@ Unit tests for target-aware LangChain client construction.
 | `test_factory_rejects_an_unsupported_provider` | Factory rejects an unsupported provider. |
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
+| `test_default_timeout_budget_fits_under_api_gateway_limit` | Configured chain × per-call limit (plus client overhead) stays under 29 s. |
+| `test_factory_passes_timeout_and_max_retries_to_both_providers` | Factory passes timeout and max retries to both providers. |
+| `test_different_timeout_limits_produce_different_cached_clients` | timeout is part of _create_chat_model_cached's key (#223 / #263). |
+| `test_create_chat_model_groq_gives_up_on_a_silent_server` | request_timeout from create_chat_model must make a hung Groq call raise. |
+| `test_create_chat_model_gemini_gives_up_on_a_silent_server` | timeout from create_chat_model must make a hung Gemini call raise. |
+| `test_raw_groq_client_gives_up_on_a_silent_server` | Predict Category's raw Groq client must honour the shared timeout. |
+| `test_raw_sdk_clients_are_built_with_shared_limits` | Predict Category / volunteer skills share the LangChain timeout budget. |
+| `test_timed_out_invoke_falls_through_to_the_next_target` | A real timed-out Groq call must let run_model_chain try the next target. |
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
 | `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
 
-> 11 test functions expand to 12 cases through parametrisation.
+> 19 test functions expand to 20 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -490,7 +514,7 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 62 tests*
+*Unit · issue #193 · 65 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -525,8 +549,11 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
 | `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
 | `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
+| `test_is_timeout_error_matches_known_timeout_types` | Is timeout error matches known timeout types. |
+| `test_deadline_stops_starting_a_target_that_cannot_finish` | Do not begin a call when remaining time is below the per-call budget. |
+| `test_timeout_error_is_added_to_skip_targets` | A hang marks the model so a later chain call in the same request skips it. |
 
-> 29 test functions expand to 62 cases through parametrisation.
+> 32 test functions expand to 65 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 

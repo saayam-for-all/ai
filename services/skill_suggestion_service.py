@@ -438,13 +438,21 @@ class SkillSuggestionService:
                 break
         return phrases
 
-    def suggest_skills(self, description: str) -> tuple[list[dict], list[str], dict]:
+    def suggest_skills(
+        self,
+        description: str,
+        *,
+        deadline_monotonic: float | None = None,
+    ) -> tuple[list[dict], list[str], dict]:
         """Return (categories, unmatched_skills, token_usage).
 
         An empty `categories` list is a valid answer - nothing in the text
         matched - and does not fail over. Only a provider error or a malformed
         response moves to the next model; if every model fails,
         `ModelChainExhausted` propagates to the handler.
+
+        ``deadline_monotonic`` stops the chain from starting a model call that
+        cannot finish before the Lambda remaining-time budget (#283).
         """
         description = (description or "").strip()[:MAX_DESCRIPTION_CHARS]
         usage_accumulator = token_usage.new_accumulator()
@@ -457,6 +465,7 @@ class SkillSuggestionService:
                 # skills list is a successful "no match".
                 is_valid=lambda data: isinstance(data, dict),
                 operation="suggest_skills",
+                deadline_monotonic=deadline_monotonic,
             )
             return (
                 self._parse_skills(response_data, description),
@@ -471,8 +480,14 @@ class SkillSuggestionService:
             )
 
 
-def suggest_skills(description: str) -> tuple[list[dict], list[str], dict]:
-    return SkillSuggestionService().suggest_skills(description)
+def suggest_skills(
+    description: str,
+    *,
+    deadline_monotonic: float | None = None,
+) -> tuple[list[dict], list[str], dict]:
+    return SkillSuggestionService().suggest_skills(
+        description, deadline_monotonic=deadline_monotonic
+    )
 
 
 def _normalize_text(text: str) -> str:
@@ -533,7 +548,13 @@ def _read_session(raw, service: SkillSuggestionService) -> list[dict]:
     return entries
 
 
-def suggest_skills_for_session(description: str, session=None, suggest=None) -> dict:
+def suggest_skills_for_session(
+    description: str,
+    session=None,
+    suggest=None,
+    *,
+    deadline_monotonic: float | None = None,
+) -> dict:
     """Suggest skills for one description within a volunteer's session.
 
     The session is the free text the volunteer has written so far in this
@@ -574,8 +595,18 @@ def suggest_skills_for_session(description: str, session=None, suggest=None) -> 
             "suggest_skills", usage, description_chars=len(description), cached=True
         )
     else:
-        categories, unmatched, usage = suggest(description)
-        current = {"text": description, "categories": categories, "unmatched_skills": unmatched}
+        try:
+            categories, unmatched, usage = suggest(
+                description, deadline_monotonic=deadline_monotonic
+            )
+        except TypeError:
+            # Custom test doubles may still be positional-only callables.
+            categories, unmatched, usage = suggest(description)
+        current = {
+            "text": description,
+            "categories": categories,
+            "unmatched_skills": unmatched,
+        }
         entries.append(current)
         entries = entries[-MAX_SESSION_ENTRIES:]
 

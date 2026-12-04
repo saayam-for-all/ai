@@ -10,6 +10,35 @@ team works and reviews in.
 
 ## Unreleased
 
+### Predict Category request deadline — [#283](https://github.com/saayam-for-all/ai/issues/283)
+
+**Fixed**
+
+- **A hung model is skipped for the rest of the same Predict Category request.**
+  Taxonomy levels used to re-try a model that had already timed out, so two
+  levels of a 5 s hang exhausted the old ~10 s function limit.
+- **`run_model_chain` takes the Lambda remaining-time deadline** and will not
+  start a model call that cannot finish. Classification returns a partial
+  answer from an earlier level, or a clear `502`, instead of a hard timeout.
+- **Predict Category Lambda timeout raised to 25 s** (under API Gateway's 29 s).
+
+### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
+
+**Fixed**
+
+- **LangChain and raw SDK model clients now share a 5 s / 0-retry limit.** A
+  hung or rate-limited provider used to hold the request until API Gateway
+  answered `504` at 29 s, so the fallback chain never ran. `create_chat_model`
+  passes `timeout` / `max_retries` into `#223`'s `_create_chat_model_cached`
+  (so they sit in the cache key next to the API key), and on to ChatGroq /
+  ChatGoogleGenerativeAI. The raw `Groq` and `google.genai.Client` used by
+  Predict Category and volunteer skills get the same budget. Org search builds
+  its Groq model through the factory, so it is covered too.
+  *Observable difference:* a silent or 429-stuck provider fails within about
+  5–7 s per target and the chain moves on (or returns an explicit error)
+  instead of a gateway `504`. Worst case across the four configured targets
+  stays under the 29 s API Gateway limit.
+
 ### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
 
 **Changed**
@@ -76,7 +105,6 @@ A tester can observe:
   *Observable difference:* after "good at gardening", sending "good at math"
   returns math only. Sending "good at gardening" again returns gardening only,
   with `cached: true`.
-
 
 ### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
 
