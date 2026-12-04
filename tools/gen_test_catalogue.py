@@ -44,6 +44,10 @@ FILE_META = {
     "test_org_search_contract.py": ("#170", "utils/search_orgs.py"),
     "test_client_imports.py": ("#154", "utils/client.py"),
     "test_classification_resilience.py": ("-", "services/classification_service.py"),
+    "test_classification_deadline.py": (
+        "#283",
+        "predict_category request deadline and skip-after-timeout",
+    ),
     "test_skill_suggestion.py": ("#216", "services/skill_suggestion_service.py"),
     "test_skill_eval_scoring.py": ("#216", "tools/skill_eval_scoring.py"),
     "test_skill_eval_dataset.py": ("#216", "docs/metrics/volunteer_skills_eval_set.json"),
