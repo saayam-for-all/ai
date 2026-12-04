@@ -71,8 +71,9 @@ MAX_DESCRIPTION_CHARS = 2000
 DEFAULT_MIN_CONFIDENCE = 0.5
 DEFAULT_MAX_RESULTS = 6
 
-#: Most suggestions a session returns once several descriptions are merged.
-#: A single description still returns at most DEFAULT_MAX_RESULTS.
+#: Most suggestions one call returns. A model answer is already capped at
+#: DEFAULT_MAX_RESULTS; this also caps an entry remembered in the session the
+#: client sent back, since nothing in that session is trusted.
 DEFAULT_MAX_SESSION_RESULTS = 12
 
 #: Descriptions a session remembers. The oldest is dropped beyond this.
@@ -537,16 +538,20 @@ def suggest_skills_for_session(description: str, session=None, suggest=None) -> 
     and comes back on every call, like `conversation_history` does for
     Generate Answer; nothing is stored server-side.
 
-    It keeps token cost down two ways:
+    The response carries only this description's suggestions. The web app
+    keeps the skills the volunteer already ticked from earlier descriptions in
+    its own selected list, so returning those again would bring back skills
+    they may have unticked: "good at gardening" and then "good at math" gives
+    math, not gardening and math.
 
-    * a description already in the session (the volunteer pressed Suggest
-      again, or went back a step) is answered from it with no model call;
-    * a new description is sent to the model on its own, and its suggestions
-      are merged with the earlier ones server-side.
+    The session keeps token cost down: a description already in it (the
+    volunteer pressed Suggest again, or went back to an earlier text) is
+    answered from it with no model call, and a new description is sent to the
+    model on its own.
 
-    Returns the response body: `categories` (merged, highest confidence
-    first), `unmatched_skills`, `token_usage`, `cached`, and the updated
-    `session` to send back next time.
+    Returns the response body: `categories` (this description's, highest
+    confidence first), `unmatched_skills` (this description's),
+    `token_usage`, `cached`, and the updated `session` to send back next time.
     """
     service = SkillSuggestionService()
     suggest = suggest or suggest_skills
@@ -554,7 +559,12 @@ def suggest_skills_for_session(description: str, session=None, suggest=None) -> 
     entries = _read_session(session, service)
 
     key = _normalize_text(description)
-    cached = any(_normalize_text(entry["text"]) == key for entry in entries)
+    # The most recent entry for this text, if the volunteer has sent it before.
+    current = next(
+        (entry for entry in reversed(entries) if _normalize_text(entry["text"]) == key),
+        None,
+    )
+    cached = current is not None
     if cached:
         usage = token_usage.new_accumulator()
         token_usage.log_usage(
@@ -562,31 +572,17 @@ def suggest_skills_for_session(description: str, session=None, suggest=None) -> 
         )
     else:
         categories, unmatched, usage = suggest(description)
-        entries.append(
-            {"text": description, "categories": categories, "unmatched_skills": unmatched}
-        )
+        current = {"text": description, "categories": categories, "unmatched_skills": unmatched}
+        entries.append(current)
         entries = entries[-MAX_SESSION_ENTRIES:]
 
-    best_by_id: dict[str, dict] = {}
-    for entry in entries:
-        for suggestion in entry["categories"]:
-            existing = best_by_id.get(suggestion["category_number"])
-            if not existing or suggestion["confidence"] > existing["confidence"]:
-                best_by_id[suggestion["category_number"]] = suggestion
+    # Both lists come from _parse_skills and _parse_unmatched, whether from the
+    # model or from the session, so each skill appears once, most confident first.
     max_results = _env_int("SKILL_SUGGESTION_MAX_SESSION_RESULTS", DEFAULT_MAX_SESSION_RESULTS)
-    ranked = sorted(best_by_id.values(), key=lambda s: s["confidence"], reverse=True)
-
-    unmatched_skills: list[str] = []
-    seen: set[str] = set()
-    for entry in entries:
-        for phrase in entry["unmatched_skills"]:
-            if phrase.casefold() not in seen:
-                seen.add(phrase.casefold())
-                unmatched_skills.append(phrase)
 
     return {
-        "categories": ranked[:max_results],
-        "unmatched_skills": unmatched_skills[:max_results],
+        "categories": current["categories"][:max_results],
+        "unmatched_skills": current["unmatched_skills"][:max_results],
         "token_usage": usage,
         "cached": cached,
         "session": {
