@@ -290,7 +290,9 @@ def test_accessors_recover_once_keys_become_available(monkeypatch, clock):
     _install_ssm(monkeypatch, fake)
     built = []
     monkeypatch.setattr(
-        client_module, "Groq", lambda api_key: built.append(api_key) or object()
+        client_module,
+        "Groq",
+        lambda api_key, **_kwargs: built.append(api_key) or object(),
     )
 
     assert client_module.get_groq_client() is None
@@ -326,7 +328,9 @@ def test_a_missing_gemini_key_is_logged_and_groq_still_works(monkeypatch, caplog
     _install_ssm(monkeypatch, _FakeSSM({client_module.GROQ_PARAM: "groq-key"}))
     built = []
     monkeypatch.setattr(
-        client_module, "Groq", lambda api_key: built.append(api_key) or object()
+        client_module,
+        "Groq",
+        lambda api_key, **_kwargs: built.append(api_key) or object(),
     )
 
     with caplog.at_level("WARNING", logger=client_module.logger.name):
