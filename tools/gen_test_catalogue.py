@@ -54,8 +54,10 @@ FILE_META = {
     "test_emergency_location_fields.py": ("#146, webapp#1959", "location_source, display_location"),
     "test_token_usage.py": ("#159", "utils/token_usage.py"),
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
+    "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
+    "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
     "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
 }
 
