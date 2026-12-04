@@ -81,9 +81,8 @@ def test_timed_out_primary_is_skipped_on_later_taxonomy_levels(monkeypatch):
     """A hang at depth 0 must not burn another 5 s on the same model at depth 1."""
     primary, secondary = _CONFIGURED_GROQ_MODELS[:2]
     groq = _DeadlineAwareGroq(primary, secondary)
-    monkeypatch.setattr(cs, "client", groq)
-    monkeypatch.setattr(cs, "_use_groq", True)
-    monkeypatch.setattr(cs, "_gemini_client", None)
+    monkeypatch.setattr(cs, "get_groq_client", lambda: groq)
+    monkeypatch.setattr(cs, "get_gemini_client", lambda: None)
 
     results, _usage = cs.predict_categories("Need help getting food this week")
 

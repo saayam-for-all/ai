@@ -10,9 +10,17 @@ from services.skill_suggestion_service import (
 )
 from utils.categories import help_categories
 from utils.generate_answer_service import generate_ai_answer
-from utils.model_fallback import ModelChainExhausted
+from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
+    ModelChainExhausted,
+)
 from services.emergency import get_emergency_services
-from utils.search_orgs import OrganizationSearchError, find_organizations
+from utils.search_orgs import (
+    OrganizationSearchBusy,
+    OrganizationSearchError,
+    find_organizations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +202,28 @@ def _response(status_code, body):
     }
 
 
+AI_BUSY_CODE = "AI_BUSY"
+
+
+def _busy_response(retry_after_seconds=None, **extra):
+    """Every model is busy: answer fast and tell the client to try again.
+
+    One shape for every service (#277), so the web client needs one check:
+    statusCode 503 and body.code == "AI_BUSY". retry_after_seconds lives in the
+    body because a Retry-After header does not reach the browser through non
+    proxy integration. ``extra`` adds fields a caller still expects, such as
+    organizations: [] for the org aggregator.
+    """
+    body = {
+        "error": "AI service is busy",
+        "code": AI_BUSY_CODE,
+        "retryable": True,
+        "retry_after_seconds": retry_after_seconds or DEFAULT_RETRY_AFTER_SECONDS,
+    }
+    body.update(extra)
+    return _response(503, body)
+
+
 def _proxy_response(status_code, body):
     """Response for methods that use Lambda PROXY integration.
 
@@ -264,6 +294,11 @@ def predict_category_handler(event, context):
         # label from category_name. Return the ranked objects unchanged.
         return _response(200, {"categories": ranked_categories, "token_usage": token_usage})
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out. Answer now so the screen
+        # can fall back to the category picker (#277).
+        print("ERROR: category prediction busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted as e:
         print(f"ERROR: category prediction model chain exhausted: {e}")
         return _response(
@@ -319,6 +354,9 @@ def _suggest_skills_response(body, *, deadline_monotonic: float | None = None):
             ),
         )
 
+    except ModelChainBusy as e:
+        print("ERROR: suggest_skills busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted:
         # The exception text names only the operation, but it is not needed:
         # the model chain has already logged each provider failure.
@@ -400,6 +438,11 @@ def search_orgs_handler(event, context):
 
         return _response(200, orgs)
 
+    except OrganizationSearchBusy as e:
+        # Every provider is rate limited or timed out (#277). Keep
+        # organizations: [] because the aggregator reads that field.
+        print("ERROR: organization search busy: every provider is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds, organizations=[])
     except OrganizationSearchError as e:
         # Every provider failed. The caller needs to know this is a provider
         # outage rather than a bad request, and the detail belongs in
@@ -486,25 +529,29 @@ def generate_answer_handler(event, context):
         additional_info = ""
 
         if not subject or not description:
-            if not user_id or not req_id:
-                return _response(
-                    400,
-                    {
-                        "error": (
-                            "Provide either subject and description, or "
-                            "user_id and req_id to look them up"
-                        )
-                    },
-                )
+            has_identifiers = bool(user_id and req_id)
+            data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
 
-            data = _lookup_request(str(user_id), str(req_id))
-            if err := data.get("error"):
-                if data.get("error_kind") == "not_found":
+            if not has_identifiers:
+                if not follow_up:
+                    return _response(
+                        400,
+                        {
+                            "error": (
+                                "Provide either subject and description, or "
+                                "user_id and req_id to look them up"
+                            )
+                        },
+                    )
+                degraded_from = "REQUEST_OWNER_MISSING"
+            elif data.get("error") and data.get("error_kind") == "not_found":
+                if not follow_up:
                     return _response(
                         404,
                         {"error": "No request found for the given user_id and req_id"},
                     )
-
+                degraded_from = "REQUEST_NOT_FOUND"
+            elif err := data.get("error"):
                 if data.get("error_kind") == "schema_mismatch":
                     # Our SQL no longer matches the database - a table or
                     # column was renamed underneath us. That is our defect, and
@@ -534,15 +581,6 @@ def generate_answer_handler(event, context):
                     )
 
                 if follow_up:
-                    # Degraded, not broken. The person asked a question we can
-                    # answer on its own merits; losing the request row costs us
-                    # the tailoring, not the reply. The failure is still logged
-                    # above and still named in the response, so this never
-                    # hides an outage from whoever is triaging one - it only
-                    # stops the outage reaching the beneficiary as a dead end.
-                    subject = subject or follow_up[:120]
-                    description = follow_up
-                    source = "conversation"
                     degraded_from = failure[2]
                 else:
                     status, message, code, retryable = failure
@@ -567,6 +605,12 @@ def generate_answer_handler(event, context):
                 if not category:
                     category = help_categories.get(str(data.get("req_cat_id")))
                 additional_info = _describe_additional_info(data.get("additional_info"))
+
+        if degraded_from:
+            subject = subject or follow_up[:120]
+            description = follow_up
+            source = "conversation"
+            print(f"WARN: generate_answer answering from conversation: {degraded_from}")
 
         if not description:
             return _response(400, {"error": "description is required and was empty"})
@@ -594,6 +638,11 @@ def generate_answer_handler(event, context):
                 age=body.get("age"),
                 conversation_history=conversation_history,
             )
+        except ModelChainBusy as e:
+            # Every model is rate limited or timed out (#277). The chat shows
+            # "busy, try again" instead of an empty reply.
+            print("ERROR: generate_answer busy: every model is rate limited or timed out")
+            return _busy_response(e.retry_after_seconds)
         except Exception as e:
             # Reporting a model failure as a 200 whose answer is the string
             # "Error: Failed to generate answer" hid Groq outages and retired
@@ -667,6 +716,11 @@ def generate_subject_handler(event, context):
             "description_length": len(description)
         })
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out (#277). The web client
+        # already falls back to its own subject when body.subject is missing.
+        print("ERROR: generate_subject busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except Exception as e:
         return _response(500, {"error": str(e)})
 

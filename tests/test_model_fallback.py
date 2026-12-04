@@ -16,14 +16,76 @@ No test in this file calls a live provider.
 
 from __future__ import annotations
 
+import json
 import logging
 
+import httpx
 import pytest
-from groq import GroqError
+from google.genai import errors as google_errors
+from groq import (
+    APIConnectionError,
+    APITimeoutError,
+    AuthenticationError,
+    GroqError,
+    InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitError,
+)
+# classify_provider_error matches these by class name. Newer langchain packages
+# export them; older ones do not. Stub the names so the tests stay version-stable.
+try:
+    from langchain_google_genai.chat_models import (  # type: ignore
+        GoogleAPIError,
+        GoogleAuthenticationError,
+        GoogleModelNotFoundError,
+        GooglePermissionDeniedError,
+        GoogleRateLimitError,
+    )
+except ImportError:  # pragma: no cover - older langchain-google-genai
+    class GoogleAPIError(Exception):
+        def __init__(self, message_or_code="", body=None, *, code=None):
+            if isinstance(message_or_code, int):
+                super().__init__(str(body) if body is not None else "")
+                self.code = message_or_code
+            else:
+                super().__init__(message_or_code)
+                self.code = code
+            self.body = body
+
+    class GoogleAuthenticationError(Exception):
+        pass
+
+    class GoogleModelNotFoundError(Exception):
+        pass
+
+    class GooglePermissionDeniedError(Exception):
+        pass
+
+    class GoogleRateLimitError(Exception):
+        pass
+
+    # classify_provider_error keys off the module name, not just the class name.
+    for _cls in (
+        GoogleAPIError,
+        GoogleAuthenticationError,
+        GoogleModelNotFoundError,
+        GooglePermissionDeniedError,
+        GoogleRateLimitError,
+    ):
+        _cls.__module__ = "langchain_google_genai.chat_models"
 
 from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    MAX_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
     ModelChainExhausted,
+    ModelNotConfiguredError,
+    ModelResponseError,
+    ModelRoutingConfigError,
     ModelTarget,
+    _load_model_chain,
+    classify_provider_error,
     run_model_chain,
 )
 
@@ -69,7 +131,7 @@ def test_gpt_oss_targets_request_low_reasoning_effort():
 
 @pytest.fixture
 def fallback_api():
-    """Expose the small public API together to keep individual tests concise."""
+    """Expose the public API together to keep individual tests concise."""
     return ModelTarget, ModelChainExhausted, run_model_chain
 
 
@@ -183,7 +245,9 @@ def test_empty_or_invalid_result_advances_the_chain(fallback_api, targets):
     ]
 
 
-def test_every_target_is_attempted_once_in_configured_order(fallback_api, targets):
+def test_every_target_is_attempted_once_in_configured_order(
+    fallback_api, targets
+):
     _, ModelChainExhausted, run_model_chain = fallback_api
     attempts = []
     outcomes = {
@@ -200,7 +264,8 @@ def test_every_target_is_attempted_once_in_configured_order(fallback_api, target
         )
 
     assert attempts == [(target.provider, target.model) for target in targets]
-    assert len(attempts) == len(set(attempts)), "a model was attempted more than once"
+    assert len(attempts) == len(
+        set(attempts)), "a model was attempted more than once"
 
 
 def test_total_failure_raises_a_clear_error(fallback_api, targets):
@@ -244,23 +309,21 @@ def test_warning_names_the_failed_model_and_reason(
 
     assert "groq-primary" in caplog.text
     assert "model_not_found" in caplog.text
+    assert "reason=" in caplog.text
+    assert "error_class=" in caplog.text
 
 
 # ---------------------------------------------------------------------------
 # The routing configuration is validated before any request is served
 # ---------------------------------------------------------------------------
-
-import json  # noqa: E402
-
-from utils.model_fallback import ModelRoutingConfigError, _load_model_chain  # noqa: E402
-
 _GROQ = {"provider": "groq", "model": "g1"}
 _GEMINI = {"provider": "gemini", "model": "m1"}
 
 
 def _routing_file(tmp_path, payload):
     path = tmp_path / "model_routing.json"
-    path.write_text(payload if isinstance(payload, str) else json.dumps(payload), encoding="utf-8")
+    path.write_text(payload if isinstance(payload, str)
+                    else json.dumps(payload), encoding="utf-8")
     return path
 
 
@@ -269,27 +332,88 @@ def _routing_file(tmp_path, payload):
     [
         ("{not json", "not valid JSON"),
         ([], "configuration must be an object"),
-        ({"schema_version": 2, "model_chain": [_GEMINI]}, "schema_version"),
-        ({"schema_version": 1, "model_chain": []}, "non-empty list"),
-        ({"schema_version": 1, "model_chain": ["groq"]}, r"model_chain\[0\] must be an object"),
-        ({"schema_version": 1, "model_chain": [{"provider": " ", "model": "m"}]},
-         r"provider must be a non-empty string"),
-        ({"schema_version": 1, "model_chain": [{"provider": "openai", "model": "m"}]},
-         "provider is unsupported"),
-        ({"schema_version": 1, "model_chain": [{**_GROQ, "reasoning_effort": "max"}, _GEMINI]},
-         "reasoning_effort is unsupported"),
-        ({"schema_version": 1, "model_chain": [{**_GEMINI, "reasoning_effort": "low"}]},
-         "only valid for Groq"),
-        ({"schema_version": 1, "model_chain": [_GROQ, _GROQ, _GEMINI]}, "duplicate target"),
-        ({"schema_version": 1, "model_chain": [_GROQ]}, "final model_chain target must be Gemini"),
-        ({"schema_version": 1, "model_chain": [_GEMINI, {**_GEMINI, "model": "m2"}]},
-         "before the final Gemini fallback must be Groq"),
+        (
+            {"schema_version": 2, "model_chain": [_GEMINI]},
+            "schema_version",
+        ),
+        (
+            {"schema_version": 1, "model_chain": []},
+            "non-empty list",
+        ),
+        (
+            {"schema_version": 1, "model_chain": ["groq"]},
+            r"model_chain\[0\] must be an object",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [{"provider": " ", "model": "m"}],
+            },
+            r"provider must be a non-empty string",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [{"provider": "openai", "model": "m"}],
+            },
+            "provider is unsupported",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [
+                    {**_GROQ, "reasoning_effort": "max"},
+                    _GEMINI,
+                ],
+            },
+            "reasoning_effort is unsupported",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [
+                    {**_GEMINI, "reasoning_effort": "low"}
+                ],
+            },
+            "only valid for Groq",
+        ),
+        (
+            {"schema_version": 1, "model_chain": [_GROQ, _GROQ, _GEMINI]},
+            "duplicate target",
+        ),
+        (
+            {"schema_version": 1, "model_chain": [_GROQ]},
+            "final model_chain target must be Gemini",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [
+                    _GEMINI,
+                    {**_GEMINI, "model": "m2"},
+                ],
+            },
+            "before the final Gemini fallback must be Groq",
+        ),
     ],
-    ids=["not-json", "not-object", "schema-version", "empty-chain", "entry-not-object",
-         "blank-provider", "unknown-provider", "unknown-effort", "effort-on-gemini",
-         "duplicate", "gemini-not-last", "gemini-before-last"],
+    ids=[
+        "not-json",
+        "not-object",
+        "schema-version",
+        "empty-chain",
+        "entry-not-object",
+        "blank-provider",
+        "unknown-provider",
+        "unknown-effort",
+        "effort-on-gemini",
+        "duplicate",
+        "gemini-not-last",
+        "gemini-before-last",
+    ],
 )
-def test_an_invalid_routing_configuration_is_refused(tmp_path, payload, message):
+def test_an_invalid_routing_configuration_is_refused(
+    tmp_path, payload, message
+):
     """A bad model_routing.json fails the cold start, not a request later.
 
     The chain is loaded once at import, so each of these would otherwise
@@ -340,6 +464,346 @@ def test_a_validator_that_raises_advances_the_chain(caplog):
 
     assert result == "answer"
     assert "result_validation_failed" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error_type, status, expected",
+    [
+        (NotFoundError, 404, "model_not_found"),
+        (AuthenticationError, 401, "auth_or_entitlement"),
+        (PermissionDeniedError, 403, "auth_or_entitlement"),
+        (RateLimitError, 429, "rate_limited"),
+        (InternalServerError, 503, "timeout_or_unavailable"),
+    ],
+)
+def test_groq_error_classification(error_type, status, expected):
+    request = httpx.Request("POST", "https://api.groq.com")
+    response = httpx.Response(status, request=request)
+
+    error = error_type(
+        "Simulated provider error",
+        response=response,
+        body={},
+    )
+
+    assert classify_provider_error(error) == expected
+
+
+@pytest.mark.parametrize(
+    "error_type",
+    [APITimeoutError, APIConnectionError],
+)
+def test_groq_connection_errors(error_type):
+    request = httpx.Request("POST", "https://api.groq.com")
+
+    error = error_type(request=request)
+
+    assert classify_provider_error(error) == "timeout_or_unavailable"
+
+
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        (404, "model_not_found"),
+        (401, "auth_or_entitlement"),
+        (403, "auth_or_entitlement"),
+        (429, "rate_limited"),
+        (400, "other"),
+    ],
+)
+def test_google_client_error_classification(status, expected):
+    error = google_errors.ClientError(
+        status,
+        {"message": "Simulated Google error"},
+    )
+
+    assert classify_provider_error(error) == expected
+
+
+@pytest.mark.parametrize("status", [500, 503, 504])
+def test_google_server_error_classification(status):
+    error = google_errors.ServerError(
+        status,
+        {"message": "Simulated server error"},
+    )
+
+    assert classify_provider_error(error) == "timeout_or_unavailable"
+
+
+@pytest.mark.parametrize(
+    "error_type, expected",
+    [
+        (GoogleModelNotFoundError, "model_not_found"),
+        (GoogleAuthenticationError, "auth_or_entitlement"),
+        (GooglePermissionDeniedError, "auth_or_entitlement"),
+        (GoogleRateLimitError, "rate_limited"),
+    ],
+)
+def test_langchain_google_error_classification(error_type, expected):
+    error = error_type("Simulated LangChain Gemini error")
+
+    assert classify_provider_error(error) == expected
+
+
+def test_langchain_google_server_error_classification():
+    error = GoogleAPIError(
+        503,
+        {"message": "Simulated Gemini server error"},
+    )
+
+    assert classify_provider_error(error) == "timeout_or_unavailable"
+
+
+def test_langchain_wrapped_error():
+    original = google_errors.ClientError(
+        429,
+        {"message": "Rate limit exceeded"},
+    )
+
+    wrapped = RuntimeError("LangChain call failed")
+    wrapped.__cause__ = original
+
+    assert classify_provider_error(wrapped) == "rate_limited"
+
+
+def test_unknown_error():
+    assert classify_provider_error(ValueError("Invalid JSON")) == "other"
+
+
+def test_model_failover_warning_has_correct_error_class(caplog):
+    target = ModelTarget(provider="groq", model="test-model")
+
+    request = httpx.Request("POST", "https://api.groq.com")
+    response = httpx.Response(404, request=request)
+
+    error = NotFoundError(
+        "Model not found",
+        response=response,
+        body={},
+    )
+
+    def invoke(_target):
+        raise error
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(ModelChainExhausted):
+            run_model_chain(
+                targets=[target],
+                invoke=invoke,
+                is_valid=bool,
+                operation="predict_category",
+            )
+
+    assert "MODEL_FAILOVER" in caplog.text
+    assert "model=test-model" in caplog.text
+    assert "reason=" in caplog.text
+    assert "error_class=model_not_found" in caplog.text
+    warning = next(
+        record.getMessage()
+        for record in caplog.records
+        if "MODEL_FAILOVER" in record.getMessage()
+    )
+
+    assert warning.index("error_class=") < warning.index("reason=")
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["duplicate", "invalid_result", "validation_error"],
+)
+def test_all_failover_warnings_have_error_class(scenario, caplog):
+    target = ModelTarget(provider="groq", model="test-model")
+
+    targets = [target, target] if scenario == "duplicate" else [target]
+
+    def invoke(_target):
+        if scenario == "duplicate":
+            raise ValueError("Simulated failure")
+        return None
+
+    def is_valid(_result):
+        if scenario == "validation_error":
+            raise ValueError("Invalid result")
+        return False
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(ModelChainExhausted):
+            run_model_chain(
+                targets=targets,
+                invoke=invoke,
+                is_valid=is_valid,
+                operation="test_all_warnings",
+            )
+
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if "MODEL_FAILOVER" in record.getMessage()
+    ]
+
+    assert warnings
+    assert all("reason=" in warning for warning in warnings)
+    assert all("error_class=other" in warning for warning in warnings)
+    assert all(
+        warning.index("error_class=") < warning.index("reason=")
+        for warning in warnings
+    )
+
+
+# --- Busy chain (#277) ------------------------------------------------------
+
+_BUSY_TARGETS = (
+    ModelTarget(provider="groq", model="groq-primary"),
+    ModelTarget(provider="groq", model="groq-secondary"),
+    ModelTarget(provider="gemini", model="gemini-final"),
+)
+
+
+def _groq_error(error_type, status, retry_after=None):
+    request = httpx.Request("POST", "https://api.groq.com")
+    headers = {"retry-after": str(retry_after)} if retry_after is not None else {}
+    response = httpx.Response(status, request=request, headers=headers)
+    return error_type("Simulated provider error", response=response, body={})
+
+
+def _rate_limited(retry_after=None):
+    return _groq_error(RateLimitError, 429, retry_after)
+
+
+def _timed_out():
+    return APITimeoutError(request=httpx.Request("POST", "https://api.groq.com"))
+
+
+def _run(outcomes):
+    attempts = []
+    run_model_chain(
+        invoke=_invoke_from(outcomes, attempts),
+        is_valid=bool,
+        operation="busy_test",
+        targets=_BUSY_TARGETS,
+    )
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": _rate_limited()},
+            id="every-model-rate-limited",
+        ),
+        pytest.param(
+            {"groq-primary": _timed_out(), "groq-secondary": _timed_out(),
+             "gemini-final": _timed_out()},
+            id="every-model-timed-out",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _timed_out(),
+             "gemini-final": _groq_error(NotFoundError, 404)},
+            id="busy-groq-and-retired-gemini",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": ModelNotConfiguredError("Gemini client not initialized")},
+            id="busy-groq-and-gemini-not-configured",
+        ),
+    ],
+)
+def test_a_chain_where_every_usable_model_is_busy_raises_busy(outcomes):
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert isinstance(caught.value, ModelChainExhausted)
+    assert caught.value.retry_after_seconds == DEFAULT_RETRY_AFTER_SECONDS
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": _groq_error(AuthenticationError, 401)},
+            id="busy-mixed-with-auth-error",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": "",
+             "gemini-final": _rate_limited()},
+            id="busy-mixed-with-an-empty-answer",
+        ),
+        pytest.param(
+            {"groq-primary": _groq_error(NotFoundError, 404),
+             "groq-secondary": ModelNotConfiguredError("not configured"),
+             "gemini-final": _groq_error(NotFoundError, 404)},
+            id="nothing-busy-only-unusable",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": ValueError("bad json"),
+             "gemini-final": _rate_limited()},
+            id="busy-mixed-with-unknown-error",
+        ),
+    ],
+)
+def test_a_chain_that_is_not_only_busy_stays_a_plain_failure(outcomes):
+    with pytest.raises(ModelChainExhausted) as caught:
+        _run(outcomes)
+
+    assert not isinstance(caught.value, ModelChainBusy)
+
+
+def test_a_validator_that_raises_means_a_model_answered_so_not_busy():
+    def invoke(target):
+        if target.model == "groq-primary":
+            return "answer"
+        raise _rate_limited()
+
+    def is_valid(_result):
+        raise ValueError("validator broke")
+
+    with pytest.raises(ModelChainExhausted) as caught:
+        run_model_chain(invoke=invoke, is_valid=is_valid,
+                        operation="busy_test", targets=_BUSY_TARGETS)
+
+    assert not isinstance(caught.value, ModelChainBusy)
+
+
+def test_busy_uses_the_soonest_retry_after_from_the_provider():
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=13.5),
+        "groq-secondary": _rate_limited(retry_after=40),
+        "gemini-final": _groq_error(NotFoundError, 404),
+    }
+
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert caught.value.retry_after_seconds == 14
+
+
+def test_busy_caps_a_long_retry_after():
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=600),
+        "groq-secondary": _rate_limited(retry_after=900),
+        "gemini-final": _rate_limited(retry_after=3600),
+    }
+
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert caught.value.retry_after_seconds == MAX_RETRY_AFTER_SECONDS
+
+
+def test_busy_reads_retry_after_through_a_wrapped_error():
+    def invoke(_target):
+        try:
+            raise _rate_limited(retry_after=7)
+        except RateLimitError as error:
+            raise ModelResponseError("provider call failed") from error
+
+    with pytest.raises(ModelChainBusy) as caught:
+        run_model_chain(invoke=invoke, is_valid=bool,
+                        operation="busy_test", targets=_BUSY_TARGETS)
+
+    assert caught.value.retry_after_seconds == 7
 
 
 # ---------------------------------------------------------------------------
