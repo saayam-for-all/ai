@@ -264,15 +264,12 @@ def test_all_groq_failures_reach_the_configured_gemini_model(monkeypatch):
 
 
 def test_total_chain_failure_is_a_clear_502(monkeypatch):
-    monkeypatch.setattr(
-        LF,
-        "predict_categories",
-        lambda _description: (_ for _ in ()).throw(
-            ModelChainExhausted(
-                "predict_category failed: model chain exhausted after 4 attempts"
-            )
-        ),
-    )
+    def _fail(_description, **_kwargs):
+        raise ModelChainExhausted(
+            "predict_category failed: model chain exhausted after 4 attempts"
+        )
+
+    monkeypatch.setattr(LF, "predict_categories", _fail)
 
     response = LF.predict_category_handler(
         {"body": json.dumps({"description": "I need help with math"})},

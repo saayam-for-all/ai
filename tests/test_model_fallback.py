@@ -340,3 +340,87 @@ def test_a_validator_that_raises_advances_the_chain(caplog):
 
     assert result == "answer"
     assert "result_validation_failed" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Request deadline and skip-after-timeout (#283)
+# ---------------------------------------------------------------------------
+
+import time  # noqa: E402
+
+from utils.model_fallback import (  # noqa: E402
+    DEFAULT_MIN_INVOCABLE_SECONDS,
+    is_timeout_error,
+)
+
+
+def test_is_timeout_error_matches_known_timeout_types():
+    class APITimeoutError(Exception):
+        pass
+
+    assert is_timeout_error(TimeoutError("request timed out"))
+    assert is_timeout_error(APITimeoutError("read timed out"))
+    assert not is_timeout_error(RuntimeError("model_not_found"))
+    assert not is_timeout_error(GroqError("404 model_not_found"))
+
+
+def test_deadline_stops_starting_a_target_that_cannot_finish(fallback_api, targets):
+    """Do not begin a call when remaining time is below the per-call budget."""
+    _, ModelChainExhausted, run_model_chain = fallback_api
+    attempts = []
+
+    with pytest.raises(ModelChainExhausted, match="insufficient time remaining"):
+        run_model_chain(
+            targets=targets,
+            invoke=_invoke_from(
+                {target.model: "should-not-run" for target in targets}, attempts
+            ),
+            is_valid=bool,
+            operation="predict_category",
+            deadline_monotonic=time.monotonic() + 0.01,
+            min_invocable_seconds=DEFAULT_MIN_INVOCABLE_SECONDS,
+        )
+
+    assert attempts == []
+
+
+def test_timeout_error_is_added_to_skip_targets(fallback_api, targets, caplog):
+    """A hang marks the model so a later chain call in the same request skips it."""
+    _, _, run_model_chain = fallback_api
+    skip_targets: set[tuple[str, str]] = set()
+    attempts = []
+    outcomes = {
+        "groq-primary": TimeoutError("request timed out"),
+        "groq-secondary": "secondary result",
+    }
+
+    with caplog.at_level(logging.WARNING):
+        result = run_model_chain(
+            targets=targets,
+            invoke=_invoke_from(outcomes, attempts),
+            is_valid=bool,
+            operation="predict_category.depth_0",
+            skip_targets=skip_targets,
+        )
+
+    assert result == "secondary result"
+    assert ("groq", "groq-primary") in skip_targets
+    assert attempts[:2] == [("groq", "groq-primary"), ("groq", "groq-secondary")]
+
+    later_attempts = []
+    with caplog.at_level(logging.WARNING):
+        later = run_model_chain(
+            targets=targets,
+            invoke=_invoke_from(
+                {"groq-primary": "must-not-run", "groq-secondary": "again"},
+                later_attempts,
+            ),
+            is_valid=bool,
+            operation="predict_category.depth_1",
+            skip_targets=skip_targets,
+        )
+
+    assert later == "again"
+    assert ("groq", "groq-primary") not in later_attempts
+    assert later_attempts == [("groq", "groq-secondary")]
+    assert "skipped_after_timeout" in caplog.text

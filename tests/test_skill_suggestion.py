@@ -550,7 +550,7 @@ def test_mode_value_is_matched_leniently(mode):
         )
 
     assert response["statusCode"] == 200
-    service.assert_called_once_with("I sew")
+    service.assert_called_once_with("I sew", deadline_monotonic=None)
 
 
 @pytest.mark.parametrize("description", [None, "", "   ", 42])

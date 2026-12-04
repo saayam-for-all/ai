@@ -127,6 +127,9 @@ jobs:
         include:
           - name: Predict Category
             arn_secret: PRED_CAT_AWS_LAMBDA_ARN
+            # Under API Gateway's 29 s; leaves room for up to three levels with
+            # 5 s per-call timeouts and fallback (#283).
+            timeout: 25
           - name: Generate Subject
             arn_secret: GEN_SUB_AWS_LAMBDA_ARN
           - name: Generate Answer

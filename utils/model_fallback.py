@@ -12,6 +12,8 @@ import json
 import logging
 from pathlib import Path
 import re
+import socket
+import time
 from typing import Any, TypeVar
 
 
@@ -24,6 +26,10 @@ _MODEL_ROUTING_PATH = (
 )
 _SUPPORTED_PROVIDERS = frozenset({"groq", "gemini"})
 _SUPPORTED_REASONING_EFFORTS = frozenset({"low", "medium", "high"})
+
+# Matches utils.client.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS (#263/#264).
+# Kept here so run_model_chain does not import client (client imports us).
+DEFAULT_MIN_INVOCABLE_SECONDS = 5.0
 
 
 class ModelRoutingConfigError(ValueError):
@@ -209,12 +215,31 @@ def _failure_reason(error: Exception) -> str:
     return describe_model_error(error)
 
 
+def is_timeout_error(error: Exception) -> bool:
+    """True when a provider call failed because it ran out of time.
+
+    Matches ``TimeoutError``, ``socket.timeout``, and SDK types whose class
+    name includes ``timeout`` (``APITimeoutError``, ``ReadTimeout``,
+    ``httpx.TimeoutException``, ...). Class names only — never the exception
+    message, which can quote the prompt.
+    """
+    if isinstance(error, (TimeoutError, socket.timeout)):
+        return True
+    for cls in type(error).mro():
+        if "timeout" in cls.__name__.lower():
+            return True
+    return False
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],
     is_valid: Callable[[ResultT], bool],
     operation: str,
     targets: Sequence[ModelTarget] | None = None,
+    deadline_monotonic: float | None = None,
+    skip_targets: set[tuple[str, str]] | None = None,
+    min_invocable_seconds: float = DEFAULT_MIN_INVOCABLE_SECONDS,
 ) -> ResultT:
     """Try each configured target once and return the first valid result.
 
@@ -227,10 +252,19 @@ def run_model_chain(
     attempt emits one warning naming the operation, provider, model, and reason.
     If no target succeeds, ``ModelChainExhausted`` makes the outage explicit to
     the calling service instead of returning an empty success.
+
+    ``deadline_monotonic`` (optional) is an absolute ``time.monotonic()`` cutoff
+    for the whole request. A target is not started when remaining time is below
+    ``min_invocable_seconds`` (the per-call client timeout). ``skip_targets`` is
+    a request-scoped set of ``(provider, model)`` identities to leave alone —
+    typically models that already timed out earlier in the same request. When a
+    call times out and ``skip_targets`` is provided, that identity is added so
+    later levels do not pay the hang cost again (#283).
     """
     chain = _DEFAULT_MODEL_CHAIN if targets is None else tuple(targets)
     operation = str(operation or "model_operation").strip()
     attempted: set[tuple[str, str]] = set()
+    skipped = skip_targets if skip_targets is not None else set()
 
     for target in chain:
         identity = (target.provider, target.model)
@@ -245,11 +279,42 @@ def run_model_chain(
                 target.model,
             )
             continue
+
+        if identity in skipped:
+            logger.warning(
+                "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                "reason=skipped_after_timeout",
+                operation,
+                target.provider,
+                target.model,
+            )
+            attempted.add(identity)
+            continue
+
+        if deadline_monotonic is not None:
+            remaining = deadline_monotonic - time.monotonic()
+            if remaining < min_invocable_seconds:
+                logger.warning(
+                    "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                    "reason=deadline_insufficient remaining=%.2f",
+                    operation,
+                    target.provider,
+                    target.model,
+                    remaining,
+                )
+                raise ModelChainExhausted(
+                    f"{operation} failed: insufficient time remaining "
+                    f"({remaining:.2f}s < {min_invocable_seconds}s) before "
+                    f"{target.provider}/{target.model}"
+                )
+
         attempted.add(identity)
 
         try:
             result = invoke(target)
         except Exception as error:
+            if is_timeout_error(error) and skip_targets is not None:
+                skip_targets.add(identity)
             logger.warning(
                 "MODEL_FAILOVER operation=%s provider=%s model=%s reason=%s",
                 operation,

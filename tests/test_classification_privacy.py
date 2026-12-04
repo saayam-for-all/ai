@@ -75,7 +75,7 @@ def test_model_failure_does_not_log_private_text(caplog):
 
 
 def test_prediction_error_does_not_expose_private_text(monkeypatch, capsys):
-    def failing_prediction(description):
+    def failing_prediction(description, **_kwargs):
         raise RuntimeError(f"Failed to classify {description}")
 
     monkeypatch.setattr(lambda_function, "predict_categories", failing_prediction)
