@@ -1,6 +1,7 @@
 import re
 
 from utils import token_usage
+from utils.model_fallback import busy_error, describe_model_error
 from utils.client import (
     GEMINI_MODEL,
     GROQ_MODEL,
@@ -30,16 +31,26 @@ def _truncate_with_word_boundary(text: str, max_length: int) -> str:
     Otherwise, hard truncate.
     """
     truncated = text[:max_length]
-    print("truncated", truncated)
     # find last space index
     last_space = truncated.rfind(" ")
 
     # only cut at the word boundary if that boundary is close to max limit
     if last_space > max_length * 0.7:
-        print("last space >max len")
         return truncated[:last_space].strip()
 
     return truncated.strip()
+
+def _raise_if_busy(provider_errors):
+    """Every provider was rate limited or timed out: say so (#277).
+
+    Without this the description's first 70 characters came back as if a model
+    had written them. The handler turns this into the AI_BUSY response, and the
+    web client falls back to its own subject.
+    """
+    busy = busy_error(provider_errors, "generate_subject")
+    if busy is not None:
+        raise busy
+
 
 def _invoke_counted(llm, prompt, provider, model, accumulator, branch):
     """Invoke a LangChain model and record what the call cost.
@@ -89,6 +100,10 @@ def _generate_subject(description: str, max_length: int, usage: dict) -> str:
     description = description.strip()
 
     # declaring prompt
+    # Every provider failure, so the end of each branch can tell "all busy"
+    # apart from "something else went wrong".
+    provider_errors = []
+
     prompt = f"""You are writing the subject line for a help request. Produce ONE concise, specific subject (max {max_length} characters) for the description below. Write it as the person's own request or concern, never as a diagnosis or clinical assessment.
 
 Rules:
@@ -128,7 +143,8 @@ Description: {description}"""
                     return generated_subject
                 return _truncate_with_word_boundary(generated_subject, max_length)
             except Exception as e:
-                print(f"Error generating subject with Groq (LangChain), trying Gemini: {str(e)}")
+                provider_errors.append(e)
+                print(f"Error generating subject with Groq (LangChain), trying Gemini: {describe_model_error(e)}")
 
         # Fallback to Gemini (LangChain)
         if _use_gemini and gemini_llm:
@@ -143,7 +159,10 @@ Description: {description}"""
                     return generated_subject
                 return _truncate_with_word_boundary(generated_subject, max_length)
             except Exception as e:
-                print(f"Error generating subject with Gemini (LangChain): {str(e)}")
+                provider_errors.append(e)
+                print(f"Error generating subject with Gemini (LangChain): {describe_model_error(e)}")
+
+        _raise_if_busy(provider_errors)
 
         # Final fallback: return original description
         print("Error generating subject, using truncated description")
@@ -164,7 +183,8 @@ Description: {description}"""
                 return generated_subject
             return _truncate_with_word_boundary(generated_subject, max_length)
         except Exception as e:
-            print(f"Error generating subject with Groq (LangChain), trying Gemini: {str(e)}")
+            provider_errors.append(e)
+            print(f"Error generating subject with Groq (LangChain), trying Gemini: {describe_model_error(e)}")
 
     # Fallback to Gemini (LangChain)
     if _use_gemini and gemini_llm:
@@ -180,7 +200,10 @@ Description: {description}"""
             return _truncate_with_word_boundary(generated_subject, max_length)
 
         except Exception as e:
-            print(f"Error generating subject with Gemini (LangChain): {str(e)}")
+            provider_errors.append(e)
+            print(f"Error generating subject with Gemini (LangChain): {describe_model_error(e)}")
+
+    _raise_if_busy(provider_errors)
 
     # Final fallback: return truncated description (strictly enforce max_length)
     print("Error generating subject from description, using truncated description")
