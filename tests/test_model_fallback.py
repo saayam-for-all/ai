@@ -41,7 +41,12 @@ from langchain_google_genai.chat_models import (
 )
 
 from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    MAX_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
     ModelChainExhausted,
+    ModelNotConfiguredError,
+    ModelResponseError,
     ModelRoutingConfigError,
     ModelTarget,
     _load_model_chain,
@@ -608,3 +613,159 @@ def test_all_failover_warnings_have_error_class(scenario, caplog):
         warning.index("error_class=") < warning.index("reason=")
         for warning in warnings
     )
+
+
+# --- Busy chain (#277) ------------------------------------------------------
+
+_BUSY_TARGETS = (
+    ModelTarget(provider="groq", model="groq-primary"),
+    ModelTarget(provider="groq", model="groq-secondary"),
+    ModelTarget(provider="gemini", model="gemini-final"),
+)
+
+
+def _groq_error(error_type, status, retry_after=None):
+    request = httpx.Request("POST", "https://api.groq.com")
+    headers = {"retry-after": str(retry_after)} if retry_after is not None else {}
+    response = httpx.Response(status, request=request, headers=headers)
+    return error_type("Simulated provider error", response=response, body={})
+
+
+def _rate_limited(retry_after=None):
+    return _groq_error(RateLimitError, 429, retry_after)
+
+
+def _timed_out():
+    return APITimeoutError(request=httpx.Request("POST", "https://api.groq.com"))
+
+
+def _run(outcomes):
+    attempts = []
+    run_model_chain(
+        invoke=_invoke_from(outcomes, attempts),
+        is_valid=bool,
+        operation="busy_test",
+        targets=_BUSY_TARGETS,
+    )
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": _rate_limited()},
+            id="every-model-rate-limited",
+        ),
+        pytest.param(
+            {"groq-primary": _timed_out(), "groq-secondary": _timed_out(),
+             "gemini-final": _timed_out()},
+            id="every-model-timed-out",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _timed_out(),
+             "gemini-final": _groq_error(NotFoundError, 404)},
+            id="busy-groq-and-retired-gemini",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": ModelNotConfiguredError("Gemini client not initialized")},
+            id="busy-groq-and-gemini-not-configured",
+        ),
+    ],
+)
+def test_a_chain_where_every_usable_model_is_busy_raises_busy(outcomes):
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert isinstance(caught.value, ModelChainExhausted)
+    assert caught.value.retry_after_seconds == DEFAULT_RETRY_AFTER_SECONDS
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": _rate_limited(),
+             "gemini-final": _groq_error(AuthenticationError, 401)},
+            id="busy-mixed-with-auth-error",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": "",
+             "gemini-final": _rate_limited()},
+            id="busy-mixed-with-an-empty-answer",
+        ),
+        pytest.param(
+            {"groq-primary": _groq_error(NotFoundError, 404),
+             "groq-secondary": ModelNotConfiguredError("not configured"),
+             "gemini-final": _groq_error(NotFoundError, 404)},
+            id="nothing-busy-only-unusable",
+        ),
+        pytest.param(
+            {"groq-primary": _rate_limited(), "groq-secondary": ValueError("bad json"),
+             "gemini-final": _rate_limited()},
+            id="busy-mixed-with-unknown-error",
+        ),
+    ],
+)
+def test_a_chain_that_is_not_only_busy_stays_a_plain_failure(outcomes):
+    with pytest.raises(ModelChainExhausted) as caught:
+        _run(outcomes)
+
+    assert not isinstance(caught.value, ModelChainBusy)
+
+
+def test_a_validator_that_raises_means_a_model_answered_so_not_busy():
+    def invoke(target):
+        if target.model == "groq-primary":
+            return "answer"
+        raise _rate_limited()
+
+    def is_valid(_result):
+        raise ValueError("validator broke")
+
+    with pytest.raises(ModelChainExhausted) as caught:
+        run_model_chain(invoke=invoke, is_valid=is_valid,
+                        operation="busy_test", targets=_BUSY_TARGETS)
+
+    assert not isinstance(caught.value, ModelChainBusy)
+
+
+def test_busy_uses_the_soonest_retry_after_from_the_provider():
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=13.5),
+        "groq-secondary": _rate_limited(retry_after=40),
+        "gemini-final": _groq_error(NotFoundError, 404),
+    }
+
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert caught.value.retry_after_seconds == 14
+
+
+def test_busy_caps_a_long_retry_after():
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=600),
+        "groq-secondary": _rate_limited(retry_after=900),
+        "gemini-final": _rate_limited(retry_after=3600),
+    }
+
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(outcomes)
+
+    assert caught.value.retry_after_seconds == MAX_RETRY_AFTER_SECONDS
+
+
+def test_busy_reads_retry_after_through_a_wrapped_error():
+    def invoke(_target):
+        try:
+            raise _rate_limited(retry_after=7)
+        except RateLimitError as error:
+            raise ModelResponseError("provider call failed") from error
+
+    with pytest.raises(ModelChainBusy) as caught:
+        run_model_chain(invoke=invoke, is_valid=bool,
+                        operation="busy_test", targets=_BUSY_TARGETS)
+
+    assert caught.value.retry_after_seconds == 7

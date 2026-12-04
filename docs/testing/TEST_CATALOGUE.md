@@ -27,9 +27,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 21 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -48,7 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 50 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 62 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
@@ -56,7 +57,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
-| [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
+| [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
@@ -70,7 +71,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1134** |
+| | | | **Total** | **1177** |
 
 ## Every test
 
@@ -118,6 +119,36 @@ Tests for memory-aware answer generation.
 | `test_oversized_memory_is_rejected` | Oversized memory is rejected. |
 | `test_wrapper_forwards_memory` | Wrapper forwards memory. |
 
+### `test_busy_response.py`
+
+*Contract · issue #277 · 21 tests*
+
+Every model busy: the services answer fast with AI_BUSY (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_predict_category_returns_busy_when_every_model_is_rate_limited` | Predict category returns busy when every model is rate limited. |
+| `test_predict_category_busy_passes_on_the_providers_retry_after` | Predict category busy passes on the providers retry after. |
+| `test_predict_category_busy_when_gemini_is_retired` | Predict category busy when gemini is retired. |
+| `test_predict_category_auth_failure_is_not_busy` | Predict category auth failure is not busy. |
+| `test_predict_category_busy_does_not_log_the_description` | Predict category busy does not log the description. |
+| `test_volunteer_skills_returns_busy_when_every_model_is_rate_limited` | Volunteer skills returns busy when every model is rate limited. |
+| `test_volunteer_skills_auth_failure_is_not_busy` | Volunteer skills auth failure is not busy. |
+| `test_generate_answer_returns_busy_when_every_model_is_rate_limited` | Generate answer returns busy when every model is rate limited. |
+| `test_generate_answer_busy_skips_a_provider_with_no_key` | Generate answer busy skips a provider with no key. |
+| `test_generate_answer_auth_failure_is_not_busy` | Generate answer auth failure is not busy. |
+| `test_generate_subject_returns_busy_instead_of_the_description` | Generate subject returns busy instead of the description. |
+| `test_generate_subject_busy_when_gemini_is_not_configured` | Generate subject busy when gemini is not configured. |
+| `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
+| `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
+| `test_more_organizations_returns_busy_and_keeps_the_organizations_list` | More organizations returns busy and keeps the organizations list. |
+| `test_more_organizations_busy_when_gemini_is_not_configured` | More organizations busy when gemini is not configured. |
+| `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
+| `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
+| `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
+
+> 19 test functions expand to 21 cases through parametrisation.
+
 ### `test_classification_privacy.py`
 
 *Unit · issue #216 · 11 tests*
@@ -158,7 +189,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 12 tests*
+*Unit · issue #193 · 20 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -173,10 +204,18 @@ Unit tests for target-aware LangChain client construction.
 | `test_factory_rejects_an_unsupported_provider` | Factory rejects an unsupported provider. |
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
+| `test_default_timeout_budget_fits_under_api_gateway_limit` | Configured chain × per-call limit (plus client overhead) stays under 29 s. |
+| `test_factory_passes_timeout_and_max_retries_to_both_providers` | Factory passes timeout and max retries to both providers. |
+| `test_different_timeout_limits_produce_different_cached_clients` | timeout is part of _create_chat_model_cached's key (#223 / #263). |
+| `test_create_chat_model_groq_gives_up_on_a_silent_server` | request_timeout from create_chat_model must make a hung Groq call raise. |
+| `test_create_chat_model_gemini_gives_up_on_a_silent_server` | timeout from create_chat_model must make a hung Gemini call raise. |
+| `test_raw_groq_client_gives_up_on_a_silent_server` | Predict Category's raw Groq client must honour the shared timeout. |
+| `test_raw_sdk_clients_are_built_with_shared_limits` | Predict Category / volunteer skills share the LangChain timeout budget. |
+| `test_timed_out_invoke_falls_through_to_the_next_target` | A real timed-out Groq call must let run_model_chain try the next target. |
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
 | `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
 
-> 11 test functions expand to 12 cases through parametrisation.
+> 19 test functions expand to 20 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -694,7 +733,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 50 tests*
+*Unit · issue #193 · 62 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -723,8 +762,14 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_unknown_error` | Unknown error. |
 | `test_model_failover_warning_has_correct_error_class` | Model failover warning has correct error class. |
 | `test_all_failover_warnings_have_error_class` | All failover warnings have error class. |
+| `test_a_chain_where_every_usable_model_is_busy_raises_busy` | A chain where every usable model is busy raises busy. |
+| `test_a_chain_that_is_not_only_busy_stays_a_plain_failure` | A chain that is not only busy stays a plain failure. |
+| `test_a_validator_that_raises_means_a_model_answered_so_not_busy` | A validator that raises means a model answered so not busy. |
+| `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
+| `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
+| `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
 
-> 23 test functions expand to 50 cases through parametrisation.
+> 29 test functions expand to 62 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 
@@ -905,13 +950,15 @@ The SQL this service runs must match the live database - issue #169.
 
 ### `test_response_contract.py`
 
-*Contract · issue #146, #169, #170 · 10 tests*
+*Contract · issue #146, #169, #170 · 12 tests*
 
 Pin the response contract the deployed web client depends on.
 
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_response_body_stays_an_object` | Response body stays an object. |
+| `test_busy_response_shape_is_pinned` | #277: one busy shape for every service; the web client checks body.code. |
+| `test_busy_response_falls_back_to_the_default_wait_and_keeps_extra_fields` | Busy response falls back to the default wait and keeps extra fields. |
 | `test_predict_returns_ranked_objects_under_categories` | Predict returns ranked objects under categories. |
 | `test_subject_is_readable_at_body_subject` | Subject is readable at body subject. |
 | `test_emergency_uses_the_proxy_contract_instead` | Emergency Contacts is the one endpoint on PROXY integration. |

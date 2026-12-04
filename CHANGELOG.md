@@ -39,6 +39,61 @@ team works and reviews in.
   well-known hotline, or any other run of three or more digits. It also fails
   if an urgent prompt stops pointing to Emergency Contacts.
 
+### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
+
+**Fixed**
+
+- **LangChain and raw SDK model clients now share a 5 s / 0-retry limit.** A
+  hung or rate-limited provider used to hold the request until API Gateway
+  answered 504 at 29 s, so the fallback chain never ran. create_chat_model
+  passes 	imeout / max_retries into _create_chat_model_cached (cache key
+  next to the API key), and on to ChatGroq / ChatGoogleGenerativeAI. The raw
+  Groq and Gemini clients from the lazy getters get the same budget. Org
+  search already builds through the factory on 	est, so it is covered too.
+  *Observable difference:* a silent or 429-stuck provider fails within about
+  5–7 s per target and the chain moves on (or returns an explicit error)
+  instead of a gateway 504. Worst case across the four configured targets
+  stays under the 29 s API Gateway limit.
+
+### Busy response when every model is busy — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **`AI_BUSY` from all five model-backed services.** When every model is rate
+  limited or timed out, Predict Category, volunteer skills, Generate Answer,
+  Generate Subject and More Organizations now answer straight away with
+  `statusCode` `503` and
+  `{"error": "AI service is busy", "code": "AI_BUSY", "retryable": true, "retry_after_seconds": N}`,
+  instead of a generic `502` or a gateway timeout. `retry_after_seconds` is
+  Groq's own retry-after when it sends one (the soonest across models, rounded
+  up, capped at 60), otherwise 15. It sits in the body because a header does
+  not reach the browser through non proxy integration. More Organizations also
+  keeps `organizations: []`, so the data team's aggregator is unaffected.
+- **`ModelChainBusy`**, raised by `run_model_chain` when at least one attempt
+  was rate limited or timed out and every other one was a retired model or a
+  provider with no key. It subclasses `ModelChainExhausted`, so existing
+  handlers keep working. `busy_error()` applies the same rule to the two
+  services that run their own provider loop.
+- **`ModelNotConfiguredError`** for a provider with no API key, raised by
+  `create_chat_model` and the raw-client paths in place of a plain
+  `ValueError` / `ModelResponseError`. It still subclasses both, and lets the
+  busy check skip a missing Gemini key.
+
+**Changed**
+
+- Generate Subject no longer logs the description (`print("truncated", ...)`),
+  and its provider errors are logged through `describe_model_error`.
+
+A tester can observe:
+
+- every model answering `429`: each service returns `503` with
+  `body.code == "AI_BUSY"` in well under a second (with #264's no-retry
+  settings in place);
+- Generate Subject returns `AI_BUSY` instead of the description's first 70
+  characters dressed up as a subject;
+- an auth error, a model that answered with bad output, or an empty result is
+  not busy: the service returns its existing `502` code as before.
+
 ### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
 
 **Changed**
