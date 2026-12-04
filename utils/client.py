@@ -52,6 +52,19 @@ GROQ_REASONING_EFFORT = "low"
 GEMINI_MODEL = "gemini-2.5-flash"
 GEMINI_TEMPERATURE = 0.3
 
+# Per-call limits for LangChain models and the raw SDK clients (#263).
+# API Gateway's integration timeout is 29 s. model_routing.json has four
+# targets (3 Groq + 1 Gemini). With max_retries=0, each target makes one
+# attempt. Timed-out calls also burn ~0.6–1.2 s of connection/client
+# overhead beyond the configured limit, so 4 × 5 s ≈ 20 s of wait plus
+# ~5 s of overhead ≈ 25 s wall — under the gateway limit, leaving a few
+# seconds for SSM, DB, and response building. The same limits apply to
+# the raw Groq / Gemini clients used by Predict Category and volunteer
+# skills, so a 429 retry-after or hung provider cannot burn past the
+# caller's budget (Groq's SDK default was 2 retries and a 60 s timeout).
+DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS = 5.0
+DEFAULT_MODEL_MAX_RETRIES = 0
+
 # After a failed read, skip SSM for this long so one request can't stack slow retries.
 FAILURE_BACKOFF_SECONDS = 30
 
@@ -181,12 +194,17 @@ def _create_chat_model_cached(
     temperature: float,
     reasoning_effort: str | None,
     api_key: str,
+    timeout: float,
+    max_retries: int,
 ):
+    """Build one LangChain client. Cache key includes api_key, timeout, retries."""
     if provider == "groq":
         kwargs = {
             "api_key": api_key,
             "model": model_name,
             "temperature": temperature,
+            "request_timeout": timeout,
+            "max_retries": max_retries,
         }
         if reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
@@ -197,13 +215,26 @@ def _create_chat_model_cached(
             google_api_key=api_key,
             model=model_name,
             temperature=temperature,
+            timeout=timeout,
+            max_retries=max_retries,
         )
 
     raise ValueError(f"Unsupported model provider: {provider}")
 
 
-def create_chat_model(target: ModelTarget, *, temperature: float):
-    """Return a cached LangChain model for the configured target."""
+def create_chat_model(
+    target: ModelTarget,
+    *,
+    temperature: float,
+    timeout: float = DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_MODEL_MAX_RETRIES,
+):
+    """Return a cached LangChain model for the configured target.
+
+    ``timeout`` and ``max_retries`` are forwarded into
+    ``_create_chat_model_cached`` so they are part of the cache key next to
+    the API key (#223 / #263).
+    """
     groq_key, gemini_key = _load_keys()
     if target.provider == "groq":
         api_key = groq_key
@@ -224,19 +255,31 @@ def create_chat_model(target: ModelTarget, *, temperature: float):
         temperature,
         target.reasoning_effort,
         api_key,
+        timeout,
+        max_retries,
     )
 
 
 @lru_cache(maxsize=4)
 def _build_groq_client(api_key: str):
-    client = _THIS_MODULE.Groq(api_key=api_key)
+    client = _THIS_MODULE.Groq(
+        api_key=api_key,
+        timeout=DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
+        max_retries=DEFAULT_MODEL_MAX_RETRIES,
+    )
     print("INIT LOG: Groq raw client initialized.")
     return client
 
 
 @lru_cache(maxsize=4)
 def _build_gemini_client(api_key: str):
-    client = _THIS_MODULE.genai.Client(api_key=api_key)
+    # google-genai HttpOptions.timeout is milliseconds.
+    client = _THIS_MODULE.genai.Client(
+        api_key=api_key,
+        http_options={
+            "timeout": int(DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS * 1000),
+        },
+    )
     print("INIT LOG: Gemini raw client initialized.")
     return client
 
