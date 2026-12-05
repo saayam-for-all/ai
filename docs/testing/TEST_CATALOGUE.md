@@ -27,7 +27,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 21 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 20 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
@@ -66,11 +66,11 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
-| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
+| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1161** |
+| | | | **Total** | **1159** |
 
 ## Every test
 
@@ -120,7 +120,7 @@ Tests for memory-aware answer generation.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 21 tests*
+*Contract · issue #277 · 20 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -137,7 +137,6 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_generate_answer_busy_skips_a_provider_with_no_key` | Generate answer busy skips a provider with no key. |
 | `test_generate_answer_auth_failure_is_not_busy` | Generate answer auth failure is not busy. |
 | `test_generate_subject_returns_busy_instead_of_the_description` | Generate subject returns busy instead of the description. |
-| `test_generate_subject_busy_when_gemini_is_not_configured` | Generate subject busy when gemini is not configured. |
 | `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
 | `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
 | `test_more_organizations_returns_busy_and_keeps_the_organizations_list` | More organizations returns busy and keeps the organizations list. |
@@ -146,7 +145,7 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
 
-> 19 test functions expand to 21 cases through parametrisation.
+> 18 test functions expand to 20 cases through parametrisation.
 
 ### `test_classification_privacy.py`
 
@@ -1201,7 +1200,7 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 
 ### `test_subject_generator.py`
 
-*Unit · issue - · 13 tests*
+*Unit · issue - · 14 tests*
 
 Unit tests for the Generate Subject service.
 
@@ -1216,6 +1215,7 @@ Unit tests for the Generate Subject service.
 | `test_generate_enforces_max_length` | Generate enforces max length. |
 | `test_generate_empty_description_returns_fallback` | Generate empty description returns fallback. |
 | `test_generate_falls_back_to_description_when_no_llm` | Generate falls back to description when no llm. |
+| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject is Groq only until it moves onto the shared chain. |
 | `test_prompt_keeps_concern_framing_rule` | Prompt keeps concern framing rule. |
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
@@ -1238,7 +1238,7 @@ Taxonomy config.
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 58 tests*
+*- · issue #159 · 56 tests*
 
 The shared token counter (issue #159).
 
@@ -1279,18 +1279,18 @@ The shared token counter (issue #159).
 | `test_invoke_provider_works_without_an_accumulator` | Counting is opt-in; the default call path must not require it. |
 | `test_model_name_falls_back_when_the_model_has_no_id` | A usage record with a blank model column is not worth logging. |
 | `test_every_subject_branch_records_usage` | Every subject branch records usage. |
-| `test_a_subject_falls_back_to_gemini_and_bills_both` | Groq answered, then failed to parse; Gemini was asked the same thing. |
+| `test_a_subject_whose_answer_breaks_is_still_billed` | Groq answered, then failed to parse; its tokens still count. |
 | `test_subject_with_no_provider_logs_nothing_spent` | Subject with no provider logs nothing spent. |
 | `test_output_token_details_without_reasoning_changes_nothing` | The details dict is present on plenty of non-reasoning responses. |
 | `test_log_usage_never_raises_on_a_hostile_accumulator` | Telemetry failing must not take down the request that succeeded. |
 | `test_answer_generation_with_no_provider_at_all` | No configured provider succeeds, but the spend log is still emitted. |
-| `test_both_providers_failing_on_a_long_description_still_reports` | The long-description branch has its own fallback pair. |
+| `test_a_failing_model_on_a_long_description_still_reports` | The long-description branch has its own model call (Groq only, #277). |
 | `test_a_broken_extractor_is_logged_not_hidden` | A broken extractor is logged not hidden. |
 | `test_an_unrecognised_response_warns` | A provider that stops reporting usage bills us exactly the same. |
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
 
-> 45 test functions expand to 58 cases through parametrisation.
+> 45 test functions expand to 56 cases through parametrisation.
 
 ### `test_webapp_chat_contract.py`
 

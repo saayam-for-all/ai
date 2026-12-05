@@ -24,6 +24,10 @@ team works and reviews in.
   *Observable difference:* Predict Category, volunteer skills and Generate
   Answer make at most two model attempts and never call Gemini. The `502` and
   `AI_BUSY` responses are unchanged.
+- **Generate Subject no longer falls back to Gemini.** It runs on
+  `openai/gpt-oss-20b` only until it moves onto the shared chain.
+  *Observable difference:* with Groq down, it returns the truncated
+  description, or `AI_BUSY` if Groq was rate limited or timed out.
 
 ### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
 

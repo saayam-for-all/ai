@@ -396,7 +396,6 @@ def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     import utils.subject_generator as sg
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeChatModel(input_tokens=400, output_tokens=6)))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
 
     sg.generate_subject_from_description("I need help with my rent this month")
 
@@ -730,36 +729,30 @@ LONG = (
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "provider,description,branch",
+    "description,branch",
     [
-        ("groq", SHORT, "short"),
-        ("gemini", SHORT, "short"),
-        ("groq", LONG, "long"),
-        ("gemini", LONG, "long"),
+        (SHORT, "short"),
+        (LONG, "long"),
     ],
 )
-def test_every_subject_branch_records_usage(monkeypatch, capsys, provider, description, branch):
+def test_every_subject_branch_records_usage(monkeypatch, capsys, description, branch):
     import utils.subject_generator as sg
 
     fake = _FakeChatModel(content="A Subject", input_tokens=500, output_tokens=12)
-    groq_up = provider == "groq"
-
-    # When testing the Gemini branch, Groq must be absent so the fallback runs.
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake if groq_up else None))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None if groq_up else fake))
+    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake))
 
     sg.generate_subject_from_description(description)
 
     (record,) = _usage_lines(capsys)
     assert record["total_tokens"] == 512
     call = record["calls"][0]
-    assert call["provider"] == provider
+    assert call["provider"] == "groq"
     assert call["branch"] == branch, "the call site labelled itself wrong"
 
 
 @pytest.mark.integration
-def test_a_subject_falls_back_to_gemini_and_bills_both(monkeypatch, capsys):
-    """Groq answered, then failed to parse; Gemini was asked the same thing."""
+def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
+    """Groq answered, then failed to parse; its tokens still count."""
     import utils.subject_generator as sg
 
     class _Broken:
@@ -775,14 +768,13 @@ def test_a_subject_falls_back_to_gemini_and_bills_both(monkeypatch, capsys):
             return _M()
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_Broken()))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(_FakeChatModel("Fallback Subject", 500, 10)))
 
-    assert sg.generate_subject_from_description(SHORT) == "Fallback Subject"
+    assert sg.generate_subject_from_description(SHORT) == SHORT
 
     (record,) = _usage_lines(capsys)
     # Groq's tokens were spent even though its answer was unusable.
-    assert [c["provider"] for c in record["calls"]] == ["groq", "gemini"]
-    assert record["total_tokens"] == 540 + 510
+    assert [c["provider"] for c in record["calls"]] == ["groq"]
+    assert record["total_tokens"] == 540
 
 
 @pytest.mark.integration
@@ -790,7 +782,6 @@ def test_subject_with_no_provider_logs_nothing_spent(monkeypatch, capsys):
     import utils.subject_generator as sg
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
 
     sg.generate_subject_from_description(SHORT)
 
@@ -848,12 +839,11 @@ def test_answer_generation_with_no_provider_at_all(monkeypatch, capsys):
 
 
 @pytest.mark.integration
-def test_both_providers_failing_on_a_long_description_still_reports(monkeypatch, capsys):
-    """The long-description branch has its own fallback pair.
+def test_a_failing_model_on_a_long_description_still_reports(monkeypatch, capsys):
+    """The long-description branch has its own model call (Groq only, #277).
 
-    Both providers are asked, both fail after answering, and the caller still
-    gets a subject from the truncated description. The tokens both providers
-    burned on the way there have to appear in the log.
+    The model fails after answering, and the caller still gets a subject from
+    the truncated description. The tokens it burned have to appear in the log.
     """
     import utils.subject_generator as sg
 
@@ -869,15 +859,14 @@ def test_both_providers_failing_on_a_long_description_still_reports(monkeypatch,
             return _M()
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_AnswersThenBreaks()))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(_AnswersThenBreaks()))
 
     subject = sg.generate_subject_from_description(LONG)
 
     assert subject and len(subject) <= 70  # fell back to the description
     (record,) = _usage_lines(capsys)
-    assert [c["provider"] for c in record["calls"]] == ["groq", "gemini"]
-    assert [c["branch"] for c in record["calls"]] == ["long", "long"]
-    assert record["total_tokens"] == 1260  # paid twice, answered by neither
+    assert [c["provider"] for c in record["calls"]] == ["groq"]
+    assert [c["branch"] for c in record["calls"]] == ["long"]
+    assert record["total_tokens"] == 630  # paid, but no usable answer
 
 
 # ---------------------------------------------------------------------------
