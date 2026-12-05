@@ -1,7 +1,12 @@
 import json
 from utils.categories_with_description import TAXONOMY
-from utils.client import client, _use_groq, _gemini_client
-from utils.model_fallback import ModelResponseError, ModelTarget, run_model_chain
+from utils.client import get_gemini_client, get_groq_client
+from utils.model_fallback import (
+    ModelNotConfiguredError,
+    ModelResponseError,
+    ModelTarget,
+    run_model_chain,
+)
 from utils.predict_category_list import (
     help_categories,
     category_name_to_number,
@@ -185,8 +190,9 @@ class GroqClassificationService:
     ) -> dict:
         """Call one configured model and decode its classification JSON."""
         if target.provider == "groq":
-            if not (_use_groq and client):
-                raise ModelResponseError("Groq client not initialized")
+            client = get_groq_client()
+            if client is None:
+                raise ModelNotConfiguredError("Groq client not initialized")
 
             response = client.chat.completions.create(
                 model=target.model,
@@ -205,10 +211,11 @@ class GroqClassificationService:
             )
             content = response.choices[0].message.content
         elif target.provider == "gemini":
-            if not _gemini_client:
-                raise ModelResponseError("Gemini client not initialized")
+            gemini_client = get_gemini_client()
+            if gemini_client is None:
+                raise ModelNotConfiguredError("Gemini client not initialized")
 
-            response = _gemini_client.models.generate_content(
+            response = gemini_client.models.generate_content(
                 model=target.model,
                 contents=prompt,
                 config={"response_mime_type": "application/json"},
