@@ -396,7 +396,6 @@ def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     import utils.subject_generator as sg
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeChatModel(input_tokens=400, output_tokens=6)))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
 
     sg.generate_subject_from_description("I need help with my rent this month")
 
@@ -442,18 +441,15 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
         def invoke(self, _messages):
             raise RuntimeError("groq is down")
 
-    gemini = _FakeChatModel(
+    fallback = _FakeChatModel(
         content="Fallback answer.",
         input_tokens=900,
         output_tokens=200,
     )
+    last = _DEFAULT_MODEL_CHAIN[-1]
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            return _Down()
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        return fallback if target == last else _Down()
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
@@ -465,7 +461,7 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
 
     (record,) = _usage_lines(capsys)
     assert record["total_tokens"] == 1100
-    assert [c["provider"] for c in record["calls"]] == ["gemini"]
+    assert [c["model"] for c in record["calls"]] == [last.model]
 
 
 @pytest.mark.integration
@@ -483,18 +479,14 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
             message.content = ""
             return message
 
-    gemini = _FakeChatModel(
+    fallback = _FakeChatModel(
         content="Fallback answer.",
         input_tokens=200,
         output_tokens=10,
     )
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            return _Empty()
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        return fallback if target == _DEFAULT_MODEL_CHAIN[-1] else _Empty()
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
@@ -506,10 +498,10 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
 
     assert answer
     (record,) = _usage_lines(capsys)
-    expected_providers = [target.provider for target in _DEFAULT_MODEL_CHAIN]
-    groq_count = expected_providers.count("groq")
-    assert [call["provider"] for call in record["calls"]] == expected_providers
-    assert record["total_tokens"] == (100 * groq_count) + 210
+    expected_models = [target.model for target in _DEFAULT_MODEL_CHAIN]
+    empty_count = len(expected_models) - 1
+    assert [call["model"] for call in record["calls"]] == expected_models
+    assert record["total_tokens"] == (100 * empty_count) + 210
 
 
 @pytest.mark.integration
@@ -737,36 +729,30 @@ LONG = (
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "provider,description,branch",
+    "description,branch",
     [
-        ("groq", SHORT, "short"),
-        ("gemini", SHORT, "short"),
-        ("groq", LONG, "long"),
-        ("gemini", LONG, "long"),
+        (SHORT, "short"),
+        (LONG, "long"),
     ],
 )
-def test_every_subject_branch_records_usage(monkeypatch, capsys, provider, description, branch):
+def test_every_subject_branch_records_usage(monkeypatch, capsys, description, branch):
     import utils.subject_generator as sg
 
     fake = _FakeChatModel(content="A Subject", input_tokens=500, output_tokens=12)
-    groq_up = provider == "groq"
-
-    # When testing the Gemini branch, Groq must be absent so the fallback runs.
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake if groq_up else None))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None if groq_up else fake))
+    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake))
 
     sg.generate_subject_from_description(description)
 
     (record,) = _usage_lines(capsys)
     assert record["total_tokens"] == 512
     call = record["calls"][0]
-    assert call["provider"] == provider
+    assert call["provider"] == "groq"
     assert call["branch"] == branch, "the call site labelled itself wrong"
 
 
 @pytest.mark.integration
-def test_a_subject_falls_back_to_gemini_and_bills_both(monkeypatch, capsys):
-    """Groq answered, then failed to parse; Gemini was asked the same thing."""
+def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
+    """Groq answered, then failed to parse; its tokens still count."""
     import utils.subject_generator as sg
 
     class _Broken:
@@ -782,14 +768,13 @@ def test_a_subject_falls_back_to_gemini_and_bills_both(monkeypatch, capsys):
             return _M()
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_Broken()))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(_FakeChatModel("Fallback Subject", 500, 10)))
 
-    assert sg.generate_subject_from_description(SHORT) == "Fallback Subject"
+    assert sg.generate_subject_from_description(SHORT) == SHORT
 
     (record,) = _usage_lines(capsys)
     # Groq's tokens were spent even though its answer was unusable.
-    assert [c["provider"] for c in record["calls"]] == ["groq", "gemini"]
-    assert record["total_tokens"] == 540 + 510
+    assert [c["provider"] for c in record["calls"]] == ["groq"]
+    assert record["total_tokens"] == 540
 
 
 @pytest.mark.integration
@@ -797,7 +782,6 @@ def test_subject_with_no_provider_logs_nothing_spent(monkeypatch, capsys):
     import utils.subject_generator as sg
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
 
     sg.generate_subject_from_description(SHORT)
 
@@ -855,12 +839,11 @@ def test_answer_generation_with_no_provider_at_all(monkeypatch, capsys):
 
 
 @pytest.mark.integration
-def test_both_providers_failing_on_a_long_description_still_reports(monkeypatch, capsys):
-    """The long-description branch has its own fallback pair.
+def test_a_failing_model_on_a_long_description_still_reports(monkeypatch, capsys):
+    """The long-description branch has its own model call (Groq only, #277).
 
-    Both providers are asked, both fail after answering, and the caller still
-    gets a subject from the truncated description. The tokens both providers
-    burned on the way there have to appear in the log.
+    The model fails after answering, and the caller still gets a subject from
+    the truncated description. The tokens it burned have to appear in the log.
     """
     import utils.subject_generator as sg
 
@@ -876,15 +859,14 @@ def test_both_providers_failing_on_a_long_description_still_reports(monkeypatch,
             return _M()
 
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_AnswersThenBreaks()))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(_AnswersThenBreaks()))
 
     subject = sg.generate_subject_from_description(LONG)
 
     assert subject and len(subject) <= 70  # fell back to the description
     (record,) = _usage_lines(capsys)
-    assert [c["provider"] for c in record["calls"]] == ["groq", "gemini"]
-    assert [c["branch"] for c in record["calls"]] == ["long", "long"]
-    assert record["total_tokens"] == 1260  # paid twice, answered by neither
+    assert [c["provider"] for c in record["calls"]] == ["groq"]
+    assert [c["branch"] for c in record["calls"]] == ["long"]
+    assert record["total_tokens"] == 630  # paid, but no usable answer
 
 
 # ---------------------------------------------------------------------------

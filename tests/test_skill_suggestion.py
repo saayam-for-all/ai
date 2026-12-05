@@ -31,6 +31,8 @@ from groq import GroqError
 import lambda_function as LF
 import services.classification_service as cs
 import services.skill_suggestion_service as ss
+from utils import model_fallback
+from utils.model_fallback import ModelTarget
 from utils.predict_category_list import help_categories
 from utils.routing_for_categories import is_elderly_context
 
@@ -47,11 +49,16 @@ _CONFIGURED_GROQ_MODELS = [
     for entry in _ROUTING_CONFIG["model_chain"]
     if entry["provider"] == "groq"
 ]
-_CONFIGURED_GEMINI_MODEL = next(
-    entry["model"]
-    for entry in _ROUTING_CONFIG["model_chain"]
-    if entry["provider"] == "gemini"
-)
+# Gemini is out of the chain (#277); tests of the raw Gemini path add it back.
+_TEST_GEMINI_TARGET = ModelTarget(provider="gemini", model="gemini-test-model")
+
+
+def _with_gemini_fallback(monkeypatch):
+    monkeypatch.setattr(
+        model_fallback,
+        "_DEFAULT_MODEL_CHAIN",
+        model_fallback._DEFAULT_MODEL_CHAIN + (_TEST_GEMINI_TARGET,),
+    )
 
 _USAGE = SimpleNamespace(prompt_tokens=100, completion_tokens=20, total_tokens=120)
 
@@ -478,6 +485,7 @@ def test_errors_and_malformed_output_fail_over_to_the_next_model(monkeypatch, ba
 
 
 def test_all_groq_failures_reach_gemini_with_the_same_instructions(monkeypatch):
+    _with_gemini_fallback(monkeypatch)
     groq = _FakeGroq({m: GroqError(f"{m} unavailable") for m in _CONFIGURED_GROQ_MODELS})
     gemini = _FakeGemini(payload={"skills": [_skill("5.1.3", 0.9, "dentist")]})
     _install(monkeypatch, groq, gemini)
@@ -486,7 +494,7 @@ def test_all_groq_failures_reach_gemini_with_the_same_instructions(monkeypatch):
 
     assert [c["category_number"] for c in categories] == ["5.1.3"]
     assert [call["model"] for call in groq.calls] == _CONFIGURED_GROQ_MODELS
-    assert [call["model"] for call in gemini.calls] == [_CONFIGURED_GEMINI_MODEL]
+    assert [call["model"] for call in gemini.calls] == [_TEST_GEMINI_TARGET.model]
     config = gemini.calls[0]["config"]
     assert config["system_instruction"] == ss.SYSTEM_PROMPT
     assert config["response_mime_type"] == "application/json"
@@ -506,9 +514,10 @@ def test_total_outage_is_a_502_through_the_handler(monkeypatch):
         "error": "Skill suggestion failed",
         "code": "SKILL_SUGGESTION_UNAVAILABLE",
     }
-    # Every provider was really tried: the 502 is not a missing-client accident.
+    # Every model was really tried: the 502 is not a missing-client accident.
+    # Gemini is out of the chain (#277), so even with a key it is not asked.
     assert [call["model"] for call in groq.calls] == _CONFIGURED_GROQ_MODELS
-    assert len(gemini.calls) == 1
+    assert not gemini.calls
 
 
 # ---------------------------------------------------------------------------
@@ -728,7 +737,6 @@ def test_description_is_not_logged_when_models_fail(monkeypatch, capsys, caplog)
     groq = _FakeGroq({
         _CONFIGURED_GROQ_MODELS[0]: _groq_response(_SECRET),  # not JSON
         _CONFIGURED_GROQ_MODELS[1]: _groq_response({"evidence": _SECRET}),  # no skills
-        _CONFIGURED_GROQ_MODELS[2]: GroqError("rate limited"),
     })
     gemini = _FakeGemini(error=RuntimeError("gemini unavailable"))
     _install(monkeypatch, groq, gemini)
