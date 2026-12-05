@@ -209,26 +209,22 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
     assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"
 
 
-# --- Generate Subject (own Groq then Gemini loop) ---------------------------
+# --- Generate Subject (own loop; Groq only since #277) ----------------------
 
 _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
 
 
-def _install_subject_llms(monkeypatch, groq_error=None, gemini_error=None):
+def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
     groq = _FailingChatModel(groq_error) if groq_error else None
-    gemini = _FailingChatModel(gemini_error) if gemini_error else None
     # Getters on `test` (#253), module globals on `dev`; see _install.
     if hasattr(sg, "get_groq_llm"):
         monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
-        monkeypatch.setattr(sg, "get_gemini_llm", lambda: gemini)
     else:
         monkeypatch.setattr(sg, "groq_llm", groq)
         monkeypatch.setattr(sg, "_use_groq", groq is not None)
-        monkeypatch.setattr(sg, "gemini_llm", gemini)
-        monkeypatch.setattr(sg, "_use_gemini", gemini is not None)
 
 
 def _subject(description):
@@ -238,9 +234,7 @@ def _subject(description):
 @pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
 def test_generate_subject_returns_busy_instead_of_the_description(monkeypatch, description):
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429, retry_after=9),
-        gemini_error=_groq_error(RateLimitError, 429),
+        monkeypatch, groq_error=_groq_error(RateLimitError, 429, retry_after=9)
     )
 
     res = _subject(description)
@@ -249,19 +243,11 @@ def test_generate_subject_returns_busy_instead_of_the_description(monkeypatch, d
     assert "subject" not in res["body"]
 
 
-def test_generate_subject_busy_when_gemini_is_not_configured(monkeypatch):
-    _install_subject_llms(monkeypatch, groq_error=_groq_error(RateLimitError, 429))
-
-    _assert_busy(_subject(_SHORT))
-
-
 def test_generate_subject_non_busy_failure_keeps_the_old_fallback(monkeypatch):
     # Not busy (an auth error), so behaviour is unchanged: the truncated
     # description comes back as before. Making that visible is its own item.
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429),
-        gemini_error=_groq_error(AuthenticationError, 401),
+        monkeypatch, groq_error=_groq_error(AuthenticationError, 401)
     )
 
     res = _subject(_SHORT)
@@ -273,9 +259,7 @@ def test_generate_subject_non_busy_failure_keeps_the_old_fallback(monkeypatch):
 @pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
 def test_generate_subject_never_logs_the_description(monkeypatch, capsys, description):
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429),
-        gemini_error=_groq_error(AuthenticationError, 401),
+        monkeypatch, groq_error=_groq_error(AuthenticationError, 401)
     )
 
     _subject(description)
