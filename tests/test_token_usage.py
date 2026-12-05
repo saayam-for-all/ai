@@ -442,18 +442,15 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
         def invoke(self, _messages):
             raise RuntimeError("groq is down")
 
-    gemini = _FakeChatModel(
+    fallback = _FakeChatModel(
         content="Fallback answer.",
         input_tokens=900,
         output_tokens=200,
     )
+    last = _DEFAULT_MODEL_CHAIN[-1]
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            return _Down()
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        return fallback if target == last else _Down()
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
@@ -465,7 +462,7 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
 
     (record,) = _usage_lines(capsys)
     assert record["total_tokens"] == 1100
-    assert [c["provider"] for c in record["calls"]] == ["gemini"]
+    assert [c["model"] for c in record["calls"]] == [last.model]
 
 
 @pytest.mark.integration
@@ -483,18 +480,14 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
             message.content = ""
             return message
 
-    gemini = _FakeChatModel(
+    fallback = _FakeChatModel(
         content="Fallback answer.",
         input_tokens=200,
         output_tokens=10,
     )
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            return _Empty()
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        return fallback if target == _DEFAULT_MODEL_CHAIN[-1] else _Empty()
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
@@ -506,10 +499,10 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
 
     assert answer
     (record,) = _usage_lines(capsys)
-    expected_providers = [target.provider for target in _DEFAULT_MODEL_CHAIN]
-    groq_count = expected_providers.count("groq")
-    assert [call["provider"] for call in record["calls"]] == expected_providers
-    assert record["total_tokens"] == (100 * groq_count) + 210
+    expected_models = [target.model for target in _DEFAULT_MODEL_CHAIN]
+    empty_count = len(expected_models) - 1
+    assert [call["model"] for call in record["calls"]] == expected_models
+    assert record["total_tokens"] == (100 * empty_count) + 210
 
 
 @pytest.mark.integration

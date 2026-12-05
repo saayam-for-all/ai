@@ -49,7 +49,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 0 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 63 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
@@ -70,7 +70,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 58 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1098** |
+| | | | **Total** | **1161** |
 
 ## Every test
 
@@ -95,9 +95,9 @@ What the model is actually asked, turn by turn - issue #183.
 | `test_only_the_most_recent_turns_are_forwarded` | An unbounded transcript is an unbounded prompt and an unbounded bill. |
 | `test_the_question_survives_the_cap` | Trimming the oldest turns must never trim the thing being asked. |
 | `test_an_oversized_message_is_truncated_rather_than_forwarded_whole` | The 250-character limit is enforced in the browser, which is not a limit. |
-| `test_a_follow_up_still_falls_back_to_gemini_when_groq_is_down` | Fallback works and every model receives the same conversation history. |
+| `test_a_follow_up_still_falls_back_when_the_first_model_is_down` | Fallback works and every model receives the same conversation history. |
 | `test_primary_success_does_not_invoke_fallback` | A valid primary answer returns without trying another model. |
-| `test_empty_primary_answers_fall_back_to_gemini` | An empty primary answer should trigger fallback. |
+| `test_an_empty_primary_answer_falls_back_to_the_next_model` | An empty primary answer should trigger fallback. |
 | `test_all_answer_models_failing_raises_model_chain_exhausted` | Raise the chain exhaustion error when every answer model fails. |
 | `test_a_missing_subject_or_description_does_not_break_the_context_block` | The degraded path in #169 answers with neither, and must still work. |
 | `test_the_answer_is_returned_stripped` | The answer is returned stripped. |
@@ -181,7 +181,7 @@ Guards the two failure modes behind "every request lands in General".
 | `test_parsing_errors_still_handled` | Parsing errors still handled. |
 | `test_primary_failure_tries_secondary_groq_before_gemini` | Both raw classification calls must use the shared model chain. |
 | `test_healthy_primary_is_not_retried` | Healthy primary is not retried. |
-| `test_all_groq_failures_reach_the_configured_gemini_model` | All groq failures reach the configured gemini model. |
+| `test_all_groq_failures_exhaust_the_chain_without_gemini` | All groq failures exhaust the chain without gemini. |
 | `test_total_chain_failure_is_a_clear_502` | Total chain failure is a clear 502. |
 
 > 9 test functions expand to 10 cases through parametrisation.
@@ -709,7 +709,7 @@ Offline tests for the real memory summarization adapter.
 | `test_summarizer_uses_conversation_facts` | Verify that real conversation data reaches the model adapter. |
 | `test_summarizer_uses_existing_memory` | Verify that prior memory is included in the next summary request. |
 | `test_empty_batch_does_not_call_model` | An empty batch should preserve memory without model usage. |
-| `test_groq_failure_falls_back_to_gemini` | A Groq error should allow Gemini to produce the memory. |
+| `test_primary_failure_falls_back_to_the_next_model` | A primary model error should let the next Groq model produce the memory. |
 | `test_overlong_summary_is_returned_not_rejected` | An overlong summary is capped by session_memory, not discarded here. |
 
 ### `test_memory_validation.py`
@@ -732,13 +732,14 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 0 tests*
+*Unit · issue #193 · 63 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
 | Test | Behaviour it protects |
 | --- | --- |
-| `test_checked_in_chain_is_bounded_groq_then_gemini` | Checked in chain is bounded groq then gemini. |
+| `test_checked_in_chain_is_groq_production_models_only` | No Gemini and no Groq Preview models for now (#277). |
+| `test_a_groq_only_routing_configuration_loads` | A groq only routing configuration loads. |
 | `test_gpt_oss_targets_request_low_reasoning_effort` | Gpt oss targets request low reasoning effort. |
 | `test_primary_success_stops_the_chain` | Primary success stops the chain. |
 | `test_primary_failure_tries_the_next_groq_model` | Primary failure tries the next groq model. |
@@ -767,6 +768,8 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
 | `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
 | `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
+
+> 30 test functions expand to 63 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 
