@@ -663,7 +663,7 @@ any memory module.
 
 1. The client sends a `session_id` with `conversation_history`.
 2. Turns older than the 20-message window are summarized in batches of five
-   through the existing Groq → Gemini model chain
+   through the existing shared model chain
    (`services/memory_summarizer.py`). At most three batches run per request,
    each saved before the next, so a long backlog catches up over several
    requests rather than holding one past API Gateway's timeout.

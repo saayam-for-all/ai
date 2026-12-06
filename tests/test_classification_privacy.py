@@ -23,7 +23,7 @@ from groq import APITimeoutError, BadRequestError, RateLimitError
 
 import lambda_function
 import services.classification_service as cs
-from utils import token_usage
+from utils import model_fallback, token_usage
 from utils.model_fallback import (
     ModelChainExhausted,
     ModelResponseError,
@@ -167,6 +167,13 @@ def test_classification_failover_never_logs_the_description(monkeypatch, capsys,
     gemini_stub = SimpleNamespace(models=SimpleNamespace(generate_content=raise_gemini))
     monkeypatch.setattr(cs, "get_groq_client", lambda: groq_stub)
     monkeypatch.setattr(cs, "get_gemini_client", lambda: gemini_stub)
+    # Gemini is out of the chain (#277); add it back to cover its error text.
+    monkeypatch.setattr(
+        model_fallback,
+        "_DEFAULT_MODEL_CHAIN",
+        model_fallback._DEFAULT_MODEL_CHAIN
+        + (ModelTarget(provider="gemini", model="gemini-test-model"),),
+    )
     caplog.set_level(logging.DEBUG)
 
     with pytest.raises(ModelChainExhausted):
