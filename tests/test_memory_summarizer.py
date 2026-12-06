@@ -8,6 +8,7 @@ from unittest.mock import Mock
 from langchain_core.messages import AIMessage
 
 from services import memory_summarizer
+from utils.model_fallback import _DEFAULT_MODEL_CHAIN
 
 pytestmark = pytest.mark.unit
 
@@ -86,12 +87,12 @@ def test_empty_batch_does_not_call_model(monkeypatch):
     factory.assert_not_called()
 
 
-def test_groq_failure_falls_back_to_gemini(monkeypatch):
-    """A Groq error should allow Gemini to produce the memory."""
+def test_primary_failure_falls_back_to_the_next_model(monkeypatch):
+    """A primary model error should let the next Groq model produce the memory."""
     def fake_model_factory(target, *, temperature):
         model = Mock()
 
-        if target.provider == "groq":
+        if target == _DEFAULT_MODEL_CHAIN[0]:
             model.invoke.side_effect = RuntimeError("Groq unavailable")
         else:
             model.invoke.return_value = AIMessage(
@@ -112,8 +113,10 @@ def test_groq_failure_falls_back_to_gemini(monkeypatch):
     )
 
     assert "transportation assistance" in result
-    assert any(
-        call.args[0].provider == "gemini"
+    assert factory.call_count == 2
+    # Gemini is out of the chain for now (#277).
+    assert all(
+        call.args[0].provider == "groq"
         for call in factory.call_args_list
     )
 

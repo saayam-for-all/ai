@@ -34,7 +34,6 @@ class _FakeLLM:
 
 def _use_fake(monkeypatch, content):
     monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeLLM(content)))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
 
 
 # ---------- _clean_subject ----------
@@ -86,11 +85,24 @@ def test_generate_empty_description_returns_fallback():
 
 def test_generate_falls_back_to_description_when_no_llm(monkeypatch):
     monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
     desc = "I need help finding a food bank near me this week."
     result = sg.generate_subject_from_description(desc)
     assert result  # non-empty
     assert len(result) <= 70
+
+
+def test_generate_never_asks_gemini_even_with_a_key(monkeypatch):
+    """#277: Generate Subject is Groq only until it moves onto the shared chain."""
+    import utils.client as client
+
+    monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
+    monkeypatch.setattr(
+        client, "get_gemini_llm",
+        lambda: pytest.fail("Generate Subject must not call Gemini"),
+    )
+    assert not hasattr(sg, "get_gemini_llm")
+    desc = "I need help finding a food bank near me this week."
+    assert sg.generate_subject_from_description(desc) == desc
 
 
 # ---------- prompt guard ----------
@@ -112,7 +124,6 @@ class _RecordingLLM:
 def _capture_prompt(monkeypatch, description="I need help with math"):
     recorder = _RecordingLLM()
     monkeypatch.setattr(sg, "get_groq_llm", _returning(recorder))
-    monkeypatch.setattr(sg, "get_gemini_llm", _returning(None))
     sg.generate_subject_from_description(description)
     assert recorder.prompt, "service did not build a prompt"
     return recorder.prompt

@@ -39,6 +39,25 @@ team works and reviews in.
   well-known hotline, or any other run of three or more digits. It also fails
   if an urgent prompt stops pointing to Emergency Contacts.
 
+### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- **The shared model chain is now `openai/gpt-oss-20b` → `openai/gpt-oss-120b`.**
+  Removed `gemini-2.5-flash` (retired, returns 404; the free-tier key can't
+  take requests with personal details) and the Groq Preview model
+  `openai/gpt-oss-safeguard-20b` (3 requests/min). `_load_model_chain` now
+  requires every target to be Groq instead of a final Gemini target. The
+  Gemini client code stays in `utils/client.py` so a paid key can be added
+  back later. More Organizations has its own provider list and is unchanged.
+  *Observable difference:* Predict Category, volunteer skills and Generate
+  Answer make at most two model attempts and never call Gemini. The `502` and
+  `AI_BUSY` responses are unchanged.
+- **Generate Subject no longer falls back to Gemini.** It runs on
+  `openai/gpt-oss-20b` only until it moves onto the shared chain.
+  *Observable difference:* with Groq down, it returns the truncated
+  description, or `AI_BUSY` if Groq was rate limited or timed out.
+
 ### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
 
 **Fixed**
