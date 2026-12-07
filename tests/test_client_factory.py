@@ -32,7 +32,6 @@ _GEMINI_TIMEOUT_ERRORS = (httpx.TimeoutException,) + (
 
 @pytest.fixture(autouse=True)
 def clear_chat_model_cache():
-    """Clear caches so monkeypatched constructors are not skipped."""
     client_module._create_chat_model_cached.cache_clear()
     client_module._build_groq_client.cache_clear()
     client_module._build_gemini_client.cache_clear()
@@ -123,9 +122,9 @@ def test_groq_factory_uses_the_target_model_temperature_and_credentials(monkeypa
             "api_key": "test-groq-key",
             "model": "groq-secondary",
             "temperature": 0.17,
-            "reasoning_effort": "low",
             "request_timeout": client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
             "max_retries": client_module.DEFAULT_MODEL_MAX_RETRIES,
+            "reasoning_effort": "low",
         }
     ]
 
@@ -298,8 +297,6 @@ def test_legacy_groq_defaults_include_low_reasoning_effort():
 def test_default_timeout_budget_fits_under_api_gateway_limit():
     """Configured chain × per-call limit (plus client overhead) stays under 29 s."""
     chain_length = len(_load_model_chain())
-    # Silent-server checks on the pinned test versions showed timed-out calls
-    # lasting ~0.6–1.2 s longer than the configured limit.
     per_call_ceiling = client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS + 1.2
     worst_case = (
         chain_length
@@ -326,22 +323,22 @@ def test_factory_passes_timeout_and_max_retries_to_both_providers(monkeypatch):
     )
 
     client_module.create_chat_model(
-        ModelTarget(provider="groq", model="g1"),
+        ModelTarget(provider="groq", model="groq-a"),
         temperature=0.1,
-        timeout=2.5,
-        max_retries=0,
+        timeout=3.5,
+        max_retries=1,
     )
     client_module.create_chat_model(
-        ModelTarget(provider="gemini", model="m1"),
+        ModelTarget(provider="gemini", model="gemini-a"),
         temperature=0.1,
-        timeout=2.5,
-        max_retries=0,
+        timeout=3.5,
+        max_retries=1,
     )
 
-    assert groq_calls[0]["request_timeout"] == 2.5
-    assert groq_calls[0]["max_retries"] == 0
-    assert gemini_calls[0]["timeout"] == 2.5
-    assert gemini_calls[0]["max_retries"] == 0
+    assert groq_calls[0]["request_timeout"] == 3.5
+    assert groq_calls[0]["max_retries"] == 1
+    assert gemini_calls[0]["timeout"] == 3.5
+    assert gemini_calls[0]["max_retries"] == 1
 
 
 def test_different_timeout_limits_produce_different_cached_clients(monkeypatch):
@@ -463,13 +460,14 @@ def test_raw_sdk_clients_are_built_with_shared_limits(monkeypatch):
 
     _set_keys(monkeypatch, groq="test-groq-key", gemini="test-gemini-key")
     monkeypatch.setattr(client_module, "Groq", _RecordingGroq)
-    monkeypatch.setattr(client_module.genai, "Client", _RecordingGeminiClient)
+    monkeypatch.setattr(client_module, "genai", SimpleNamespace(Client=_RecordingGeminiClient))
+    client_module._build_groq_client.cache_clear()
+    client_module._build_gemini_client.cache_clear()
 
     assert client_module.get_groq_client() is not None
     assert client_module.get_gemini_client() is not None
-    assert groq_kwargs[0]["timeout"] == (
-        client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS
-    )
+
+    assert groq_kwargs[0]["timeout"] == client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS
     assert groq_kwargs[0]["max_retries"] == client_module.DEFAULT_MODEL_MAX_RETRIES
     assert gemini_kwargs[0]["http_options"]["timeout"] == int(
         client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS * 1000
@@ -547,13 +545,16 @@ def test_accessors_reuse_one_client_per_container(monkeypatch):
     monkeypatch.setattr(
         client_module,
         "Groq",
-        lambda **kwargs: built.append(("groq", kwargs["api_key"])) or object(),
+        lambda api_key, **kwargs: built.append(("groq", api_key)) or object(),
     )
-    monkeypatch.setattr(
-        client_module.genai,
-        "Client",
-        lambda **kwargs: built.append(("gemini", kwargs["api_key"])) or object(),
-    )
+
+    class _Genai:
+        @staticmethod
+        def Client(api_key, **kwargs):
+            built.append(("gemini", api_key))
+            return object()
+
+    monkeypatch.setattr(client_module, "genai", _Genai)
 
     assert client_module.get_groq_client() is client_module.get_groq_client()
     assert client_module.get_gemini_client() is client_module.get_gemini_client()

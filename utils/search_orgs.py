@@ -98,9 +98,7 @@ def load_llm():
 
     if not has_groq():
         return None
-    # gpt-oss reasoning models: keep effort low so the JSON output is fast and
-    # reliable. create_chat_model applies the shared request timeout / retry
-    # limits (#263).
+    # gpt-oss reasoning models: keep effort low so the JSON output is fast and reliable.
     reasoning_effort = "low" if "gpt-oss" in GROQ_MODEL else None
     return create_chat_model(
         ModelTarget(provider="groq", model=GROQ_MODEL, reasoning_effort=reasoning_effort),

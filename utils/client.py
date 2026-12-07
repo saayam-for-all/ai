@@ -197,29 +197,24 @@ def create_chat_model(
 
 
 @lru_cache(maxsize=4)
-def _build_groq_client(
-    api_key: str,
-    timeout: float = DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
-    max_retries: int = DEFAULT_MODEL_MAX_RETRIES,
-):
+def _build_groq_client(api_key: str):
     client = _THIS_MODULE.Groq(
         api_key=api_key,
-        timeout=timeout,
-        max_retries=max_retries,
+        timeout=DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
+        max_retries=DEFAULT_MODEL_MAX_RETRIES,
     )
     print("INIT LOG: Groq raw client initialized.")
     return client
 
 
 @lru_cache(maxsize=4)
-def _build_gemini_client(
-    api_key: str,
-    timeout: float = DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
-):
+def _build_gemini_client(api_key: str):
     # google-genai HttpOptions.timeout is milliseconds.
     client = _THIS_MODULE.genai.Client(
         api_key=api_key,
-        http_options={"timeout": int(timeout * 1000)},
+        http_options={
+            "timeout": int(DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS * 1000),
+        },
     )
     print("INIT LOG: Gemini raw client initialized.")
     return client
