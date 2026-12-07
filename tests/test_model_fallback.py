@@ -769,3 +769,216 @@ def test_busy_reads_retry_after_through_a_wrapped_error():
                         operation="busy_test", targets=_BUSY_TARGETS)
 
     assert caught.value.retry_after_seconds == 7
+
+
+# --- Busy cooldown: fall back without waiting (#277) ------------------------
+
+import utils.model_fallback as _mf  # noqa: E402
+
+
+class _FakeClock:
+    """A monotonic clock the test moves by hand."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    fake = _FakeClock()
+    monkeypatch.setattr(_mf, "_clock", fake)
+    return fake
+
+
+def _run_counting(outcomes, attempts):
+    return run_model_chain(
+        invoke=_invoke_from(outcomes, attempts),
+        is_valid=bool,
+        operation="cooldown_test",
+        targets=_BUSY_TARGETS,
+    )
+
+
+def test_cold_start_has_no_cooldowns_and_tries_every_model(clock):
+    # Like a fresh Lambda container: nothing is cooling down yet.
+    attempts = []
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=30),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+
+    assert _run_counting(outcomes, attempts) == "answer"
+    assert [model for _, model in attempts] == ["groq-primary", "groq-secondary"]
+
+
+def test_a_rate_limited_model_is_skipped_on_the_next_request(clock):
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=30),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+
+    clock.advance(10)
+    attempts = []
+    assert _run_counting(outcomes, attempts) == "answer"
+
+    assert [model for _, model in attempts] == ["groq-secondary"]
+
+
+def test_a_model_is_tried_again_once_its_retry_after_has_passed(clock):
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=30),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+
+    clock.advance(30.1)
+    outcomes["groq-primary"] = "primary is back"
+    attempts = []
+
+    assert _run_counting(outcomes, attempts) == "primary is back"
+    assert [model for _, model in attempts] == ["groq-primary"]
+
+
+def test_cooldown_uses_the_full_retry_after_not_the_60s_cap(clock):
+    # A daily-limit 429 can ask for far longer than a minute.
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=600),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+
+    clock.advance(MAX_RETRY_AFTER_SECONDS + 1)
+    attempts = []
+    _run_counting(outcomes, attempts)
+
+    assert ("groq", "groq-primary") not in attempts
+
+
+def test_a_429_without_retry_after_cools_down_for_the_default(clock):
+    outcomes = {
+        "groq-primary": _rate_limited(),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+
+    clock.advance(DEFAULT_RETRY_AFTER_SECONDS - 1)
+    attempts = []
+    _run_counting(outcomes, attempts)
+    assert ("groq", "groq-primary") not in attempts
+
+    clock.advance(2)
+    attempts = []
+    _run_counting(outcomes, attempts)
+    assert ("groq", "groq-primary") in attempts
+
+
+def test_every_model_cooling_down_is_busy_without_calling_any(clock):
+    first = {
+        "groq-primary": _rate_limited(retry_after=40),
+        "groq-secondary": _rate_limited(retry_after=25),
+        "gemini-final": _rate_limited(retry_after=90),
+    }
+    with pytest.raises(ModelChainBusy):
+        _run_counting(first, [])
+
+    clock.advance(5)
+    attempts = []
+    with pytest.raises(ModelChainBusy) as caught:
+        _run_counting(first, attempts)
+
+    assert attempts == []
+    # Soonest model frees up in 25 - 5 = 20 seconds.
+    assert caught.value.retry_after_seconds == 20
+
+
+def test_busy_response_hint_is_still_capped_while_the_skip_is_not(clock):
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=600),
+        "groq-secondary": _rate_limited(retry_after=900),
+        "gemini-final": _rate_limited(retry_after=3600),
+    }
+    with pytest.raises(ModelChainBusy):
+        _run_counting(outcomes, [])
+
+    clock.advance(1)
+    with pytest.raises(ModelChainBusy) as caught:
+        _run_counting(outcomes, [])
+
+    assert caught.value.retry_after_seconds == MAX_RETRY_AFTER_SECONDS
+
+
+def test_a_cooling_model_plus_a_real_failure_is_not_busy(clock):
+    _run_counting({
+        "groq-primary": _rate_limited(retry_after=30),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }, [])
+
+    clock.advance(1)
+    outcomes = {
+        "groq-primary": "unused",
+        "groq-secondary": _groq_error(AuthenticationError, 401),
+        "gemini-final": _groq_error(AuthenticationError, 401),
+    }
+    with pytest.raises(ModelChainExhausted) as caught:
+        _run_counting(outcomes, [])
+
+    assert not isinstance(caught.value, ModelChainBusy)
+
+
+def test_timeouts_are_not_cooled_down(clock):
+    # A hang is skipped within one request by the caller (#283), not across
+    # requests here, so the next request tries the model again.
+    outcomes = {
+        "groq-primary": _timed_out(),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+
+    attempts = []
+    _run_counting(outcomes, attempts)
+
+    assert ("groq", "groq-primary") in attempts
+
+
+def test_skipped_busy_model_is_logged_with_its_own_reason(clock, caplog):
+    outcomes = {
+        "groq-primary": _rate_limited(retry_after=30),
+        "groq-secondary": "answer",
+        "gemini-final": "unused",
+    }
+    _run_counting(outcomes, [])
+    caplog.clear()
+
+    with caplog.at_level("WARNING", logger=_mf.logger.name):
+        _run_counting(outcomes, [])
+
+    lines = [r.getMessage() for r in caplog.records]
+    assert any(
+        "model=groq-primary" in line
+        and "error_class=rate_limited" in line
+        and "reason=skipped_busy" in line
+        for line in lines
+    )
+
+
+def test_a_later_shorter_retry_after_does_not_shorten_the_cooldown(clock):
+    _mf.mark_model_busy(("groq", "groq-primary"), 60)
+    _mf.mark_model_busy(("groq", "groq-primary"), 5)
+
+    clock.advance(30)
+
+    assert _mf.busy_seconds_left(("groq", "groq-primary")) == pytest.approx(30)

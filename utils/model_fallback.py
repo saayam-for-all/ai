@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import time
 from typing import Any, TypeVar
 
 import httpx
@@ -412,6 +413,50 @@ def busy_error(
     return None
 
 
+# --- Busy cooldown (#277, "Fall back without waiting") ----------------------
+#
+# A model that answered 429 stays busy until its retry-after passes, so later
+# requests skip it instead of spending a call to get another 429. This lives
+# at module level, so it lasts across requests in the same Lambda container and
+# starts empty on a cold start, which is fine: the first 429 refills it.
+# Timeouts are not cooled down here; a model that hangs is skipped for the rest
+# of one request by the caller (#283).
+
+# Swapped for a fake clock in tests.
+_clock = time.monotonic
+_busy_until: dict[tuple[str, str], float] = {}
+
+
+def mark_model_busy(identity: tuple[str, str], seconds: float) -> None:
+    """Skip ``identity`` for ``seconds``. Keeps the later end if already busy.
+
+    Uses the provider's full retry-after, not ``MAX_RETRY_AFTER_SECONDS``:
+    that cap only limits what we tell the client to wait. A daily-limit 429
+    can ask for much longer than a minute.
+    """
+    if seconds <= 0:
+        return
+    until = _clock() + seconds
+    _busy_until[identity] = max(until, _busy_until.get(identity, 0.0))
+
+
+def busy_seconds_left(identity: tuple[str, str]) -> float | None:
+    """Seconds until ``identity`` may be tried again, or None if it's free."""
+    until = _busy_until.get(identity)
+    if until is None:
+        return None
+    left = until - _clock()
+    if left <= 0:
+        del _busy_until[identity]
+        return None
+    return left
+
+
+def reset_busy_cooldowns() -> None:
+    """Forget every cooldown. For tests, and for a container that must start clean."""
+    _busy_until.clear()
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],
@@ -453,13 +498,36 @@ def run_model_chain(
             continue
         attempted.add(identity)
 
+        # Still inside its retry-after from an earlier 429: don't call it.
+        # Record it as rate limited, so a chain where every model is cooling
+        # down still ends in AI_BUSY, with the soonest end as the hint.
+        seconds_left = busy_seconds_left(identity)
+        if seconds_left is not None:
+            attempt_classes.append("rate_limited")
+            retry_after_hints.append(seconds_left)
+            logger.warning(
+                "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                "error_class=rate_limited reason=skipped_busy seconds_left=%.1f",
+                operation,
+                target.provider,
+                target.model,
+                seconds_left,
+            )
+            continue
+
         try:
             result = invoke(target)
         except Exception as error:
-            attempt_classes.append(_attempt_class(error))
+            attempt_class = _attempt_class(error)
+            attempt_classes.append(attempt_class)
             hint = _retry_after_from_error(error)
             if hint is not None:
                 retry_after_hints.append(hint)
+            if attempt_class == "rate_limited":
+                mark_model_busy(
+                    identity,
+                    hint if hint is not None else DEFAULT_RETRY_AFTER_SECONDS,
+                )
             logger.warning(
                 "MODEL_FAILOVER operation=%s provider=%s model=%s "
                 "error_class=%s reason=%s",
