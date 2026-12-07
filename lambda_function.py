@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from utils.subject_generator import generate_subject_from_description
 from services.classification_service import predict_categories
 from services.skill_suggestion_service import (
@@ -23,9 +24,24 @@ from utils.search_orgs import (
 
 logger = logging.getLogger(__name__)
 
+# Leave a small cushion so we return before Lambda's hard kill (#283).
+_REQUEST_DEADLINE_CUSHION_SECONDS = 0.25
+
 # -------------------------------------------------------------
 # Common Utility Helpers
 # -------------------------------------------------------------
+
+
+def _request_deadline(context) -> float | None:
+    """Absolute ``time.monotonic()`` cutoff from Lambda remaining time, if any."""
+    if context is None:
+        return None
+    getter = getattr(context, "get_remaining_time_in_millis", None)
+    if not callable(getter):
+        return None
+    remaining_s = getter() / 1000.0
+    return time.monotonic() + max(0.0, remaining_s - _REQUEST_DEADLINE_CUSHION_SECONDS)
+
 
 def _parse_event_body(event: dict) -> dict:
     """Parse event body from different input formats"""
@@ -250,13 +266,15 @@ def predict_category_handler(event, context):
         if isinstance(body, str):
             body = json.loads(body)
 
+        deadline = _request_deadline(context)
+
         # Volunteer skills share this endpoint (issue #216). A request without
         # `mode` must behave exactly as it always has, so the branch is taken
         # only when a mode is actually given.
         mode = body.get("mode")
         if mode not in (None, ""):
             if isinstance(mode, str) and mode.strip().lower() == VOLUNTEER_SKILLS_MODE:
-                return _suggest_skills_response(body)
+                return _suggest_skills_response(body, deadline_monotonic=deadline)
             return _response(
                 400,
                 {"error": "Unsupported mode", "supported_modes": [VOLUNTEER_SKILLS_MODE]},
@@ -267,7 +285,9 @@ def predict_category_handler(event, context):
         if not description:
             return _response(400, {"error": "Description is required"})
 
-        ranked_categories, token_usage = predict_categories(description)
+        ranked_categories, token_usage = predict_categories(
+            description, deadline_monotonic=deadline
+        )
 
         # The client maps over body.categories reading category_name,
         # category_number, hierarchy and confidence, and derives its own display
@@ -299,7 +319,7 @@ def predict_category_handler(event, context):
 VOLUNTEER_SKILLS_MODE = "volunteer_skills"
 
 
-def _suggest_skills_response(body):
+def _suggest_skills_response(body, *, deadline_monotonic: float | None = None):
     """Suggest skill categories for a parsed request body.
 
     The description is the volunteer's own account of themselves, and the
@@ -326,7 +346,12 @@ def _suggest_skills_response(body):
         # leaf. The client sends `session` back unchanged on its next call.
         return _response(
             200,
-            suggest_skills_for_session(description, session, suggest=suggest_skills),
+            suggest_skills_for_session(
+                description,
+                session,
+                suggest=suggest_skills,
+                deadline_monotonic=deadline_monotonic,
+            ),
         )
 
     except ModelChainBusy as e:
@@ -365,7 +390,9 @@ def suggest_skills_handler(event, context):
         return _response(400, {"error": "Request body is not valid JSON"})
     if not isinstance(body, dict):
         return _response(400, {"error": "Request body must be a JSON object"})
-    return _suggest_skills_response(body)
+    return _suggest_skills_response(
+        body, deadline_monotonic=_request_deadline(context)
+    )
 
 
 # 2. More Organizations (Search Orgs)
