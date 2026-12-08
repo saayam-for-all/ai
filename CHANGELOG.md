@@ -10,6 +10,31 @@ team works and reviews in.
 
 ## Unreleased
 
+### Disaster Check — "Is Calamity" answer for the Request service — [#191](https://github.com/saayam-for-all/ai/issues/191), part 11
+
+**Added**
+
+- Every `200` to a `disaster_check` coordinate query carries `calamity_check`: `result`
+  (`confirmed`, `unverified` or `unavailable`), `reason`, `calamity_type` and
+  `matched_event_id`.
+  *Observable difference:* a location inside an event a feed lists returns
+  `"result": "confirmed"` naming that event; a quiet location with every feed
+  answering returns `"result": "unverified"`.
+- An optional `calamity_type` in the request (`flood`, `earthquake`,
+  `wildfire` and a few other names for them).
+  *Observable difference:* a reported flood where only an earthquake is
+  listed is `unverified` with `reason: "other_event_found"`, and the
+  earthquake is still in `events`. A type no feed covers, such as `cyclone`,
+  is `unverified` with `reason: "type_not_covered"`. A `calamity_type` that
+  is not text is a `400`.
+
+**Unchanged**
+
+- With nothing found and a feed down the answer is still
+  `502 DISASTER_CHECK_UNAVAILABLE`, whatever type was claimed. Requests
+  without `calamity_type` get the same fields as before, plus
+  `calamity_check`.
+
 ### Disaster Check — one time limit per request — [#191](https://github.com/saayam-for-all/ai/issues/191), part 7
 
 **Added**
