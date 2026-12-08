@@ -10,6 +10,13 @@ team works and reviews in.
 
 ## Unreleased
 
+### Official sources for US emergency numbers · [#257](https://github.com/saayam-for-all/ai/issues/257)
+
+**Added**
+
+- `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
+- No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
