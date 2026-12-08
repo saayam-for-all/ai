@@ -3,8 +3,9 @@
 
 import pytest
 
-from services.session_memory import update_session_memory
+from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore
+from utils import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.integration
 
@@ -34,22 +35,22 @@ def test_complete_memory_pipeline_across_requests(tmp_path):
                 else f"message {i}"
             ),
         }
-        for i in range(25)
+        for i in range(MAX_HISTORY_MESSAGES + BATCH_SIZE)
     ]
 
-    # First request: only three messages have expired.
-    # The batch threshold has not been reached.
+    # First request: the whole transcript fits the prompt window,
+    # so nothing has expired and nothing is summarized.
     memory, _ = update_session_memory(
         store,
         session_id,
-        history[:20],
+        history[:MAX_HISTORY_MESSAGES],
         fake_summarizer,
     )
 
     assert memory == ""
     assert len(summarizer_calls) == 0
 
-    # Second request: five messages have expired,
+    # Second request: one batch of messages has expired,
     # triggering the first summary.
     memory, _ = update_session_memory(
         store,

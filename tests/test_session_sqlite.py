@@ -6,10 +6,16 @@ from unittest.mock import Mock
 import pytest
 
 from services.memory_store import VersionConflict
-from services.session_memory import update_session_memory
+from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
+from utils import MAX_HISTORY_CHARS, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS
 
 pytestmark = pytest.mark.integration
+
+# One batch past the answer service's prompt window: exactly one batch has
+# fallen out of it. Written against the limits, not their current values, so
+# a change to them (#244) does not break these tests again.
+ONE_BATCH_OUT = MAX_HISTORY_MESSAGES + BATCH_SIZE
 
 
 def history(n):
@@ -23,7 +29,7 @@ def test_summary_is_durable_but_raw_turns_are_not(tmp_path):
     path = tmp_path / "session.db"
     store = SQLiteMemoryStore(path)
     summarizer = Mock(return_value="Need a ride on Fridays")
-    messages = history(25)
+    messages = history(ONE_BATCH_OUT)
     messages[0]["content"] = "Private old turn about transport"
 
     summary, active = update_session_memory(store, "session-a", messages, summarizer)
@@ -48,7 +54,9 @@ def test_summary_is_durable_but_raw_turns_are_not(tmp_path):
     assert reloaded.load("session-a")[1] == 1
 
 
-@pytest.mark.parametrize("n", range(21, 31))
+@pytest.mark.parametrize(
+    "n", range(MAX_HISTORY_MESSAGES + 1, MAX_HISTORY_MESSAGES + 11)
+)
 def test_every_turn_is_in_the_summary_or_the_prompt_window(tmp_path, n):
     from utils import GroqAnswerGenerationService
 
@@ -66,13 +74,48 @@ def test_every_turn_is_in_the_summary_or_the_prompt_window(tmp_path, n):
     ]
 
     assert {m["content"] for m in messages} <= set(summarized) | set(window)
-    assert len(active) <= 20
+    assert len(active) <= MAX_HISTORY_MESSAGES
+
+
+@pytest.mark.parametrize("count", range(1, MAX_HISTORY_MESSAGES + 1))
+def test_turns_cut_by_the_character_budget_are_summarized(tmp_path, count):
+    """Long turns leave the prompt before the message cap does (#244).
+
+    With MAX_HISTORY_CHARS the answer service can send fewer than
+    MAX_HISTORY_MESSAGES turns. A window worked out from the message count
+    alone kept the dropped turns out of the summary as well, so they reached
+    the model by neither route.
+    """
+    from utils import GroqAnswerGenerationService
+
+    store = SQLiteMemoryStore(tmp_path / "budget.db")
+    summarized = []
+
+    def summarizer(previous, batch):
+        summarized.extend(m["content"] for m in batch)
+        return "summary"
+
+    messages = [
+        {
+            "role": "user" if i % 2 == 0 else "assistant",
+            "content": f"turn {i} " + "x" * (MAX_MESSAGE_CHARS - 10),
+        }
+        for i in range(count)
+    ]
+    _, active = update_session_memory(store, "s1", messages, summarizer)
+    window = GroqAnswerGenerationService._normalize_history(messages)
+
+    assert sum(len(m.content) for m in window) <= MAX_HISTORY_CHARS
+    assert {m["content"] for m in messages} <= (
+        set(summarized) | {m.content for m in window}
+    )
+    assert len(active) <= max(len(window), BATCH_SIZE)
 
 
 def test_new_session_starts_empty_and_delete_is_scoped(tmp_path):
     store = SQLiteMemoryStore(tmp_path / "sessions.db")
     summarize = Mock(return_value="Session A insight")
-    update_session_memory(store, "session-a", history(25), summarize)
+    update_session_memory(store, "session-a", history(ONE_BATCH_OUT), summarize)
 
     other_summary, _ = update_session_memory(store, "session-b", history(2), summarize)
     assert other_summary == ""
@@ -85,7 +128,7 @@ def test_new_session_starts_empty_and_delete_is_scoped(tmp_path):
 
 def test_redact_secrets_before_summarizer_and_db_write(tmp_path):
     store = SQLiteMemoryStore(tmp_path / "secrets.db")
-    messages = history(25)
+    messages = history(ONE_BATCH_OUT)
     messages[0]["content"] = "password: hunter2 card 4111 1111 1111 1111"
     summarizer = Mock(return_value="password: hunter2 and 4111 1111 1111 1111")
 
@@ -96,7 +139,7 @@ def test_redact_secrets_before_summarizer_and_db_write(tmp_path):
     assert "hunter2" not in summary
     assert "4111" not in summary
     assert "hunter2" not in store.load("s1")[0]["memory"]
-    assert len(active) == 20
+    assert len(active) == MAX_HISTORY_MESSAGES
 
 
 def test_editing_summarized_history_restarts_the_summary(tmp_path):
@@ -106,7 +149,7 @@ def test_editing_summarized_history_restarts_the_summary(tmp_path):
     summary would answer from a conversation the client no longer has.
     """
     store = SQLiteMemoryStore(tmp_path / "edit.db")
-    messages = history(25)
+    messages = history(ONE_BATCH_OUT)
     update_session_memory(store, "s1", messages, Mock(return_value="First insight"))
     messages[0]["content"] = "changed"
 
@@ -124,7 +167,7 @@ def test_trimmed_history_drops_the_stale_summary(tmp_path):
     """A transcript shorter than what was summarized must not reuse it."""
     store = SQLiteMemoryStore(tmp_path / "trim.db")
     update_session_memory(
-        store, "s1", history(25), Mock(return_value="Old conversation")
+        store, "s1", history(ONE_BATCH_OUT), Mock(return_value="Old conversation")
     )
 
     summarizer = Mock()
@@ -204,7 +247,7 @@ def test_deleted_session_cannot_recreate_memory(tmp_path):
 
     store = SQLiteMemoryStore(tmp_path / "sessions.db")
     summarizer = Mock(return_value="Transportation every Friday")
-    messages = history(25)
+    messages = history(ONE_BATCH_OUT)
 
     update_session_memory(
         store, "session-A", messages, summarizer
@@ -233,11 +276,11 @@ def test_deletion_does_not_affect_new_session(tmp_path):
 
     with pytest.raises(SessionDeleted):
         update_session_memory(
-            store, "session-A", history(25), summarizer
+            store, "session-A", history(ONE_BATCH_OUT), summarizer
         )
 
     memory, _ = update_session_memory(
-        store, "session-B", history(25), summarizer
+        store, "session-B", history(ONE_BATCH_OUT), summarizer
     )
 
     assert memory == "New session context"

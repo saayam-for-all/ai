@@ -6,8 +6,15 @@ import pytest
 from unittest.mock import Mock
 
 import lambda_function
+from services.session_memory import BATCH_SIZE
+from utils import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.integration
+
+# A transcript that fits the answer service's prompt window, and one with
+# exactly one batch past it.
+FITS = MAX_HISTORY_MESSAGES
+ONE_BATCH_OUT = MAX_HISTORY_MESSAGES + BATCH_SIZE
 
 
 def make_history(count):
@@ -42,7 +49,7 @@ def test_memory_is_disabled_by_default(monkeypatch):
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
-        make_event(make_history(25)),
+        make_event(make_history(ONE_BATCH_OUT)),
         None,
     )
 
@@ -74,7 +81,7 @@ def test_lambda_restores_sqlite_session_memory(monkeypatch, tmp_path):
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
     first = lambda_function.generate_answer_handler(
-        make_event(make_history(20)),
+        make_event(make_history(FITS)),
         None,
     )
 
@@ -82,7 +89,7 @@ def test_lambda_restores_sqlite_session_memory(monkeypatch, tmp_path):
     assert "memory_context" not in answer.call_args.kwargs
 
     second = lambda_function.generate_answer_handler(
-        make_event(make_history(25)),
+        make_event(make_history(ONE_BATCH_OUT)),
         None,
     )
 
@@ -117,7 +124,7 @@ def test_different_session_does_not_inherit_memory(
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
     lambda_function.generate_answer_handler(
-        make_event(make_history(25), "session-A"),
+        make_event(make_history(ONE_BATCH_OUT), "session-A"),
         None,
     )
 
@@ -193,7 +200,7 @@ def test_memory_config_error_answers_without_memory(monkeypatch, tmp_path):
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
-        make_event(make_history(25)),
+        make_event(make_history(ONE_BATCH_OUT)),
         None,
     )
 
@@ -224,7 +231,7 @@ def test_version_conflict_answers_without_memory(monkeypatch, tmp_path):
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
-        make_event(make_history(25)),
+        make_event(make_history(ONE_BATCH_OUT)),
         None,
     )
 
@@ -270,7 +277,7 @@ def test_memory_modules_are_not_imported_when_demo_is_off(monkeypatch):
     )
 
     result = lambda_function.generate_answer_handler(
-        make_event(make_history(25)),
+        make_event(make_history(ONE_BATCH_OUT)),
         None,
     )
 
@@ -309,7 +316,7 @@ def test_restarted_history_answers_without_the_old_memory(monkeypatch, tmp_path)
     answer = Mock(return_value="Answer")
     monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
 
-    lambda_function.generate_answer_handler(make_event(make_history(25)), None)
+    lambda_function.generate_answer_handler(make_event(make_history(ONE_BATCH_OUT)), None)
     assert answer.call_args.kwargs["memory_context"] == (
         "Memory of the first conversation"
     )

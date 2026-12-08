@@ -64,7 +64,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
-| [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
+| [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 33 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
@@ -75,7 +75,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1386** |
+| | | | **Total** | **1398** |
 
 ## Every test
 
@@ -1135,7 +1135,7 @@ Privacy and deletion regression tests for session memory.
 
 ### `test_session_sqlite.py`
 
-*Integration · issue #197 · 21 tests*
+*Integration · issue #197 · 33 tests*
 
 Offline tests of SQLite-backed, session-scoped summarized memory.
 
@@ -1143,6 +1143,7 @@ Offline tests of SQLite-backed, session-scoped summarized memory.
 | --- | --- |
 | `test_summary_is_durable_but_raw_turns_are_not` | Summary is durable but raw turns are not. |
 | `test_every_turn_is_in_the_summary_or_the_prompt_window` | Every turn is in the summary or the prompt window. |
+| `test_turns_cut_by_the_character_budget_are_summarized` | Long turns leave the prompt before the message cap does (#244). |
 | `test_new_session_starts_empty_and_delete_is_scoped` | New session starts empty and delete is scoped. |
 | `test_redact_secrets_before_summarizer_and_db_write` | Redact secrets before summarizer and db write. |
 | `test_editing_summarized_history_restarts_the_summary` | An edited transcript is a different conversation: summarize it afresh. |
@@ -1154,7 +1155,7 @@ Offline tests of SQLite-backed, session-scoped summarized memory.
 | `test_deleted_session_cannot_recreate_memory` | Deleted session cannot recreate memory. |
 | `test_deletion_does_not_affect_new_session` | Deletion does not affect new session. |
 
-> 12 test functions expand to 21 cases through parametrisation.
+> 13 test functions expand to 33 cases through parametrisation.
 
 ### `test_skill_eval_dataset.py`
 

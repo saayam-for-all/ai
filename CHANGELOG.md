@@ -249,6 +249,29 @@ A tester can observe:
 - `tests/test_answer_conversation.py`: five tests for the budget, including the
   previously untested case of a transcript made entirely of maximum-length
   turns.
+### Session memory experiment — follow the Generate Answer history window (test only) — [#244](https://github.com/saayam-for-all/ai/issues/244), [#197](https://github.com/saayam-for-all/ai/issues/197)
+
+**Fixed**
+
+- **`services/session_memory.py` now takes the prompt window from the answer
+  service's own trimming.** It used to work the window out from
+  `MAX_HISTORY_MESSAGES` alone. With the new `MAX_HISTORY_CHARS` budget the
+  answer service can send fewer turns than that, and the turns it dropped were
+  then left out of the summary too, so the model saw them by neither route.
+  The window is now `GroqAnswerGenerationService._normalize_history` applied to
+  the same transcript, so the two cannot disagree when a limit changes.
+- **The memory tests are written against `MAX_HISTORY_MESSAGES`,
+  `MAX_MESSAGE_CHARS` and `BATCH_SIZE` instead of the literals 20, 25 and
+  4,000**, so the next change to a limit does not break them. A new test fills
+  the history with maximum-length turns and checks that every turn is in the
+  summary or the prompt; it fails against the old count-only window.
+- The correction test now replays the transcript until the backlog is caught
+  up, instead of assuming it takes exactly two requests; the bounded share per
+  request is still checked in `tests/test_session_sqlite.py`.
+
+This part exists only on `test`, where the #197 experiment lives; the #244 PR
+into `dev` does not carry it.
+
 ### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
 
 **Changed**

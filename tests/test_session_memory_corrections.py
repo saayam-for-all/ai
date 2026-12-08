@@ -4,7 +4,8 @@
 import pytest
 
 from services.sqlite_memory_store import SQLiteMemoryStore
-from services.session_memory import update_session_memory
+from services.session_memory import BATCH_SIZE, update_session_memory
+from utils import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.integration
 
@@ -13,7 +14,7 @@ pytestmark = pytest.mark.integration
 # scripts/evaluate_memory_corrections.py, so this regression test does not
 # depend on the evaluation tooling being committed.
 def build_initial_history():
-    """Create 25 messages, placing old facts outside the recent 20."""
+    """Place the five old facts exactly one batch past the prompt window."""
     history = [
         {
             "role": "user",
@@ -37,7 +38,9 @@ def build_initial_history():
         },
     ]
 
-    for i in range(19):
+    # The facts are the first batch; the filler and the question fill the
+    # prompt window behind them.
+    for i in range(MAX_HISTORY_MESSAGES - 1):
         history.append({
             "role": "assistant" if i % 2 == 0 else "user",
             "content": (
@@ -52,7 +55,7 @@ def build_initial_history():
         "content": "What were my transportation requirements?",
     })
 
-    assert len(history) == 25
+    assert len(history) == MAX_HISTORY_MESSAGES + BATCH_SIZE
     return history
 
 
@@ -86,13 +89,12 @@ def append_correction(history):
         },
     ])
 
-    assert len(history) == 29
     return history
 
 
 def expire_correction(history):
-    """Push the correction out of the latest 20 messages."""
-    for i in range(23):
+    """Push the correction out of the prompt window."""
+    for i in range(MAX_HISTORY_MESSAGES + BATCH_SIZE):
         history.append({
             "role": "assistant" if i % 2 == 0 else "user",
             "content": (
@@ -111,11 +113,9 @@ def expire_correction(history):
         ),
     })
 
-    assert len(history) == 53
-
     recent = " ".join(
         message["content"]
-        for message in history[-20:]
+        for message in history[-MAX_HISTORY_MESSAGES:]
     ).casefold()
 
     assert "monday" not in recent
@@ -184,18 +184,16 @@ def test_corrected_schedule_survives_expiration(tmp_path):
     # incorporated into persistent memory.
     expire_correction(history)
 
-    # 24 messages arrived at once: a 5-batch backlog, more than one request
-    # summarizes. The first request stops short of the correction and the
-    # next one reaches it.
-    memory, _ = update_session_memory(
-        store, session_id, history, fake_summarizer
-    )
-
-    assert "Monday" not in memory
-
-    memory, _ = update_session_memory(
-        store, session_id, history, fake_summarizer
-    )
+    # Many messages arrived at once, so the backlog can take more than one
+    # request to summarize (each request does a bounded share). Replay the
+    # transcript until a request summarizes nothing new.
+    for _ in range(10):
+        calls_before = len(summarizer_calls)
+        memory, _ = update_session_memory(
+            store, session_id, history, fake_summarizer
+        )
+        if len(summarizer_calls) == calls_before:
+            break
 
     assert "Monday" in memory
     assert "10 AM" in memory

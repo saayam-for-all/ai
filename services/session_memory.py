@@ -5,7 +5,7 @@ import json
 
 from services.memory_privacy import redact_sensitive
 from services.memory_validation import normalize_memory_history
-from utils import MAX_HISTORY_MESSAGES, MAX_SUMMARY_CHARS
+from utils import MAX_SUMMARY_CHARS, GroqAnswerGenerationService
 
 BATCH_SIZE = 5
 MAX_BATCHES_PER_REQUEST = 3
@@ -39,7 +39,7 @@ def update_session_memory(store, session_id, history, summarizer):
     """Persist summarized old turns, not pending or recent raw messages.
 
     Returns (summary, unsummarized_history). The latter belongs to the current
-    request; it exceeds the answer service's 20-message prompt cap only while
+    request; it is longer than the answer service's prompt window only while
     a long backlog is still being caught up, MAX_BATCHES_PER_REQUEST at a time.
     """
     clean_history = [
@@ -65,12 +65,23 @@ def update_session_memory(store, session_id, history, summarizer):
     if reset:
         summary, cursor = "", 0
 
-    # The answer service keeps only the last MAX_HISTORY_MESSAGES turns, so a
-    # batch is summarized as soon as any of its turns falls out of that window.
-    # Waiting for a whole batch to fall out left up to BATCH_SIZE - 1 turns in
-    # neither the summary nor the prompt. A batch may now overlap the window,
-    # which repeats a turn the model can already see rather than losing one.
-    window_start = max(0, len(clean_history) - MAX_HISTORY_MESSAGES)
+    # The answer service sends only the newest turns: at most
+    # MAX_HISTORY_MESSAGES, and only as many of those as fit MAX_HISTORY_CHARS
+    # (#244). A batch is summarized as soon as any of its turns falls out of
+    # that window. Waiting for a whole batch to fall out left up to
+    # BATCH_SIZE - 1 turns in neither the summary nor the prompt. A batch may
+    # now overlap the window, which repeats a turn the model can already see
+    # rather than losing one.
+    #
+    # The window comes from the answer service's own trimming, not from a
+    # message count kept here: with the character budget, a count alone would
+    # treat turns the prompt has already dropped as still in it, and those
+    # turns would be in neither the prompt nor the summary. The answer service
+    # trims the raw transcript, before redaction, so that is what it is given.
+    # normalize_memory_history drops exactly the messages it drops, so both
+    # lists line up from the end.
+    window = GroqAnswerGenerationService._normalize_history(history)
+    window_start = len(clean_history) - len(window)
 
     # A long transcript with no saved state - a new session_id, or a row the
     # TTL removed - used to replay every batch in one request: 76 sequential
