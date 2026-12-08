@@ -55,6 +55,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
+| [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
@@ -72,7 +73,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1213** |
+| | | | **Total** | **1230** |
 
 ## Every test
 
@@ -881,6 +882,26 @@ Prompt config.
 | `test_no_hallucination_prompt_import_consistency` | Ensure the no-hallucination module uses the config. |
 
 > 7 test functions expand to 11 cases through parametrisation.
+
+### `test_prompt_emergency_numbers.py`
+
+*Unit · issue #258 · 17 tests*
+
+No answer prompt may name an emergency number - issue #258, Task A.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_detector_catches_the_numbers_the_prompts_used_to_carry` | Prove the check bites: the old wording must be flagged. |
+| `test_detector_ignores_list_markers_limits_and_percentages` | Detector ignores list markers limits and percentages. |
+| `test_dataset_numbers_are_loaded` | Dataset numbers are loaded. |
+| `test_no_prompt_names_an_emergency_number` | No prompt names an emergency number. |
+| `test_no_prompt_contains_any_phone_like_number` | No prompt contains any phone like number. |
+| `test_every_category_is_rendered_on_both_paths` | Every category is rendered on both paths. |
+| `test_no_category_template_names_an_emergency_number` | No category template names an emergency number. |
+| `test_urgent_prompts_point_to_emergency_contacts` | Urgent prompts point to emergency contacts. |
+| `test_urgent_categories_exist` | Urgent categories exist. |
+
+> 9 test functions expand to 17 cases through parametrisation.
 
 ### `test_provider_key_settings.py`
 
