@@ -68,9 +68,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
+| [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1159** |
+| | | | **Total** | **1201** |
 
 ## Every test
 
@@ -1235,6 +1236,17 @@ Taxonomy config.
 | `test_taxonomy_descriptions_match_config` | Ensure category name-to-description mapping matches the config. |
 | `test_top_level_categories_unchanged` | Ensure the seven existing top-level categories are preserved. |
 | `test_new_category_from_config` | Ensure a new config category is recognized by the classifier. |
+
+### `test_text_scrubber.py`
+
+*Unit · issue #273 · 42 tests*
+
+IDs and contact details are removed before navbar-search text reaches AI (issue #273).
+
+| Test | Behaviour it protects |
+| --- | --- |
+
+> 0 test functions expand to 42 cases through parametrisation.
 
 ### `test_token_usage.py`
 
