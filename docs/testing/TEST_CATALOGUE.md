@@ -28,6 +28,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 20 |
+| [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms.json` | 12 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
@@ -71,7 +72,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1201** |
+| | | | **Total** | **1213** |
 
 ## Every test
 
@@ -147,6 +148,27 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
 
 > 18 test functions expand to 20 cases through parametrisation.
+
+### `test_category_synonyms.py`
+
+*Dataset · issue #273 · 12 tests*
+
+Checks config/category_synonyms.json, the navbar search synonyms (issue #273).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_every_category_id_exists_in_the_taxonomy` | Every category id exists in the taxonomy. |
+| `test_every_category_except_general_has_terms` | Every category except general has terms. |
+| `test_the_general_category_has_no_terms` | The general category has no terms. |
+| `test_each_category_has_enough_terms` | Each category has enough terms. |
+| `test_terms_are_already_normalized` | Terms are already normalized. |
+| `test_no_term_is_repeated_within_a_category` | No term is repeated within a category. |
+| `test_no_term_is_listed_under_two_categories` | No term is listed under two categories. |
+| `test_spelling_fixes_are_single_lowercase_words` | Spelling fixes are single lowercase words. |
+| `test_no_fix_rewrites_a_word_the_terms_use` | No fix rewrites a word the terms use. |
+| `test_every_fix_points_at_a_word_the_terms_use` | Every fix points at a word the terms use. |
+| `test_fixes_do_not_chain` | Fixes do not chain. |
+| `test_the_file_meets_the_minimum_size` | The file meets the minimum size. |
 
 ### `test_classification_privacy.py`
 
