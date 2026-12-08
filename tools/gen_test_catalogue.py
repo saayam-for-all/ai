@@ -58,6 +58,7 @@ FILE_META = {
     "test_deadline.py": ("#191", "services/deadline.py"),
     "test_gdacs_wildfires.py": ("#191", "services/gdacs_wildfires.py"),
     "test_area_simplification.py": ("#191", "services/area_simplification.py"),
+    "test_disaster_cross_check.py": ("#191", "services/disaster_cross_check.py"),
 }
 
 HEADER = """# Test catalogue
