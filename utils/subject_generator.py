@@ -2,12 +2,8 @@ import re
 
 from utils import token_usage
 from utils.model_fallback import busy_error, describe_model_error
-from utils.client import (
-    GEMINI_MODEL,
-    GROQ_MODEL,
-    get_gemini_llm,
-    get_groq_llm,
-)
+# Groq only until this moves onto the shared model chain (#277).
+from utils.client import GROQ_MODEL, get_groq_llm
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -142,23 +138,7 @@ Description: {description}"""
                 return _truncate_with_word_boundary(generated_subject, max_length)
             except Exception as e:
                 provider_errors.append(e)
-                print(f"Error generating subject with Groq (LangChain), trying Gemini: {describe_model_error(e)}")
-
-        # Fallback to Gemini (LangChain)
-        if (gemini_llm := get_gemini_llm()) is not None:
-            try:
-                content = _invoke_counted(
-                    gemini_llm, prompt, "gemini", GEMINI_MODEL, usage, "short"
-                )
-                generated_subject = _clean_subject(content)
-
-                # Strictly enforce max_length - truncate if necessary
-                if len(generated_subject) <= max_length:
-                    return generated_subject
-                return _truncate_with_word_boundary(generated_subject, max_length)
-            except Exception as e:
-                provider_errors.append(e)
-                print(f"Error generating subject with Gemini (LangChain): {describe_model_error(e)}")
+                print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
 
         _raise_if_busy(provider_errors)
 
@@ -182,24 +162,7 @@ Description: {description}"""
             return _truncate_with_word_boundary(generated_subject, max_length)
         except Exception as e:
             provider_errors.append(e)
-            print(f"Error generating subject with Groq (LangChain), trying Gemini: {describe_model_error(e)}")
-
-    # Fallback to Gemini (LangChain)
-    if (gemini_llm := get_gemini_llm()) is not None:
-        try:
-            content = _invoke_counted(
-                gemini_llm, prompt, "gemini", GEMINI_MODEL, usage, "long"
-            )
-            generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
-
-            # Strictly enforce max_length
-            if len(generated_subject) <= max_length:
-                return generated_subject
-            return _truncate_with_word_boundary(generated_subject, max_length)
-
-        except Exception as e:
-            provider_errors.append(e)
-            print(f"Error generating subject with Gemini (LangChain): {describe_model_error(e)}")
+            print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
 
     _raise_if_busy(provider_errors)
 
