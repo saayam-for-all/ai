@@ -10,6 +10,54 @@ team works and reviews in.
 
 ## Unreleased
 
+### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- **`run_model_chain` no longer calls a model that is still rate limited.**
+  When a model answers `429`, it is skipped on later requests until Groq's
+  retry-after has passed (15 seconds if Groq sends none). The skip uses
+  Groq's full value, not the 60 second cap on `retry_after_seconds`, because a
+  daily-limit `429` can ask for much longer. The cooldown lives at module
+  level, so it lasts across requests in the same Lambda container and starts
+  empty on a cold start. Timeouts are not cooled down.
+- A skipped model counts as rate limited, so when every model is cooling down
+  the request returns `AI_BUSY` straight away without calling any model, and
+  `retry_after_seconds` is the time until the first one frees up (still capped
+  at 60).
+
+A tester can observe:
+
+- after one `429`, the next request logs
+  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_busy seconds_left=N`
+  for that model instead of calling it again;
+- once every model has answered `429`, further requests return `503 AI_BUSY`
+  with no model call until the soonest retry-after passes.
+
+### Generate Subject shared model fallback — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- Generate Subject now uses the shared `run_model_chain` implementation
+  with `openai/gpt-oss-20b` as the primary model and
+  `openai/gpt-oss-120b` as the fallback.
+- Reuses the existing client timeouts, provider error classification
+  and failover logging without changing the shared fallback engine.
+- Preserves subject formatting, character limits, token usage tracking,
+  the `AI_BUSY` response and the existing non-busy description fallback.
+
+  *Observable difference:* when the primary model is rate limited or
+  times out, Generate Subject tries the secondary model before returning
+  `AI_BUSY`. Empty model responses also trigger fallback.
+
+**Added**
+
+- Nine automated test cases covering primary success, secondary fallback,
+  rate limits, timeouts, empty responses and missing provider configuration.
+- Updated regression tests for busy responses and token usage across
+  both model attempts.
+
+
 ### Answer prompts no longer name emergency numbers — [#258](https://github.com/saayam-for-all/ai/issues/258) (Task A)
 
 **Changed**
@@ -61,7 +109,7 @@ team works and reviews in.
   Answer make at most two model attempts and never call Gemini. The `502` and
   `AI_BUSY` responses are unchanged.
 - **Generate Subject no longer falls back to Gemini.** It runs on
-  `openai/gpt-oss-20b` only until it moves onto the shared chain.
+  `openai/gpt-oss-20b` only at this stage (superseded by the Generate Subject shared fallback change above).
   *Observable difference:* with Groq down, it returns the truncated
   description, or `AI_BUSY` if Groq was rate limited or timed out.
 

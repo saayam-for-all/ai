@@ -27,7 +27,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 0 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 22 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms.json` | 12 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 0 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 0 |
@@ -50,7 +50,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 0 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_accuracy_metrics.py`](../../tests/test_prompt_accuracy_metrics.py) | Unit | #158 | `tools/measure_prompt_accuracy.py` | 58 |
@@ -68,14 +68,14 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
-| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 0 |
-| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
-| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
+| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 24 |
+| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1260** |
+| | | | **Total** | **1253** |
 
 ## Every test
 
@@ -125,7 +125,7 @@ Tests for memory-aware answer generation.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 0 tests*
+*Contract · issue #277 · 22 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -149,6 +149,10 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
 | `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
+| `test_second_request_returns_busy_without_calling_groq_again` | Second request returns busy without calling groq again. |
+| `test_generate_answer_skips_a_model_still_in_its_retry_after` | Generate answer skips a model still in its retry after. |
+
+> 20 test functions expand to 22 cases through parametrisation.
 
 ### `test_category_synonyms.py`
 
@@ -749,7 +753,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 0 tests*
+*Unit · issue #193 · 74 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -785,6 +789,19 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
 | `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
 | `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
+| `test_cold_start_has_no_cooldowns_and_tries_every_model` | Cold start has no cooldowns and tries every model. |
+| `test_a_rate_limited_model_is_skipped_on_the_next_request` | A rate limited model is skipped on the next request. |
+| `test_a_model_is_tried_again_once_its_retry_after_has_passed` | A model is tried again once its retry after has passed. |
+| `test_cooldown_uses_the_full_retry_after_not_the_60s_cap` | Cooldown uses the full retry after not the 60s cap. |
+| `test_a_429_without_retry_after_cools_down_for_the_default` | A 429 without retry after cools down for the default. |
+| `test_every_model_cooling_down_is_busy_without_calling_any` | Every model cooling down is busy without calling any. |
+| `test_busy_response_hint_is_still_capped_while_the_skip_is_not` | Busy response hint is still capped while the skip is not. |
+| `test_a_cooling_model_plus_a_real_failure_is_not_busy` | A cooling model plus a real failure is not busy. |
+| `test_timeouts_are_not_cooled_down` | Timeouts are not cooled down. |
+| `test_skipped_busy_model_is_logged_with_its_own_reason` | Skipped busy model is logged with its own reason. |
+| `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
+
+> 41 test functions expand to 74 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 
@@ -1301,7 +1318,7 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 ### `test_smoke_tool.py`
 
-*Unit · issue #252 · 23 tests*
+*Unit · issue #252 · 24 tests*
 
 The smoke test run after every deploy to `test` (#252), checked without AWS.
 
@@ -1318,11 +1335,11 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 | `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
 | `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
 
-> 10 test functions expand to 23 cases through parametrisation.
+> 10 test functions expand to 24 cases through parametrisation.
 
 ### `test_subject_generator.py`
 
-*Unit · issue - · 14 tests*
+*Unit · issue - · 23 tests*
 
 Unit tests for the Generate Subject service.
 
@@ -1337,11 +1354,18 @@ Unit tests for the Generate Subject service.
 | `test_generate_enforces_max_length` | Generate enforces max length. |
 | `test_generate_empty_description_returns_fallback` | Generate empty description returns fallback. |
 | `test_generate_falls_back_to_description_when_no_llm` | Generate falls back to description when no llm. |
-| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject is Groq only until it moves onto the shared chain. |
+| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject uses the shared Groq-only chain. |
 | `test_prompt_keeps_concern_framing_rule` | Prompt keeps concern framing rule. |
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
+| `test_subject_primary_model_succeeds_without_fallback` | Subject primary model succeeds without fallback. |
+| `test_subject_falls_back_to_secondary_model` | Subject falls back to secondary model. |
+| `test_subject_all_models_busy` | Subject all models busy. |
+| `test_subject_empty_primary_response_uses_fallback` | Subject empty primary response uses fallback. |
+| `test_subject_no_configured_models_preserves_description` | Subject no configured models preserves description. |
+
+> 19 test functions expand to 23 cases through parametrisation.
 
 ### `test_taxonomy_config.py`
 

@@ -209,7 +209,7 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
     assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"
 
 
-# --- Generate Subject (own loop; Groq only since #277) ----------------------
+# --- Generate Subject (shared Groq model chain) ----------------------
 
 _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
@@ -219,12 +219,10 @@ def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
     groq = _FailingChatModel(groq_error) if groq_error else None
-    # Getters on `test` (#253), module globals on `dev`; see _install.
-    if hasattr(sg, "get_groq_llm"):
-        monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
-    else:
-        monkeypatch.setattr(sg, "groq_llm", groq)
-        monkeypatch.setattr(sg, "_use_groq", groq is not None)
+    monkeypatch.setattr(
+        sg, "create_chat_model",
+        lambda target, **kwargs: groq,
+    )
 
 
 def _subject(description):
@@ -340,3 +338,39 @@ def test_busy_org_search_is_still_an_organization_search_error():
     from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError
 
     assert issubclass(OrganizationSearchBusy, OrganizationSearchError)
+
+
+# --- Fall back without waiting: later requests skip busy models -------------
+
+def test_second_request_returns_busy_without_calling_groq_again(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429, retry_after=30))
+    _install(monkeypatch, cs, groq, gemini=None)
+
+    _assert_busy(_predict({"description": "I need help with math"}), retry_after=30)
+    calls_after_first = groq.calls
+
+    res = _predict({"description": "I need help with a leaking pipe"})
+
+    # Still about 30 s of cooldown left, rounded up.
+    _assert_busy(res, retry_after=30)
+    assert groq.calls == calls_after_first, "a cooling model must not be called"
+
+
+def test_generate_answer_skips_a_model_still_in_its_retry_after(monkeypatch):
+    import utils
+
+    made = []
+
+    def create(target, temperature):
+        made.append(target.model)
+        return _FailingChatModel(_groq_error(RateLimitError, 429, retry_after=45))
+
+    monkeypatch.setattr(utils, "create_chat_model", create)
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+    LF.generate_answer_handler({"body": json.dumps(body)}, None)
+    first = list(made)
+
+    res = LF.generate_answer_handler({"body": json.dumps(body)}, None)
+
+    _assert_busy(res, retry_after=45)
+    assert made == first, "no model should be built or called on the second request"

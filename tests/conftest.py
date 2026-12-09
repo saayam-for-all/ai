@@ -56,6 +56,20 @@ def _provider_keys(monkeypatch):
     _clear_client_caches()
 
 
+@pytest.fixture(autouse=True)
+def _fresh_busy_cooldowns():
+    """Start every test with no model cooling down (#277).
+
+    The cooldown is module state that outlives a request by design, so without
+    this a 429 in one test would make the next test skip that model.
+    """
+    from utils import model_fallback
+
+    model_fallback.reset_busy_cooldowns()
+    yield
+    model_fallback.reset_busy_cooldowns()
+
+
 # ---------------------------------------------------------------------------
 # Guardrail: the default run must not touch the network
 # ---------------------------------------------------------------------------
