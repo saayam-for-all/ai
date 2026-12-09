@@ -10,6 +10,188 @@ team works and reviews in.
 
 ## Unreleased
 
+### Answer prompts no longer name emergency numbers — [#258](https://github.com/saayam-for-all/ai/issues/258) (Task A)
+
+**Changed**
+
+- **Nine answer prompts in `config/all_prompts.py` no longer give the model
+  emergency numbers as examples.** They used to say "911 for US, 112 for EU"
+  and, for mental health, "988 for US, Crisis Text Line 741741". A model
+  repeats examples, so a user outside the US or EU asking for urgent help
+  could be told to call 911. The emergency, emergency clothing, home repair,
+  healthcare, medical navigation, mental wellbeing, health education, elderly
+  support and senior medical prompts now tell the model never to state an
+  emergency or hotline number itself, and to point the user to local
+  emergency services and the Emergency Contacts page, which resolves the
+  right numbers for their country. This also stops those prompts
+  contradicting the base instruction they share ("Do NOT provide emergency
+  numbers or contact information"). A tester can observe:
+  - an urgent question on Generate Answer or the chat follow-up returns no
+    emergency phone number, for any location;
+  - the answer tells the user to contact local emergency services and to use
+    the Emergency Contacts page instead.
+
+**Added**
+
+- **`tests/test_prompt_emergency_numbers.py`.** Renders every category
+  prompt on both the one-shot and conversational paths for six locations and
+  fails if any contains a number from `services/emergency_numbers.json`, a
+  well-known hotline, or any other run of three or more digits. It also fails
+  if an urgent prompt stops pointing to Emergency Contacts.
+
+### Official sources for US emergency numbers · [#257](https://github.com/saayam-for-all/ai/issues/257)
+
+**Added**
+
+- `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
+- No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
+### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- **The shared model chain is now `openai/gpt-oss-20b` → `openai/gpt-oss-120b`.**
+  Removed `gemini-2.5-flash` (retired, returns 404; the free-tier key can't
+  take requests with personal details) and the Groq Preview model
+  `openai/gpt-oss-safeguard-20b` (3 requests/min). `_load_model_chain` now
+  requires every target to be Groq instead of a final Gemini target. The
+  Gemini client code stays in `utils/client.py` so a paid key can be added
+  back later. More Organizations has its own provider list and is unchanged.
+  *Observable difference:* Predict Category, volunteer skills and Generate
+  Answer make at most two model attempts and never call Gemini. The `502` and
+  `AI_BUSY` responses are unchanged.
+- **Generate Subject no longer falls back to Gemini.** It runs on
+  `openai/gpt-oss-20b` only until it moves onto the shared chain.
+  *Observable difference:* with Groq down, it returns the truncated
+  description, or `AI_BUSY` if Groq was rate limited or timed out.
+
+### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
+
+**Fixed**
+
+- **LangChain and raw SDK model clients now share a 5 s / 0-retry limit.** A
+  hung or rate-limited provider used to hold the request until API Gateway
+  answered 504 at 29 s, so the fallback chain never ran. create_chat_model
+  passes 	imeout / max_retries into _create_chat_model_cached (cache key
+  next to the API key), and on to ChatGroq / ChatGoogleGenerativeAI. The raw
+  Groq and Gemini clients from the lazy getters get the same budget. Org
+  search already builds through the factory on 	est, so it is covered too.
+  *Observable difference:* a silent or 429-stuck provider fails within about
+  5–7 s per target and the chain moves on (or returns an explicit error)
+  instead of a gateway 504. Worst case across the four configured targets
+  stays under the 29 s API Gateway limit.
+
+### Busy response when every model is busy — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **`AI_BUSY` from all five model-backed services.** When every model is rate
+  limited or timed out, Predict Category, volunteer skills, Generate Answer,
+  Generate Subject and More Organizations now answer straight away with
+  `statusCode` `503` and
+  `{"error": "AI service is busy", "code": "AI_BUSY", "retryable": true, "retry_after_seconds": N}`,
+  instead of a generic `502` or a gateway timeout. `retry_after_seconds` is
+  Groq's own retry-after when it sends one (the soonest across models, rounded
+  up, capped at 60), otherwise 15. It sits in the body because a header does
+  not reach the browser through non proxy integration. More Organizations also
+  keeps `organizations: []`, so the data team's aggregator is unaffected.
+- **`ModelChainBusy`**, raised by `run_model_chain` when at least one attempt
+  was rate limited or timed out and every other one was a retired model or a
+  provider with no key. It subclasses `ModelChainExhausted`, so existing
+  handlers keep working. `busy_error()` applies the same rule to the two
+  services that run their own provider loop.
+- **`ModelNotConfiguredError`** for a provider with no API key, raised by
+  `create_chat_model` and the raw-client paths in place of a plain
+  `ValueError` / `ModelResponseError`. It still subclasses both, and lets the
+  busy check skip a missing Gemini key.
+
+**Changed**
+
+- Generate Subject no longer logs the description (`print("truncated", ...)`),
+  and its provider errors are logged through `describe_model_error`.
+
+A tester can observe:
+
+- every model answering `429`: each service returns `503` with
+  `body.code == "AI_BUSY"` in well under a second (with #264's no-retry
+  settings in place);
+- Generate Subject returns `AI_BUSY` instead of the description's first 70
+  characters dressed up as a subject;
+- an auth error, a model that answered with bad output, or an empty result is
+  not busy: the service returns its existing `502` code as before.
+
+### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
+
+**Changed**
+
+- `volunteer_skills` mode returns only the skills found in the description
+  just sent. It used to merge every description in the session, so "good at
+  gardening" and then "good at math" returned both. The Volunteer Wizard keeps
+  the skills already ticked in its own list, so returning earlier ones would
+  bring back skills the volunteer had unticked. `unmatched_skills` follows the
+  same rule, and the session still answers a repeated description with no
+  model call.
+  *Observable difference:* after "good at gardening", sending "good at math"
+  returns math only. Sending "good at gardening" again returns gardening only,
+  with `cached: true`.
+
+
+### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
+
+**Changed**
+
+- `GROQ_PARAM_NAME` and `GEMINI_PARAM_NAME` (#252) are read when the keys are first loaded, not at import. Unset uses `/dev/saayam/GenAI/groq/key` and `/dev/saayam/GenAI/gemini/key`; an empty name still skips that provider. The warning for a parameter missing from SSM now reads `Parameters not found in SSM, continuing without them`. Caching, the 30s retry backoff and the short SSM timeouts are unchanged.
+
+**Fixed**
+
+- If the function can't read one provider's key because of a permission error (`AccessDeniedException`), it logs a warning naming that parameter and keeps working with the other provider. Previously one denied parameter failed the whole read, so neither provider loaded.
+
+### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
+
+**Changed**
+
+- Provider keys and provider SDKs (`groq`, `google.genai`, `langchain_groq`, `langchain_google_genai`) are loaded on first model use, not at import, so cold starts (including Emergency Contacts) skip SSM and provider SDK imports.
+- Import-time singletons replaced by accessors: `get_groq_client()`, `get_gemini_client()`, `get_groq_llm()`, `get_gemini_llm()`, `has_groq()`.
+- The `INIT LOG: ... Key Found` lines now appear on first model use, not at cold start.
+
+**Fixed**
+
+- A failed SSM read is no longer cached for the container's lifetime; it is retried after 30s.
+- The SSM client uses 2s connect/read timeouts and at most 2 attempts, staying under API Gateway's 29s limit.
+
+### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+
+**Added**
+
+- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
+  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
+  skips that provider. The deployed functions keep today's names, so nothing
+  changes for them. The test function points at its own test-only Groq key and
+  runs Groq-only.
+  *Observable difference:* none on `dev`. On `test`, model-backed requests
+  succeed once the function's settings and role are in place.
+- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
+  each sample in `tests/smoke/` to the test function and fails the run on a
+  server error or a missing field. Contributors add their own samples.
+  *Observable difference:* the deploy run on `test` lists one line per sample
+  with its status, time and a preview of the response.
+- **A "Sync dev into test" pull request after every merge into `dev`**, and
+  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
+  `test` does not check.
+
+### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Fixed**
+
+- **A coordinate too large for a float no longer crashes the request.** JSON
+  allows an integer of any length, and `float()` raises `OverflowError` on one
+  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
+  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
+  500. Both now treat it as an unusable coordinate, like any other.
+  *Observable difference:* that request now answers from the caller's IP and
+  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
+  The web app sends a query string, so it never sent such a value.
+
 ### Volunteer skill suggestions — [#216](https://github.com/saayam-for-all/ai/issues/216)
 
 **Added**
@@ -101,6 +283,15 @@ team works and reviews in.
 - A request without `mode`, or with `mode` null or `""`, returns exactly what
   it did before. `tests/test_skill_suggestion.py` pins the full response.
 
+### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+
+**Changed**
+
+- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
+- Each failed model attempt logs a `MODEL_FAILOVER` warning.
+- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+
+
 ### Emergency Contacts: request logging and location fields — [#146](https://github.com/saayam-for-all/ai/issues/146) · PR [#229](https://github.com/saayam-for-all/ai/pull/229)
 
 **Added**
@@ -150,6 +341,7 @@ team works and reviews in.
   as not sent, and a number is read as text.
   *Observable difference:* `{"city": ["a"], "country": "IN"}` returns India's
   numbers instead of a `500`.
+
 
 ### Token usage tracking & reasoning effort — [#194](https://github.com/saayam-for-all/ai/issues/194)
 

@@ -2,8 +2,8 @@
 Guards the two failure modes behind "every request lands in General".
 
 1. A retired Groq model (or any Groq API error) must NOT crash the request.
-   The classifier must continue through the configured Groq targets and then
-   use Gemini if none of them succeeds.
+   The classifier must continue through the configured Groq targets. Gemini
+   is out of the chain for now (#277), so it is never asked.
 
 2. Model IDs and per-model request options must come from model_routing.json,
    rather than hardcoded literals that can silently go stale.
@@ -25,6 +25,11 @@ from utils import token_usage
 from utils.model_fallback import ModelChainExhausted, ModelTarget
 
 
+def _returning(value):
+    """An accessor stand-in that always hands back the same object."""
+    return lambda: value
+
+
 # Category prediction degrades rather than failing when the model or its
 # artefacts are unavailable.
 pytestmark = pytest.mark.unit
@@ -39,11 +44,6 @@ _CONFIGURED_GROQ_MODELS = [
     for entry in _ROUTING_CONFIG["model_chain"]
     if entry["provider"] == "groq"
 ]
-_CONFIGURED_GEMINI_MODEL = next(
-    entry["model"]
-    for entry in _ROUTING_CONFIG["model_chain"]
-    if entry["provider"] == "gemini"
-)
 
 
 def _groq_response(payload):
@@ -122,9 +122,8 @@ def _assert_groq_error_falls_back(monkeypatch, exc):
         }
     )
     gemini = _RecordingGemini(payload={"category": "1", "confidence": 0.9})
-    monkeypatch.setattr(cs, "client", groq)
-    monkeypatch.setattr(cs, "_use_groq", True)
-    monkeypatch.setattr(cs, "_gemini_client", gemini)
+    monkeypatch.setattr(cs, "get_groq_client", _returning(groq))
+    monkeypatch.setattr(cs, "get_gemini_client", _returning(gemini))
 
     result = cs.GroqClassificationService()._predict_one_level(
         "I need help with math",
@@ -193,9 +192,8 @@ def test_primary_failure_tries_secondary_groq_before_gemini(
         }
     )
     gemini = _RecordingGemini(payload=successful_payload)
-    monkeypatch.setattr(cs, "client", groq)
-    monkeypatch.setattr(cs, "_use_groq", True)
-    monkeypatch.setattr(cs, "_gemini_client", gemini)
+    monkeypatch.setattr(cs, "get_groq_client", _returning(groq))
+    monkeypatch.setattr(cs, "get_gemini_client", _returning(gemini))
 
     service = cs.GroqClassificationService()
     result = getattr(service, method_name)(
@@ -222,9 +220,8 @@ def test_healthy_primary_is_not_retried(monkeypatch):
     payload = {"categories": [{"category": "1", "confidence": 0.95}]}
     groq = _ModelAwareGroq({primary: _groq_response(payload)})
     gemini = _RecordingGemini(payload=payload)
-    monkeypatch.setattr(cs, "client", groq)
-    monkeypatch.setattr(cs, "_use_groq", True)
-    monkeypatch.setattr(cs, "_gemini_client", gemini)
+    monkeypatch.setattr(cs, "get_groq_client", _returning(groq))
+    monkeypatch.setattr(cs, "get_gemini_client", _returning(gemini))
 
     result = cs.GroqClassificationService()._predict_ranked_level(
         "I need help with math",
@@ -238,7 +235,7 @@ def test_healthy_primary_is_not_retried(monkeypatch):
     assert not gemini.calls
 
 
-def test_all_groq_failures_reach_the_configured_gemini_model(monkeypatch):
+def test_all_groq_failures_exhaust_the_chain_without_gemini(monkeypatch):
     groq = _ModelAwareGroq(
         {
             model: GroqError(f"{model} unavailable")
@@ -247,20 +244,19 @@ def test_all_groq_failures_reach_the_configured_gemini_model(monkeypatch):
     )
     payload = {"categories": [{"category": "1", "confidence": 0.88}]}
     gemini = _RecordingGemini(payload=payload)
-    monkeypatch.setattr(cs, "client", groq)
-    monkeypatch.setattr(cs, "_use_groq", True)
-    monkeypatch.setattr(cs, "_gemini_client", gemini)
+    monkeypatch.setattr(cs, "get_groq_client", _returning(groq))
+    monkeypatch.setattr(cs, "get_gemini_client", _returning(gemini))
 
-    result = cs.GroqClassificationService()._predict_ranked_level(
-        "I need help with math",
-        ["1", "4"],
-        accumulator=token_usage.new_accumulator(),
-        depth=0,
-    )
+    with pytest.raises(ModelChainExhausted):
+        cs.GroqClassificationService()._predict_ranked_level(
+            "I need help with math",
+            ["1", "4"],
+            accumulator=token_usage.new_accumulator(),
+            depth=0,
+        )
 
-    assert result == [{"category": "1", "confidence": 0.88}]
     assert [call["model"] for call in groq.calls] == _CONFIGURED_GROQ_MODELS
-    assert [call["model"] for call in gemini.calls] == [_CONFIGURED_GEMINI_MODEL]
+    assert not gemini.calls
 
 
 def test_total_chain_failure_is_a_clear_502(monkeypatch):

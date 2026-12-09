@@ -1,3 +1,6 @@
+import os
+import re
+from pathlib import Path
 import json
 import logging
 from utils.subject_generator import generate_subject_from_description
@@ -9,9 +12,17 @@ from services.skill_suggestion_service import (
 )
 from utils.categories import help_categories
 from utils.generate_answer_service import generate_ai_answer
-from utils.model_fallback import ModelChainExhausted
+from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
+    ModelChainExhausted,
+)
 from services.emergency import get_emergency_services
-from utils.search_orgs import OrganizationSearchError, find_organizations
+from utils.search_orgs import (
+    OrganizationSearchBusy,
+    OrganizationSearchError,
+    find_organizations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -178,6 +189,28 @@ def _response(status_code, body):
     }
 
 
+AI_BUSY_CODE = "AI_BUSY"
+
+
+def _busy_response(retry_after_seconds=None, **extra):
+    """Every model is busy: answer fast and tell the client to try again.
+
+    One shape for every service (#277), so the web client needs one check:
+    statusCode 503 and body.code == "AI_BUSY". retry_after_seconds lives in the
+    body because a Retry-After header does not reach the browser through non
+    proxy integration. ``extra`` adds fields a caller still expects, such as
+    organizations: [] for the org aggregator.
+    """
+    body = {
+        "error": "AI service is busy",
+        "code": AI_BUSY_CODE,
+        "retryable": True,
+        "retry_after_seconds": retry_after_seconds or DEFAULT_RETRY_AFTER_SECONDS,
+    }
+    body.update(extra)
+    return _response(503, body)
+
+
 def _proxy_response(status_code, body):
     """Response for methods that use Lambda PROXY integration.
 
@@ -244,6 +277,11 @@ def predict_category_handler(event, context):
         # label from category_name. Return the ranked objects unchanged.
         return _response(200, {"categories": ranked_categories, "token_usage": token_usage})
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out. Answer now so the screen
+        # can fall back to the category picker (#277).
+        print("ERROR: category prediction busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted as e:
         print(f"ERROR: category prediction model chain exhausted: {e}")
         return _response(
@@ -294,6 +332,9 @@ def _suggest_skills_response(body):
             suggest_skills_for_session(description, session, suggest=suggest_skills),
         )
 
+    except ModelChainBusy as e:
+        print("ERROR: suggest_skills busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted:
         # The exception text names only the operation, but it is not needed:
         # the model chain has already logged each provider failure.
@@ -373,6 +414,11 @@ def search_orgs_handler(event, context):
 
         return _response(200, orgs)
 
+    except OrganizationSearchBusy as e:
+        # Every provider is rate limited or timed out (#277). Keep
+        # organizations: [] because the aggregator reads that field.
+        print("ERROR: organization search busy: every provider is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds, organizations=[])
     except OrganizationSearchError as e:
         # Every provider failed. The caller needs to know this is a provider
         # outage rather than a bad request, and the detail belongs in
@@ -409,6 +455,176 @@ def emergency_contacts_handler(event, context):
         logger.exception("emergency_contacts failed: %s", type(e).__name__)
         return _proxy_response(500, {"error": "Emergency services lookup failed"})
 
+
+class _MemoryRequestRejected(Exception):
+    """A session-memory error the caller must see, with its HTTP status.
+
+    Defined here, not in services/, so generate_answer_handler can catch it
+    without importing the memory modules on requests where the demo is off.
+    """
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _local_session_memory(body, conversation_history):
+    """Retrieve session memory for the local SQLite demo only."""
+
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    # A local SQLite file is not safe as shared Lambda persistence.
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    session_id = body.get("session_id")
+
+    if session_id is None:
+        return None
+
+    if (
+        not isinstance(session_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", session_id)
+    ):
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    if conversation_history is None:
+        return None
+
+    # Lazy imports preserve behavior for unrelated Lambda services.
+    from services.memory_validation import InvalidMemoryRequest
+    from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
+    from services.session_memory import update_session_memory
+    from services.memory_summarizer import summarize_memory
+
+    try:
+        db_path = Path(
+            os.getenv(
+                "SAAYAM_MEMORY_SQLITE_PATH",
+                ".local/session_memory.db",
+            )
+        )
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        store = SQLiteMemoryStore(db_path)
+
+        memory, _ = update_session_memory(
+            store,
+            session_id,
+            conversation_history,
+            summarize_memory,
+        )
+
+    except SessionDeleted:
+        raise _MemoryRequestRejected(410, "Session deleted. Start a new session.")
+
+    except InvalidMemoryRequest:
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    except Exception as e:
+        # Memory is optional context. A model chain outage, a broken route,
+        # a VersionConflict from two tabs on one session or a locked SQLite
+        # file costs the answer its memory, not the answer itself.
+        print(
+            "WARNING: generate_answer session memory unavailable, "
+            f"answering without it: {type(e).__name__}: {e}"
+        )
+        return None
+
+    return memory or None
+
+def _local_memory_controls_store():
+    """Return the SQLite demo store only outside AWS Lambda."""
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    from services.sqlite_memory_store import SQLiteMemoryStore
+
+    db_path = Path(
+        os.getenv(
+            "SAAYAM_MEMORY_SQLITE_PATH",
+            ".local/session_memory.db",
+        )
+    )
+
+    return SQLiteMemoryStore(db_path)
+
+
+def local_memory_controls_handler(event, context):
+    """Local-only, non-routed handler for viewing or deleting memory."""
+    try:
+        # The store constructor creates directories and opens SQLite, so a bad
+        # SAAYAM_MEMORY_SQLITE_PATH must land in the 503 branch below.
+        store = _local_memory_controls_store()
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
+    if store is None:
+        return _response(404, {"error": "Memory controls unavailable"})
+
+    try:
+        body = _parse_event_body(event)
+
+        if not isinstance(body, dict):
+            raise ValueError("Invalid request")
+
+        session_id = body.get("session_id")
+        action = body.get("action")
+
+        if not isinstance(session_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{8,128}", session_id
+        ):
+            raise ValueError("Invalid session identifier")
+
+        if action == "view":
+            state, _ = store.load(session_id)
+
+            return _response(
+                200,
+                {
+                    "session_id": session_id,
+                    "memory": state.get("memory", ""),
+                },
+            )
+
+        if action == "delete":
+            store.delete(session_id)
+
+            return _response(
+                200,
+                {
+                    "message": "Session memory deleted",
+                    "new_session_required": True,
+                },
+            )
+
+        return _response(400, {"error": "Unsupported memory action"})
+
+    except ValueError as error:
+        from services.sqlite_memory_store import SessionDeleted
+
+        if isinstance(error, SessionDeleted):
+            return _response(
+                410,
+                {"error": "Session deleted. Start a new session."},
+            )
+
+        return _response(400, {"error": "Invalid memory request"})
+
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
 
 # 4. Generate Answer
 def generate_answer_handler(event, context):
@@ -459,25 +675,29 @@ def generate_answer_handler(event, context):
         additional_info = ""
 
         if not subject or not description:
-            if not user_id or not req_id:
-                return _response(
-                    400,
-                    {
-                        "error": (
-                            "Provide either subject and description, or "
-                            "user_id and req_id to look them up"
-                        )
-                    },
-                )
+            has_identifiers = bool(user_id and req_id)
+            data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
 
-            data = _lookup_request(str(user_id), str(req_id))
-            if err := data.get("error"):
-                if data.get("error_kind") == "not_found":
+            if not has_identifiers:
+                if not follow_up:
+                    return _response(
+                        400,
+                        {
+                            "error": (
+                                "Provide either subject and description, or "
+                                "user_id and req_id to look them up"
+                            )
+                        },
+                    )
+                degraded_from = "REQUEST_OWNER_MISSING"
+            elif data.get("error") and data.get("error_kind") == "not_found":
+                if not follow_up:
                     return _response(
                         404,
                         {"error": "No request found for the given user_id and req_id"},
                     )
-
+                degraded_from = "REQUEST_NOT_FOUND"
+            elif err := data.get("error"):
                 if data.get("error_kind") == "schema_mismatch":
                     # Our SQL no longer matches the database - a table or
                     # column was renamed underneath us. That is our defect, and
@@ -507,15 +727,6 @@ def generate_answer_handler(event, context):
                     )
 
                 if follow_up:
-                    # Degraded, not broken. The person asked a question we can
-                    # answer on its own merits; losing the request row costs us
-                    # the tailoring, not the reply. The failure is still logged
-                    # above and still named in the response, so this never
-                    # hides an outage from whoever is triaging one - it only
-                    # stops the outage reaching the beneficiary as a dead end.
-                    subject = subject or follow_up[:120]
-                    description = follow_up
-                    source = "conversation"
                     degraded_from = failure[2]
                 else:
                     status, message, code, retryable = failure
@@ -541,6 +752,12 @@ def generate_answer_handler(event, context):
                     category = help_categories.get(str(data.get("req_cat_id")))
                 additional_info = _describe_additional_info(data.get("additional_info"))
 
+        if degraded_from:
+            subject = subject or follow_up[:120]
+            description = follow_up
+            source = "conversation"
+            print(f"WARN: generate_answer answering from conversation: {degraded_from}")
+
         if not description:
             return _response(400, {"error": "description is required and was empty"})
         if not subject:
@@ -556,17 +773,39 @@ def generate_answer_handler(event, context):
                 f"{description}\n\n"
                 f"Additional details provided with this request:\n{additional_info}"
             )
+        # Only a client error in the memory lookup may answer 400. A ValueError
+        # raised while generating the answer - "Gemini client not initialized"
+        # when Groq has already failed - is a provider outage, not a bad
+        # request, and server-side memory failures degrade to no memory.
+        try:
+            memory_context = _local_session_memory(
+                body,
+                conversation_history,
+            )
+
+        except _MemoryRequestRejected as rejected:
+            return _response(rejected.status, {"error": rejected.message})
 
         try:
-            answer = generate_ai_answer(
-                category=category,
-                subject=subject,
-                description=description,
-                location=location,
-                gender=body.get("gender"),
-                age=body.get("age"),
-                conversation_history=conversation_history,
-            )
+            answer_kwargs = {
+                "category": category,
+                "subject": subject,
+                "description": description,
+                "location": location,
+                "gender": body.get("gender"),
+                "age": body.get("age"),
+                "conversation_history": conversation_history,
+            }
+
+            if memory_context:
+                answer_kwargs["memory_context"] = memory_context
+
+            answer = generate_ai_answer(**answer_kwargs)
+        except ModelChainBusy as e:
+            # Every model is rate limited or timed out (#277). The chat shows
+            # "busy, try again" instead of an empty reply.
+            print("ERROR: generate_answer busy: every model is rate limited or timed out")
+            return _busy_response(e.retry_after_seconds)
         except Exception as e:
             # Reporting a model failure as a 200 whose answer is the string
             # "Error: Failed to generate answer" hid Groq outages and retired
@@ -640,6 +879,11 @@ def generate_subject_handler(event, context):
             "description_length": len(description)
         })
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out (#277). The web client
+        # already falls back to its own subject when body.subject is missing.
+        print("ERROR: generate_subject busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except Exception as e:
         return _response(500, {"error": str(e)})
 
