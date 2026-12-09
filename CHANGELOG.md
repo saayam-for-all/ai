@@ -10,6 +10,30 @@ team works and reviews in.
 
 ## Unreleased
 
+### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- **`run_model_chain` no longer calls a model that is still rate limited.**
+  When a model answers `429`, it is skipped on later requests until Groq's
+  retry-after has passed (15 seconds if Groq sends none). The skip uses
+  Groq's full value, not the 60 second cap on `retry_after_seconds`, because a
+  daily-limit `429` can ask for much longer. The cooldown lives at module
+  level, so it lasts across requests in the same Lambda container and starts
+  empty on a cold start. Timeouts are not cooled down.
+- A skipped model counts as rate limited, so when every model is cooling down
+  the request returns `AI_BUSY` straight away without calling any model, and
+  `retry_after_seconds` is the time until the first one frees up (still capped
+  at 60).
+
+A tester can observe:
+
+- after one `429`, the next request logs
+  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_busy seconds_left=N`
+  for that model instead of calling it again;
+- once every model has answered `429`, further requests return `503 AI_BUSY`
+  with no model call until the soonest retry-after passes.
+
 ### Model request timeouts — [#263](https://github.com/saayam-for-all/ai/issues/263) · PR [#264](https://github.com/saayam-for-all/ai/pull/264)
 
 **Fixed**
