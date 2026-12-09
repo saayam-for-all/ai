@@ -553,8 +553,11 @@ returns HTTP 200 with `disaster_detected: null`, `confidence: unverified`, an
 explanation and empty events, without model calls. This is not an all-clear.
 Consumers must require exact boolean true before treating it as a detection.
 
-Do not mix snippets with `latitude`, `longitude`, `radius_km` or `window_hours`,
-even null fields: mixed modes and invalid snippets/metadata return 400. Required
+Do not mix nonblank snippets with `latitude`, `longitude`, `radius_km` or
+`window_hours`, even null coordinate fields: genuine mixed modes and invalid
+news snippets/metadata return 400. An empty, whitespace-only or null optional
+`news_snippet` uses the ordinary coordinate path; coordinates are still required
+and validated. Non-string snippets remain invalid and cannot bypass validation. Required
 feed/geocoder failures and stale news feed fallbacks return retryable 502
 `DISASTER_CHECK_UNAVAILABLE`, without a detection boolean. A model outage alone
 does not invalidate authoritative evidence.

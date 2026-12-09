@@ -807,3 +807,20 @@ def test_a_direct_invoke_where_the_event_is_the_payload(feeds, on_the_day_of_the
     with feeds(usgs=KAHRAMANMARAS):
         res = LF.lambda_handler({"service": "disaster_check", **GAZIANTEP}, None)
     assert res["body"]["disaster_detected"] is True
+
+
+@pytest.mark.parametrize("snippet", ["", " \t\n", None])
+@pytest.mark.parametrize("wrapper", [False, True])
+def test_blank_optional_news_uses_actual_coordinate_feeds_through_unified_router(feeds, snippet, wrapper):
+    payload = {"service": "disaster_check", "news_snippet": snippet, **GAZIANTEP}
+    with feeds() as http, mock.patch.object(LF, "cross_check_news_result") as cross_check:
+        response = LF.lambda_handler({"body": json.dumps(payload)} if wrapper else payload, None)
+    assert response["statusCode"] == 200
+    result = response["body"]
+    assert result["disaster_detected"] is False
+    assert result["events"] == []
+    assert result["confidence"] is None
+    assert len(result["sources_checked"]) == 3
+    assert all(source["status"] == "ok" for source in result["sources_checked"])
+    assert http.call_count == 3
+    cross_check.assert_not_called()

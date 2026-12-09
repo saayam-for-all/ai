@@ -575,7 +575,11 @@ def disaster_check_handler(event, context):
 
     try:
         with deadline.limit(deadline.seconds_for(context)):
-            if "news_snippet" in body:
+            snippet = body.get("news_snippet")
+            # Empty optional text means coordinate mode, as before Part 4.
+            # Other non-string inputs still reach news validation and fail 400.
+            empty_snippet = snippet is None or (isinstance(snippet, str) and not snippet.strip())
+            if "news_snippet" in body and not empty_snippet:
                 result = check_news(body)
                 return _response(200, cross_check_news_result(
                     result, body["news_snippet"], time_left=deadline.remaining(),

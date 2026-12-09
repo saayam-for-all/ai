@@ -70,7 +70,34 @@ def test_mixed_query_is_rejected_before_provider_calls(edges, extra):
     assert not edges[0].called and not edges[1].called
 
 
-def test_blank_snippet_cannot_silently_fall_through_to_coordinate_query(edges):
-    result = LF.disaster_check_handler({"news_snippet": "", **POINT}, None)
+@pytest.mark.parametrize("snippet", ["", " \t\n", None])
+def test_empty_optional_snippet_routes_to_coordinates_without_news_or_model(edges, snippet):
+    finding = {"disaster_detected": False, "confidence": None, "events": [], "sources_checked": []}
+    with mock.patch.object(LF, "check_location", return_value=finding) as coordinate, mock.patch.object(
+        LF, "check_news"
+    ) as news_check, mock.patch.object(LF, "cross_check_news_result") as model_check:
+        result = LF.lambda_handler(
+            {"body": json.dumps({"service": "disaster_check", "news_snippet": snippet, **POINT})}, None
+        )
+    assert result["statusCode"] == 200
+    assert result["body"] == finding
+    coordinate.assert_called_once_with(**POINT, radius_km=50.0, window_hours=72.0)
+    news_check.assert_not_called()
+    model_check.assert_not_called()
+    edges[0].assert_not_called()
+    edges[1].assert_not_called()
+
+
+@pytest.mark.parametrize("snippet", [False, 0, 123, [], {}])
+def test_invalid_non_string_snippets_with_coordinates_do_not_bypass_validation(edges, snippet):
+    with mock.patch.object(LF, "check_location") as coordinate, mock.patch.object(
+        LF, "cross_check_news_result"
+    ) as model:
+        result = LF.lambda_handler(
+            {"body": json.dumps({"service": "disaster_check", "news_snippet": snippet, **POINT})}, None
+        )
     assert result["statusCode"] == 400
-    assert not edges[1].called
+    coordinate.assert_not_called()
+    model.assert_not_called()
+    edges[0].assert_not_called()
+    edges[1].assert_not_called()

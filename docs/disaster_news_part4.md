@@ -53,14 +53,17 @@ an empty successful answer or an all-clear. Coordinates do not invoke an LLM.
 | Field | Use |
 |---|---|
 | `service` | `disaster_check` on the unified router |
-| `news_snippet` | Nonempty string, at most 2000 characters |
+| `news_snippet` | Nonempty string (max 2000) for news; empty/null optional text uses coordinates |
 | `published_at` | Optional ISO timestamp with timezone, not in the future; publication metadata only |
 | `reference_at` | Independently trusted caller timestamp with timezone, required for relative dates; not in the future |
 | `timezone` | Explicit IANA timezone, required for calendar dates and relative expressions |
 
-Do not combine a news snippet with `latitude`, `longitude`, `radius_km` or
-`window_hours`, even if those fields are null. Invalid snippets/metadata and
-mixed modes yield 400. Malformed request JSON also yields 400.
+A nonblank news snippet cannot be combined with `latitude`, `longitude`,
+`radius_km` or `window_hours`, even null coordinate fields. An empty,
+whitespace-only or null optional `news_snippet` instead uses the coordinate
+path, preserving legacy callers; coordinates must still be present and valid.
+Other non-string values remain invalid news input. Invalid inputs, genuine
+mixed modes and malformed request JSON yield 400.
 
 The entire snippet must describe one report. Optional final punctuation and a
 comma before `on` are accepted. Patterns include:
@@ -232,8 +235,9 @@ synthetic. The tool blocks network/real AWS access and uses fake model replies;
 news replays remain covered separately. Historical geometry replay is not a
 reconstruction of an earlier fire footprint.
 
-Validation results and remaining repository lint/security findings are recorded
-in [the completion report](disaster_news_part4_completion.md).
+Validation results and implementation handoff notes are recorded in the
+[PR #238 handoff comment](https://github.com/saayam-for-all/ai/pull/238#issuecomment-7566328424), rather than
+maintained as separate repository handoff documents.
 
 ## Remaining limits
 

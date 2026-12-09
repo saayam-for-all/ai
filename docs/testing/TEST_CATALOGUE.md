@@ -29,13 +29,21 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
+| [`tests/test_deadline.py`](../../tests/test_deadline.py) | Unit | #191 | `services/deadline.py` | 35 |
 | [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 71 |
-| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 62 |
+| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 68 |
 | [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
+| [`tests/test_disaster_deadline_integration.py`](../../tests/test_disaster_deadline_integration.py) | Integration | #191 | `bounded geocoding and SSM I/O` | 2 |
+| [`tests/test_disaster_geocoding.py`](../../tests/test_disaster_geocoding.py) | Unit | #191 | `services/disaster_geocoding.py` | 25 |
+| [`tests/test_disaster_news.py`](../../tests/test_disaster_news.py) | Unit | #191 | `services/disaster_news.py extraction and USGS matching` | 55 |
+| [`tests/test_disaster_news_contract.py`](../../tests/test_disaster_news_contract.py) | Contract | #191 | `news routing and provider response contracts` | 17 |
+| [`tests/test_disaster_news_gdacs.py`](../../tests/test_disaster_news_gdacs.py) | Integration | #191 | `news matching against GDACS polygons and intervals` | 77 |
+| [`tests/test_disaster_news_time.py`](../../tests/test_disaster_news_time.py) | Unit | #191 | `occurrence ranges and timezone policies` | 30 |
+| [`tests/test_disaster_news_workflow.py`](../../tests/test_disaster_news_workflow.py) | Contract | #191 | `unified router Part 4 and Part 5 workflow` | 91 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
-| [`tests/test_feed_cache.py`](../../tests/test_feed_cache.py) | Unit | #191 | `services/feed_cache.py` | 21 |
+| [`tests/test_feed_cache.py`](../../tests/test_feed_cache.py) | Unit | #191 | `services/feed_cache.py` | 23 |
 | [`tests/test_gdacs_floods.py`](../../tests/test_gdacs_floods.py) | Unit | #191 | `services/gdacs_floods.py` | 89 |
 | [`tests/test_gdacs_wildfires.py`](../../tests/test_gdacs_wildfires.py) | Unit | #191 | `services/gdacs_wildfires.py` | 137 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
@@ -49,7 +57,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **970** |
+| | | | **Total** | **1310** |
 
 ## Every test
 
@@ -134,6 +142,34 @@ Guard against the utils/client.py import regression that broke dev.
 | `test_client_exports_all_required_names` | Client exports all required names. |
 | `test_core_modules_import` | Core modules import. |
 
+### `test_deadline.py`
+
+*Unit · issue #191 · 35 tests*
+
+The time limit for a whole request - issue #191, part 7.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_an_answer_is_returned_with_its_status` | An answer is returned with its status. |
+| `test_a_failure_is_raised_as_it_was_to_the_caller_who_asked` | Not swallowed in the thread that met it, and not changed on the way. |
+| `test_the_timeout_covers_the_whole_answer` | urlopen's own timeout covers neither a name lookup nor a trickle. |
+| `test_an_attempt_is_cut_off_when_the_request_runs_out_of_time` | An attempt is cut off when the request runs out of time. |
+| `test_a_feed_that_had_its_full_time_failed_by_itself` | With time to spare the feed is to blame, so its own timeout is raised. |
+| `test_a_feed_is_not_asked_when_there_is_no_time_left` | A feed is not asked when there is no time left. |
+| `test_a_feed_is_asked_while_there_is_just_enough_time` | A feed is asked while there is just enough time. |
+| `test_running_out_of_time_is_unreachable_but_not_a_network_error` | Unreachable, so the cache may use an older answer. Not an OSError, or the adapters would turn it into a failure of the feed's and pause it. |
+| `test_a_feed_cut_off_by_the_limit_is_asked_again_next_time` | A feed cut off by the limit is asked again next time. |
+| `test_a_feed_that_trickles_past_its_own_timeout_is_unreachable_and_paused` | A feed that trickles past its own timeout is unreachable and paused. |
+| `test_without_a_limit_there_is_no_time_remaining_to_report` | Without a limit there is no time remaining to report. |
+| `test_the_time_remaining_counts_down_and_stops_at_zero` | The time remaining counts down and stops at zero. |
+| `test_a_limit_inside_another_can_only_shorten_it` | A limit inside another can only shorten it. |
+| `test_a_request_that_fails_leaves_no_limit_behind` | A warm Lambda would otherwise start its next request out of time. |
+| `test_a_request_ends_before_the_function_is_killed` | A request ends before the function is killed. |
+| `test_without_a_usable_lambda_context_the_full_limit_applies` | Without a usable lambda context the full limit applies. |
+| `test_the_limit_fits_under_the_gateway_and_over_two_timeouts` | Under API Gateway's 29 s with time for an area to be simplified, and long enough that two feeds can time out, and be paused, in one request. |
+
+> 17 test functions expand to 35 cases through parametrisation.
+
 ### `test_disaster_check.py`
 
 *Unit · issue #191 · 71 tests*
@@ -185,7 +221,7 @@ Which events reach a location, and the zone drawn around each - issue #191.
 
 ### `test_disaster_check_contract.py`
 
-*Contract · issue #191 · 62 tests*
+*Contract · issue #191 · 68 tests*
 
 The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 
@@ -234,13 +270,14 @@ The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 | `test_an_unreadable_feed_answer_is_an_outage_too` | An unreadable feed answer is an outage too. |
 | `test_an_outage_does_not_leak_the_feed_error` | An outage does not leak the feed error. |
 | `test_an_unexpected_failure_is_a_500_without_internals` | Nothing escapes the handler: a direct invoke has no router to catch it. |
-| `test_a_news_snippet_is_refused_by_name_without_touching_the_feeds` | The snippet path is not built; ignoring the snippet would be a guess. |
+| `test_a_news_snippet_with_coordinates_is_rejected_without_touching_the_feeds` | Part 4 requires one mode; neither input may be silently ignored. |
 | `test_an_unusable_query_is_a_400_that_says_why` | An unusable query is a 400 that says why. |
 | `test_a_body_that_is_not_an_object_is_a_400` | A body that is not an object is a 400. |
 | `test_the_router_reaches_the_real_handler` | `"service": "disaster_check"` in the body, as the issue specifies. |
 | `test_a_direct_invoke_where_the_event_is_the_payload` | Another Lambda invoking this one sends no `body` wrapper. |
+| `test_blank_optional_news_uses_actual_coordinate_feeds_through_unified_router` | Blank optional news uses actual coordinate feeds through unified router. |
 
-> 48 test functions expand to 62 cases through parametrisation.
+> 49 test functions expand to 68 cases through parametrisation.
 
 ### `test_disaster_cross_check.py`
 
@@ -303,6 +340,158 @@ Disaster check part 5: the LLM cross-check - issue #191.
 | `test_budget` | Budget. |
 
 > 51 test functions expand to 84 cases through parametrisation.
+
+### `test_disaster_deadline_integration.py`
+
+*Integration · issue #191 · 2 tests*
+
+No late I/O may populate a cache or turn deadline exhaustion into safety.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_slow_ssm_lookup_respects_request_deadline_and_does_not_cache_late_key` | Slow ssm lookup respects request deadline and does not cache late key. |
+| `test_geocoder_whole_body_timeout_is_sanitized_and_does_not_retry` | Geocoder whole body timeout is sanitized and does not retry. |
+
+### `test_disaster_geocoding.py`
+
+*Unit · issue #191 · 25 tests*
+
+Geocoding transport, ambiguity and credential isolation.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_unique_place_and_bounded_encoded_request` | Unique place and bounded encoded request. |
+| `test_unknown_or_ambiguous_place_never_selects_first_result` | Unknown or ambiguous place never selects first result. |
+| `test_malformed_geocoding_is_an_outage_not_unknown_location` | Malformed geocoding is an outage not unknown location. |
+| `test_network_failures_are_sanitized_and_not_retried` | Network failures are sanitized and not retried. |
+| `test_unreadable_json_is_unavailable` | Unreadable json is unavailable. |
+| `test_credentials_unavailable_does_not_send_http_request` | Credentials unavailable does not send http request. |
+| `test_key_is_loaded_lazily_from_parameter_store_and_cached` | Key is loaded lazily from parameter store and cached. |
+| `test_missing_ssm_key_is_unavailable` | Missing ssm key is unavailable. |
+| `test_ssm_errors_do_not_leak_credentials` | Ssm errors do not leak credentials. |
+
+> 9 test functions expand to 25 cases through parametrisation.
+
+### `test_disaster_news.py`
+
+*Unit · issue #191 · 55 tests*
+
+Part 4: extraction, conservative matching and Lambda integration.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_precise_report_matches_one_record_from_recorded_usgs_response` | Precise report matches one record from recorded usgs response. |
+| `test_worldwide_cache_is_filtered_by_epicentral_distance_and_report_time` | Worldwide cache is filtered by epicentral distance and report time. |
+| `test_missing_or_ambiguous_time_is_unresolved_without_network` | Missing or ambiguous time is unresolved without network. |
+| `test_publication_time_is_not_invented_as_the_event_time` | Publication time is not invented as the event time. |
+| `test_unsupported_or_unsafe_prose_never_confirms_a_nearby_event` | Unsupported or unsafe prose never confirms a nearby event. |
+| `test_unknown_or_ambiguous_place_is_unresolved` | Unknown or ambiguous place is unresolved. |
+| `test_unusable_report_details_do_not_call_providers` | Unusable report details do not call providers. |
+| `test_invalid_snippet_is_a_validation_error` | Invalid snippet is a validation error. |
+| `test_invalid_publication_time_is_a_validation_error` | Invalid publication time is a validation error. |
+| `test_occurrence_after_publication_is_inconsistent` | Occurrence after publication is inconsistent. |
+| `test_timezone_offset_is_normalized` | Timezone offset is normalized. |
+| `test_no_match_is_not_an_all_clear` | No match is not an all clear. |
+| `test_nearby_unrelated_or_expired_events_cannot_confirm_the_report` | Nearby unrelated or expired events cannot confirm the report. |
+| `test_multiple_matching_records_are_unresolved` | Multiple matching records are unresolved. |
+
+> 14 test functions expand to 55 cases through parametrisation.
+
+### `test_disaster_news_contract.py`
+
+*Contract · issue #191 · 17 tests*
+
+News-snippet routing, validation and provider failure response contracts.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_provider_outage_preserves_502_without_all_clear_or_secrets` | Provider outage preserves 502 without all clear or secrets. |
+| `test_unified_router_forwards_snippet_and_returns_object_body` | Unified router forwards snippet and returns object body. |
+| `test_mixed_query_is_rejected_before_provider_calls` | Mixed query is rejected before provider calls. |
+| `test_empty_optional_snippet_routes_to_coordinates_without_news_or_model` | Empty optional snippet routes to coordinates without news or model. |
+| `test_invalid_non_string_snippets_with_coordinates_do_not_bypass_validation` | Invalid non string snippets with coordinates do not bypass validation. |
+
+> 5 test functions expand to 17 cases through parametrisation.
+
+### `test_disaster_news_gdacs.py`
+
+*Integration · issue #191 · 77 tests*
+
+Part 4 GDACS integration: recorded areas, safe uncertainty and API errors.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_recorded_geometry_confirms_only_one_typed_active_record` | Recorded geometry confirms only one typed active record. |
+| `test_iso_occurrence_point_matches_without_calendar_timezone` | Iso occurrence point matches without calendar timezone. |
+| `test_non_unique_conflicting_or_inactive_records_do_not_confirm` | Non unique conflicting or inactive records do not confirm. |
+| `test_center_circle_is_never_substituted_for_the_published_polygon` | Center circle is never substituted for the published polygon. |
+| `test_recorded_green_flood_cannot_be_promoted_from_snippet_severity` | Recorded green flood cannot be promoted from snippet severity. |
+| `test_unknown_or_ambiguous_geocoding_does_not_query_feeds` | Unknown or ambiguous geocoding does not query feeds. |
+| `test_unusable_occurrence_time_never_calls_providers` | Unusable occurrence time never calls providers. |
+| `test_required_provider_errors_are_502_with_no_all_clear_or_secrets` | Required provider errors are 502 with no all clear or secrets. |
+| `test_only_required_feed_is_called_and_fetch_timestamp_is_honest` | Only required feed is called and fetch timestamp is honest. |
+| `test_unified_router_preserves_object_body_and_gdacs_evidence` | Unified router preserves object body and gdacs evidence. |
+| `test_relative_range_matches_active_polygon_only_with_trusted_metadata` | Relative range matches active polygon only with trusted metadata. |
+| `test_publication_is_kept_separate_from_relative_reference` | Publication is kept separate from relative reference. |
+| `test_expired_report_time_never_queries_feed` | Expired report time never queries feed. |
+| `test_occurrence_after_publication_is_unresolved` | Occurrence after publication is unresolved. |
+| `test_negation_and_conditional_area_reports_do_not_call_providers` | Negation and conditional area reports do not call providers. |
+| `test_conflicting_types_and_extra_clauses_do_not_confirm` | Conflicting types and extra clauses do not confirm. |
+| `test_flood_list_cannot_mislabel_a_wildfire_record` | Flood list cannot mislabel a wildfire record. |
+| `test_flood_geometry_cannot_belong_to_a_different_disaster_type` | Flood geometry cannot belong to a different disaster type. |
+| `test_ambiguous_location_names_do_not_select_first_place` | Ambiguous location names do not select first place. |
+
+> 19 test functions expand to 77 cases through parametrisation.
+
+### `test_disaster_news_time.py`
+
+*Unit · issue #191 · 30 tests*
+
+Deterministic occurrence ranges, explicit caller timezone and reference clock.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_relative_phrase_produces_uncertainty_range_not_invented_instant` | Relative phrase produces uncertainty range not invented instant. |
+| `test_ongoing_morning_is_capped_at_reference_and_not_wall_clock` | Ongoing morning is capped at reference and not wall clock. |
+| `test_last_night_is_capped_when_reference_is_before_dawn` | Last night is capped when reference is before dawn. |
+| `test_yesterday_uses_local_calendar_and_preserves_25_hour_dst_day` | Yesterday uses local calendar and preserves 25 hour dst day. |
+| `test_calendar_date_preserves_23_hour_dst_day` | Calendar date preserves 23 hour dst day. |
+| `test_relative_times_require_both_reference_and_timezone` | Relative times require both reference and timezone. |
+| `test_invalid_or_future_reference_and_invalid_timezone_are_400_errors` | Invalid or future reference and invalid timezone are 400 errors. |
+| `test_quake_range_requires_authoritative_match_not_invented_instant` | Quake range requires authoritative match not invented instant. |
+| `test_requested_examples_extract_date_location_and_type` | Requested examples extract date location and type. |
+| `test_extreme_old_reference_is_unresolved_without_datetime_overflow` | Extreme old reference is unresolved without datetime overflow. |
+
+> 10 test functions expand to 30 cases through parametrisation.
+
+### `test_disaster_news_workflow.py`
+
+*Contract · issue #191 · 91 tests*
+
+Complete Part 4 -> Part 5 contract through the real unified Lambda router.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_actual_router_matches_then_uses_established_model_verdict_policy` | Actual router matches then uses established model verdict policy. |
+| `test_gemini_failure_falls_back_to_groq_without_changing_authoritative_event` | Gemini failure falls back to groq without changing authoritative event. |
+| `test_model_receives_resolved_range_and_timezone_instead_of_only_relative_text` | Model receives resolved range and timezone instead of only relative text. |
+| `test_no_official_match_skips_model_and_retains_null_semantics` | No official match skips model and retains null semantics. |
+| `test_multiple_official_candidates_do_not_select_first_or_ask_model` | Multiple official candidates do not select first or ask model. |
+| `test_ambiguous_or_unknown_location_does_not_invoke_a_feed_or_model` | Ambiguous or unknown location does not invoke a feed or model. |
+| `test_required_provider_error_stays_502_and_never_calls_model` | Required provider error stays 502 and never calls model. |
+| `test_invalid_snippet_is_400_before_any_provider_or_model` | Invalid snippet is 400 before any provider or model. |
+| `test_unsupported_missing_location_or_missing_time_remains_unverified` | Unsupported missing location or missing time remains unverified. |
+| `test_coordinate_path_still_queries_all_feeds_and_never_calls_model` | Coordinate path still queries all feeds and never calls model. |
+| `test_feed_phase_can_leave_too_little_model_time_without_losing_match` | Feed phase can leave too little model time without losing match. |
+| `test_small_lambda_budget_reaches_model_as_remaining_per_attempt_time` | Small lambda budget reaches model as remaining per attempt time. |
+| `test_exhausted_request_with_uncached_feed_returns_retryable_502` | Exhausted request with uncached feed returns retryable 502. |
+| `test_explicit_timestamp_still_matches_without_reference_metadata` | Explicit timestamp still matches without reference metadata. |
+| `test_published_time_alone_does_not_supply_missing_relative_context` | Published time alone does not supply missing relative context. |
+| `test_conflicting_severity_does_not_reach_model` | Conflicting severity does not reach model. |
+| `test_quake_range_start_is_inclusive_and_end_exclusive` | Quake range start is inclusive and end exclusive. |
+| `test_quake_tolerance_does_not_match_an_event_after_publication` | Quake tolerance does not match an event after publication. |
+
+> 18 test functions expand to 91 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
@@ -403,7 +592,7 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 ### `test_feed_cache.py`
 
-*Unit · issue #191 · 21 tests*
+*Unit · issue #191 · 23 tests*
 
 The feed cache - issue #191, part 6.
 
@@ -415,7 +604,9 @@ The feed cache - issue #191, part 6.
 | `test_a_failed_answer_is_never_stored` | A failed answer is never stored. |
 | `test_after_a_failure_the_feed_is_not_asked_again_for_a_while` | Every caller in the pause is answered at once, not after a timeout. |
 | `test_the_pause_after_a_failure_is_per_key` | The pause after a failure is per key. |
+| `test_a_request_that_ran_out_of_time_does_not_pause_the_feed` | The feed never had its full time, so the next caller asks it. |
 | `test_an_older_answer_stands_in_when_the_feed_fails` | Marked stale, with the time the feed actually answered. |
+| `test_an_older_answer_stands_in_when_the_request_runs_out_of_time` | Marked stale, so it can report an event but never back a `false`. |
 | `test_during_the_pause_an_older_answer_stands_in_at_once` | During the pause an older answer stands in at once. |
 | `test_an_answer_past_the_stale_limit_does_not_stand_in` | An answer past the stale limit does not stand in. |
 | `test_with_no_stale_limit_an_old_answer_never_stands_in` | The earthquake setting: an earthquake can happen at any minute. |

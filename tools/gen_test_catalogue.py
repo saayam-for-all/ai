@@ -57,6 +57,14 @@ FILE_META = {
     "test_feed_cache.py": ("#191", "services/feed_cache.py"),
     "test_gdacs_wildfires.py": ("#191", "services/gdacs_wildfires.py"),
     "test_disaster_cross_check.py": ("#191", "services/disaster_cross_check.py"),
+    "test_disaster_news.py": ("#191", "services/disaster_news.py extraction and USGS matching"),
+    "test_disaster_news_contract.py": ("#191", "news routing and provider response contracts"),
+    "test_disaster_news_gdacs.py": ("#191", "news matching against GDACS polygons and intervals"),
+    "test_disaster_news_time.py": ("#191", "occurrence ranges and timezone policies"),
+    "test_disaster_news_workflow.py": ("#191", "unified router Part 4 and Part 5 workflow"),
+    "test_disaster_geocoding.py": ("#191", "services/disaster_geocoding.py"),
+    "test_deadline.py": ("#191", "services/deadline.py"),
+    "test_disaster_deadline_integration.py": ("#191", "bounded geocoding and SSM I/O"),
 }
 
 HEADER = """# Test catalogue
