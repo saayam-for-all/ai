@@ -26,24 +26,32 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 20 |
+| [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 9 |
-| [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
+| [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
 | [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 96 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
-| [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 50 |
+| [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
+| [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 24 |
-| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
+| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 17 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 63 |
+| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
-| [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 10 |
+| [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
-| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
-| | | | **Total** | **577** |
+| [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
+| [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
+| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
+| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
+| [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
+| | | | **Total** | **844** |
 
 ## Every test
 
@@ -68,15 +76,62 @@ What the model is actually asked, turn by turn - issue #183.
 | `test_only_the_most_recent_turns_are_forwarded` | An unbounded transcript is an unbounded prompt and an unbounded bill. |
 | `test_the_question_survives_the_cap` | Trimming the oldest turns must never trim the thing being asked. |
 | `test_an_oversized_message_is_truncated_rather_than_forwarded_whole` | The 250-character limit is enforced in the browser, which is not a limit. |
-| `test_a_follow_up_still_falls_back_to_gemini_when_groq_is_down` | Fallback works and every model receives the same conversation history. |
+| `test_a_follow_up_still_falls_back_when_the_first_model_is_down` | Fallback works and every model receives the same conversation history. |
 | `test_primary_success_does_not_invoke_fallback` | A valid primary answer returns without trying another model. |
-| `test_empty_primary_answers_fall_back_to_gemini` | An empty primary answer should trigger fallback. |
+| `test_an_empty_primary_answer_falls_back_to_the_next_model` | An empty primary answer should trigger fallback. |
 | `test_all_answer_models_failing_raises_model_chain_exhausted` | Raise the chain exhaustion error when every answer model fails. |
 | `test_a_missing_subject_or_description_does_not_break_the_context_block` | The degraded path in #169 answers with neither, and must still work. |
 | `test_the_answer_is_returned_stripped` | The answer is returned stripped. |
 | `test_location_gender_and_age_still_reach_the_system_prompt` | Location gender and age still reach the system prompt. |
 
 > 20 test functions expand to 24 cases through parametrisation.
+
+### `test_busy_response.py`
+
+*Contract · issue #277 · 20 tests*
+
+Every model busy: the services answer fast with AI_BUSY (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_predict_category_returns_busy_when_every_model_is_rate_limited` | Predict category returns busy when every model is rate limited. |
+| `test_predict_category_busy_passes_on_the_providers_retry_after` | Predict category busy passes on the providers retry after. |
+| `test_predict_category_busy_when_gemini_is_retired` | Predict category busy when gemini is retired. |
+| `test_predict_category_auth_failure_is_not_busy` | Predict category auth failure is not busy. |
+| `test_predict_category_busy_does_not_log_the_description` | Predict category busy does not log the description. |
+| `test_volunteer_skills_returns_busy_when_every_model_is_rate_limited` | Volunteer skills returns busy when every model is rate limited. |
+| `test_volunteer_skills_auth_failure_is_not_busy` | Volunteer skills auth failure is not busy. |
+| `test_generate_answer_returns_busy_when_every_model_is_rate_limited` | Generate answer returns busy when every model is rate limited. |
+| `test_generate_answer_busy_skips_a_provider_with_no_key` | Generate answer busy skips a provider with no key. |
+| `test_generate_answer_auth_failure_is_not_busy` | Generate answer auth failure is not busy. |
+| `test_generate_subject_returns_busy_instead_of_the_description` | Generate subject returns busy instead of the description. |
+| `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
+| `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
+| `test_more_organizations_returns_busy_and_keeps_the_organizations_list` | More organizations returns busy and keeps the organizations list. |
+| `test_more_organizations_busy_when_gemini_is_not_configured` | More organizations busy when gemini is not configured. |
+| `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
+| `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
+| `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
+
+> 18 test functions expand to 20 cases through parametrisation.
+
+### `test_classification_privacy.py`
+
+*Unit · issue #216 · 11 tests*
+
+Help-request and volunteer text stays out of logs and error bodies (issue #216).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_model_failure_does_not_log_private_text` | Model failure does not log private text. |
+| `test_prediction_error_does_not_expose_private_text` | Prediction error does not expose private text. |
+| `test_model_not_found_error_logs_safe_reason` | Model not found error logs safe reason. |
+| `test_a_provider_error_keeps_status_and_code_but_not_text` | A 429 or a timeout must still show in CloudWatch; the text must not. |
+| `test_our_own_response_errors_are_logged_verbatim` | A ModelResponseError is written by our code, so its message is kept. |
+| `test_a_free_text_error_with_no_code_logs_only_its_type` | A free text error with no code logs only its type. |
+| `test_classification_failover_never_logs_the_description` | Classification failover never logs the description. |
+
+> 7 test functions expand to 11 cases through parametrisation.
 
 ### `test_classification_resilience.py`
 
@@ -93,14 +148,14 @@ Guards the two failure modes behind "every request lands in General".
 | `test_parsing_errors_still_handled` | Parsing errors still handled. |
 | `test_primary_failure_tries_secondary_groq_before_gemini` | Both raw classification calls must use the shared model chain. |
 | `test_healthy_primary_is_not_retried` | Healthy primary is not retried. |
-| `test_all_groq_failures_reach_the_configured_gemini_model` | All groq failures reach the configured gemini model. |
+| `test_all_groq_failures_exhaust_the_chain_without_gemini` | All groq failures exhaust the chain without gemini. |
 | `test_total_chain_failure_is_a_clear_502` | Total chain failure is a clear 502. |
 
 > 9 test functions expand to 10 cases through parametrisation.
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 9 tests*
+*Unit · issue #193 · 20 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -109,23 +164,35 @@ Unit tests for target-aware LangChain client construction.
 | `test_groq_factory_uses_the_target_model_temperature_and_credentials` | Groq factory uses the target model temperature and credentials. |
 | `test_groq_factory_omits_unconfigured_reasoning_effort` | Groq factory omits unconfigured reasoning effort. |
 | `test_gemini_factory_uses_the_target_model_temperature_and_credentials` | Gemini factory uses the target model temperature and credentials. |
+| `test_factory_reuses_cached_model_for_same_configuration` | Factory reuses cached model for same configuration. |
+| `test_factory_does_not_reuse_model_for_different_configuration` | Factory does not reuse model for different configuration. |
 | `test_factory_rejects_a_target_whose_provider_has_no_key` | Factory rejects a target whose provider has no key. |
 | `test_factory_rejects_an_unsupported_provider` | Factory rejects an unsupported provider. |
 | `test_constructor_failure_can_fall_through_to_another_provider` | Constructor failure can fall through to another provider. |
 | `test_legacy_groq_defaults_include_low_reasoning_effort` | Legacy groq defaults include low reasoning effort. |
-| `test_shared_groq_model_is_built_with_low_reasoning_effort` | groq_llm serves subject and answer generation; it must request low effort. |
+| `test_default_timeout_budget_fits_under_api_gateway_limit` | Configured chain × per-call limit (plus client overhead) stays under 29 s. |
+| `test_factory_passes_timeout_and_max_retries_to_both_providers` | Factory passes timeout and max retries to both providers. |
+| `test_different_timeout_limits_produce_different_cached_clients` | timeout is part of _create_chat_model_cached's key (#223 / #263). |
+| `test_create_chat_model_groq_gives_up_on_a_silent_server` | request_timeout from create_chat_model must make a hung Groq call raise. |
+| `test_create_chat_model_gemini_gives_up_on_a_silent_server` | timeout from create_chat_model must make a hung Gemini call raise. |
+| `test_raw_groq_client_gives_up_on_a_silent_server` | Predict Category's raw Groq client must honour the shared timeout. |
+| `test_raw_sdk_clients_are_built_with_shared_limits` | Predict Category / volunteer skills share the LangChain timeout budget. |
+| `test_timed_out_invoke_falls_through_to_the_next_target` | A real timed-out Groq call must let run_model_chain try the next target. |
+| `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
+| `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
 
-> 8 test functions expand to 9 cases through parametrisation.
+> 19 test functions expand to 20 cases through parametrisation.
 
 ### `test_client_imports.py`
 
-*Integration · issue #154 · 2 tests*
+*Integration · issue #154 · 3 tests*
 
 Guard against the utils/client.py import regression that broke dev.
 
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_client_exports_all_required_names` | Client exports all required names. |
+| `test_client_no_longer_exports_import_time_names` | Client no longer exports import time names. |
 | `test_core_modules_import` | Core modules import. |
 
 ### `test_emergency_dataset.py`
@@ -307,9 +374,32 @@ Unit tests for issue #334 - S3 dataset loader with caching and zero-downtime fal
 
 > 16 test functions expand to 23 cases through parametrisation.
 
+### `test_gardening_category.py`
+
+*Unit · issue #217 · 15 tests*
+
+Guards issue #217: "Need help gardening" must reach 3.3.5 GARDEN, not General.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_garden_description_matches_category_name` | Garden description matches category name. |
+| `test_gardening_hint_routes_to_the_most_specific_available_category` | Gardening hint routes to the most specific available category. |
+| `test_ranked_prompt_includes_gardening_hint` | Ranked prompt includes gardening hint. |
+| `test_leaf_results_deduplicate_and_exclude_parent_categories` | Leaf results deduplicate and exclude parent categories. |
+| `test_general_is_returned_once_only_when_no_specific_result_exists` | General is returned once only when no specific result exists. |
+| `test_general_is_omitted_when_a_specific_category_exists` | General is omitted when a specific category exists. |
+| `test_gardening_hint_is_absent_when_garden_path_is_not_a_candidate` | Gardening hint is absent when garden path is not a candidate. |
+| `test_walk_descends_past_general_when_a_specific_path_is_offered` | Walk descends past general when a specific path is offered. |
+| `test_walk_keeps_general_when_specific_alternative_is_below_threshold` | Walk keeps general when specific alternative is below threshold. |
+| `test_walk_accepts_specific_top_choice_regardless_of_confidence` | Walk accepts specific top choice regardless of confidence. |
+| `test_walk_keeps_general_when_alternatives_are_below_threshold` | Walk keeps general when alternatives are below threshold. |
+| `test_walk_keeps_general_when_it_is_the_only_option` | Walk keeps general when it is the only option. |
+
+> 12 test functions expand to 15 cases through parametrisation.
+
 ### `test_generate_answer.py`
 
-*Contract · issue #169 · 50 tests*
+*Contract · issue #169 · 53 tests*
 
 Tests for the generate_answer endpoint - issue #169.
 
@@ -344,13 +434,16 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_an_unexpected_lookup_exception_is_a_500_with_no_internals` | An unexpected lookup exception is a 500 with no internals. |
 | `test_unified_router_reaches_generate_answer` | Unified router reaches generate answer. |
 | `test_a_follow_up_question_is_answered_when_the_request_store_is_down` | The person asked something answerable. An outage is not their problem. |
+| `test_follow_up_without_user_id_uses_conversation` | Follow up without user id uses conversation. |
+| `test_follow_up_from_non_owner_uses_conversation` | Follow up from non owner uses conversation. |
+| `test_missing_owner_with_empty_history_still_returns_400` | Missing owner with empty history still returns 400. |
+| `test_non_owner_with_empty_history_still_returns_404` | Non owner with empty history still returns 404. |
 | `test_a_follow_up_question_is_answered_when_the_schema_has_moved` | The failure this issue is about. It must not reach the beneficiary. |
 | `test_degrading_still_logs_the_failure_it_degraded_around` | A fallback that hides the outage from CloudWatch is how #169 lasted 13 days. |
 | `test_the_degraded_flag_is_absent_on_a_healthy_call` | Nothing that does not care about degradation has to learn a new key. |
 | `test_the_opening_call_has_no_question_to_fall_back_to_and_still_fails` | conversation_history is [] on the first click: there is nothing to answer. |
 | `test_a_history_with_no_user_turn_does_not_fabricate_a_question` | A history with no user turn does not fabricate a question. |
 | `test_a_blank_user_turn_is_not_a_question` | A blank user turn is not a question. |
-| `test_a_request_that_does_not_exist_is_never_answered_from_the_history` | The owner check is what makes 404 a 404. Degrading past it is a leak. |
 | `test_a_store_failure_carries_text_a_client_can_show` | So a dead end reads as "not right now" rather than as a broken page. |
 | `test_the_presentable_message_is_not_called_answer` | It is never advice, so it must never land in a field rendered as advice. |
 | `test_the_presentable_message_names_nothing_about_our_infrastructure` | The presentable message names nothing about our infrastructure. |
@@ -360,7 +453,7 @@ Tests for the generate_answer endpoint - issue #169.
 | `test_gender_and_age_are_passed_through_when_the_caller_sends_them` | The prompt builder has always accepted these; the handler never sent them. |
 | `test_absent_gender_and_age_stay_absent` | Absent gender and age stay absent. |
 
-> 44 test functions expand to 50 cases through parametrisation.
+> 47 test functions expand to 53 cases through parametrisation.
 
 ### `test_import_blast_radius.py`
 
@@ -376,15 +469,43 @@ Cross-service blast radius at import time - issue #171.
 
 > 3 test functions expand to 4 cases through parametrisation.
 
+### `test_lazy_provider_keys.py`
+
+*Unit · issue #237 · 17 tests*
+
+Provider keys load from SSM on first use, not at import (#237). Successful reads are cached; failed reads back off, then retry.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cold_start_and_emergency_contacts_never_create_an_ssm_client` | Cold start and emergency contacts never create an ssm client. |
+| `test_emergency_contacts_does_not_load_provider_keys` | Emergency contacts does not load provider keys. |
+| `test_a_successful_read_is_cached` | A successful read is cached. |
+| `test_parameter_not_found_is_a_successful_read_and_is_cached` | Parameter not found is a successful read and is cached. |
+| `test_a_failed_read_is_not_cached_and_the_next_call_retries` | A failed read is not cached and the next call retries. |
+| `test_calls_inside_the_backoff_window_do_not_call_ssm` | Calls inside the backoff window do not call ssm. |
+| `test_a_call_29_seconds_after_a_failure_does_not_reach_ssm` | A call 29s after a failure stays inside the 30s backoff window. |
+| `test_a_retry_that_fails_again_starts_a_new_window` | A retry that fails again starts a new window. |
+| `test_ssm_client_is_created_with_short_timeouts` | Ssm client is created with short timeouts. |
+| `test_accessors_recover_once_keys_become_available` | Accessors recover once keys become available. |
+| `test_key_found_lines_are_printed_once_per_container` | Key found lines are printed once per container. |
+| `test_accessors_return_none_without_keys` | Accessors return none without keys. |
+| `test_accessor_swallows_a_constructor_failure` | Accessor swallows a constructor failure. |
+| `test_gemini_client_accessor_swallows_a_constructor_failure` | Gemini client accessor swallows a constructor failure. |
+| `test_groq_llm_accessor_swallows_a_constructor_failure` | Groq llm accessor swallows a constructor failure. |
+| `test_gemini_llm_accessor_swallows_a_constructor_failure` | Gemini llm accessor swallows a constructor failure. |
+
+> 16 test functions expand to 17 cases through parametrisation.
+
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 24 tests*
+*Unit · issue #193 · 63 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
 | Test | Behaviour it protects |
 | --- | --- |
-| `test_checked_in_chain_is_bounded_groq_then_gemini` | Checked in chain is bounded groq then gemini. |
+| `test_checked_in_chain_is_groq_production_models_only` | No Gemini and no Groq Preview models for now (#277). |
+| `test_a_groq_only_routing_configuration_loads` | A groq only routing configuration loads. |
 | `test_gpt_oss_targets_request_low_reasoning_effort` | Gpt oss targets request low reasoning effort. |
 | `test_primary_success_stops_the_chain` | Primary success stops the chain. |
 | `test_primary_failure_tries_the_next_groq_model` | Primary failure tries the next groq model. |
@@ -397,12 +518,28 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_missing_routing_configuration_is_refused` | A missing routing configuration is refused. |
 | `test_a_duplicate_target_in_a_supplied_chain_is_tried_once` | The one-attempt-per-model bound also holds for a caller's own chain. |
 | `test_a_validator_that_raises_advances_the_chain` | A result that crashes validation is a failed attempt, not an outage. |
+| `test_groq_error_classification` | Groq error classification. |
+| `test_groq_connection_errors` | Groq connection errors. |
+| `test_google_client_error_classification` | Google client error classification. |
+| `test_google_server_error_classification` | Google server error classification. |
+| `test_langchain_google_error_classification` | Langchain google error classification. |
+| `test_langchain_google_server_error_classification` | Langchain google server error classification. |
+| `test_langchain_wrapped_error` | Langchain wrapped error. |
+| `test_unknown_error` | Unknown error. |
+| `test_model_failover_warning_has_correct_error_class` | Model failover warning has correct error class. |
+| `test_all_failover_warnings_have_error_class` | All failover warnings have error class. |
+| `test_a_chain_where_every_usable_model_is_busy_raises_busy` | A chain where every usable model is busy raises busy. |
+| `test_a_chain_that_is_not_only_busy_stays_a_plain_failure` | A chain that is not only busy stays a plain failure. |
+| `test_a_validator_that_raises_means_a_model_answered_so_not_busy` | A validator that raises means a model answered so not busy. |
+| `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
+| `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
+| `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
 
-> 13 test functions expand to 24 cases through parametrisation.
+> 30 test functions expand to 63 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 
-*Contract · issue #170 · 24 tests*
+*Contract · issue #170 · 25 tests*
 
 Tests for More Organizations / the Organizations tab - issue #170.
 
@@ -426,6 +563,7 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_groq_is_used_alone_when_it_succeeds` | Groq is used alone when it succeeds. |
 | `test_a_provider_returning_no_organizations_falls_through_to_the_next` | A provider returning no organizations falls through to the next. |
 | `test_an_unconfigured_provider_is_skipped_not_fatal` | An unconfigured provider is skipped not fatal. |
+| `test_with_no_groq_key_the_real_loaders_serve_gemini` | With only a Gemini key, the real loaders skip Groq and serve Gemini. |
 | `test_every_provider_failing_raises_rather_than_returning_an_empty_success` | Every provider failing raises rather than returning an empty success. |
 | `test_total_provider_failure_is_a_502_with_a_code_and_a_list` | Total provider failure is a 502 with a code and a list. |
 | `test_description_is_required` | Description is required. |
@@ -491,13 +629,15 @@ The SQL this service runs must match the live database - issue #169.
 
 ### `test_response_contract.py`
 
-*Contract · issue #146, #169, #170 · 10 tests*
+*Contract · issue #146, #169, #170 · 12 tests*
 
 Pin the response contract the deployed web client depends on.
 
 | Test | Behaviour it protects |
 | --- | --- |
 | `test_response_body_stays_an_object` | Response body stays an object. |
+| `test_busy_response_shape_is_pinned` | #277: one busy shape for every service; the web client checks body.code. |
+| `test_busy_response_falls_back_to_the_default_wait_and_keeps_extra_fields` | Busy response falls back to the default wait and keeps extra fields. |
 | `test_predict_returns_ranked_objects_under_categories` | Predict returns ranked objects under categories. |
 | `test_subject_is_readable_at_body_subject` | Subject is readable at body subject. |
 | `test_emergency_uses_the_proxy_contract_instead` | Emergency Contacts is the one endpoint on PROXY integration. |
@@ -535,9 +675,148 @@ Router-level regression tests - issue #171.
 
 > 16 test functions expand to 34 cases through parametrisation.
 
+### `test_skill_eval_dataset.py`
+
+*Dataset · issue #216 · 28 tests*
+
+The volunteer evaluation set itself (issue #216).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_every_accepted_id_is_a_selectable_leaf` | The same guarantee the service makes about its own output. |
+| `test_no_label_is_general_or_a_parent` | No label is general or a parent. |
+| `test_accept_sets_are_non_empty_and_free_of_duplicates` | Accept sets are non empty and free of duplicates. |
+| `test_a_skill_name_is_not_reused_within_a_case` | Two skills with the same name would be indistinguishable in the report. |
+| `test_the_set_meets_the_minimum_size` | The set meets the minimum size. |
+| `test_case_ids_are_unique` | Case ids are unique. |
+| `test_each_required_trait_is_represented` | Each required trait is represented. |
+| `test_at_least_two_non_english_languages_appear` | At least two non english languages appear. |
+| `test_every_case_declares_a_language` | Every case declares a language. |
+| `test_short_cases_are_actually_short` | Short cases are actually short. |
+| `test_long_cases_are_actually_long` | Long cases are actually long. |
+| `test_retired_cases_actually_say_retired_or_senior` | Retired cases actually say retired or senior. |
+| `test_multi_area_cases_span_at_least_two_top_level_branches` | Three skills inside one branch is not the case volunteer mode exists for. |
+| `test_no_match_cases_label_no_skills` | No match cases label no skills. |
+| `test_unmatched_skill_cases_say_what_should_land_there` | Unmatched skill cases say what should land there. |
+| `test_no_case_reuses_a_description_from_issue_216` | Paraphrasing the situations is fine; reusing the text is not. |
+| `test_descriptions_fit_within_the_services_own_cap` | Over 2,000 characters the service truncates, and a label at the end of a longer description would be unreachable rather than missed. |
+| `test_descriptions_are_unique` | Descriptions are unique. |
+| `test_the_issue_cases_file_is_the_ten_cases_the_issue_publishes` | Same texts as ISSUE_216_CASES, and the 19 skills the issue's table counts. |
+| `test_the_issue_cases_label_only_selectable_leaves` | The issue cases label only selectable leaves. |
+
+> 20 test functions expand to 28 cases through parametrisation.
+
+### `test_skill_eval_scoring.py`
+
+*Unit · issue #216 · 36 tests*
+
+How volunteer skill suggestions are scored (issue #216).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_an_exact_single_match_is_one_true_positive` | An exact single match is one true positive. |
+| `test_an_acceptable_alternative_counts_as_found` | 5.1.11 Other Medical Concern stands in for 5.1.1 General Consultation. |
+| `test_one_prediction_cannot_satisfy_two_skills` | Otherwise a single 5.1.1 would score both labelled medical skills. |
+| `test_pairing_does_not_depend_on_the_order_the_labels_were_written` | The case a greedy walk gets wrong. |
+| `test_an_ambiguous_pairing_credits_the_confident_prediction` | Totals do not depend on this, but the report should be deterministic. |
+| `test_leftover_predictions_are_false_positives` | Leftover predictions are false positives. |
+| `test_unfound_skills_are_false_negatives` | Unfound skills are false negatives. |
+| `test_predicting_nothing_on_a_labelled_case_is_all_misses` | Predicting nothing on a labelled case is all misses. |
+| `test_a_no_match_case_with_suggestions_is_all_false_positives` | A no match case with suggestions is all false positives. |
+| `test_a_correctly_empty_no_match_case_counts_nowhere` | A correctly empty no match case counts nowhere. |
+| `test_false_suggestion_rate_isolates_the_invented_skills` | Recall cannot see this, and precision dilutes it across every case. |
+| `test_a_provider_error_scores_every_labelled_skill_as_missed` | A run full of 429s must not read as perfect precision. |
+| `test_errors_are_counted_in_the_aggregate` | Errors are counted in the aggregate. |
+| `test_totals_are_micro_averaged_across_cases` | Worked by hand: 3 TP, 1 FP, 2 FN. |
+| `test_a_run_that_answered_nothing_reports_undefined_not_zero` | 0% reads as "always wrong"; the model was never asked a question it answered. |
+| `test_aggregating_no_cases_does_not_divide_by_zero` | Aggregating no cases does not divide by zero. |
+| `test_trait_buckets_are_scored_independently` | Trait buckets are scored independently. |
+| `test_expected_skills_are_read_from_the_eval_set_shape` | Expected skills are read from the eval set shape. |
+| `test_predictions_are_read_from_the_service_response_shape` | Predictions are read from the service response shape. |
+| `test_empty_inputs_read_as_empty_lists` | Empty inputs read as empty lists. |
+| `test_a_missing_confidence_does_not_break_reading_a_prediction` | A missing confidence does not break reading a prediction. |
+| `test_percentile_is_nearest_rank` | Percentile is nearest rank. |
+| `test_percentile_of_nothing_is_none_not_zero` | Percentile of nothing is none not zero. |
+| `test_percentile_rejects_a_fraction_outside_zero_to_one` | Percentile rejects a fraction outside zero to one. |
+| `test_run_statistics_reports_mean_tokens_split_and_total` | Run statistics reports mean tokens split and total. |
+| `test_run_statistics_counts_reliability_separately_from_accuracy` | Run statistics counts reliability separately from accuracy. |
+| `test_without_a_primary_model_no_case_is_called_a_fallback` | Without a primary model no case is called a fallback. |
+| `test_run_statistics_reports_explanation_shares_and_medical_drops` | Run statistics reports explanation shares and medical drops. |
+| `test_run_statistics_of_rows_from_the_older_harness_does_not_guess` | Rows from before the token split have only `tokens` and `seconds`. |
+
+> 29 test functions expand to 36 cases through parametrisation.
+
+### `test_skill_suggestion.py`
+
+*Unit · issue #216 · 78 tests*
+
+Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (issue #216).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_leaf_set_is_exactly_the_selectable_categories` | Every leaf, and nothing else: no General, no parent. |
+| `test_prompt_offers_every_leaf_and_no_parent_or_general` | Prompt offers every leaf and no parent or general. |
+| `test_category_list_is_a_fixed_system_message` | The category list never changes between requests, so it can be cached; only the user message carries the volunteer's text. |
+| `test_skills_from_several_areas_are_all_returned` | The case the help-request walk cannot serve: one volunteer, three areas. |
+| `test_general_parents_and_unknown_ids_are_dropped` | General parents and unknown ids are dropped. |
+| `test_a_category_name_is_mapped_to_its_leaf_id` | A category name is mapped to its leaf id. |
+| `test_duplicates_keep_the_highest_confidence` | Duplicates keep the highest confidence. |
+| `test_confidence_is_clamped_and_unparseable_values_are_dropped` | Confidence is clamped and unparseable values are dropped. |
+| `test_nan_confidence_is_treated_as_zero` | Nan confidence is treated as zero. |
+| `test_threshold_is_inclusive_at_the_default` | Threshold is inclusive at the default. |
+| `test_results_are_capped_at_six_highest_first` | Results are capped at six highest first. |
+| `test_threshold_and_cap_are_configurable` | Threshold and cap are configurable. |
+| `test_bad_configuration_falls_back_to_the_defaults` | Bad configuration falls back to the defaults. |
+| `test_unmatched_skills_are_cleaned` | Unmatched skills are cleaned. |
+| `test_missing_unmatched_skills_is_an_empty_list` | Missing unmatched skills is an empty list. |
+| `test_description_is_capped_before_it_reaches_the_model` | Description is capped before it reaches the model. |
+| `test_retired_volunteer_is_not_routed_to_elderly_care` | Retired volunteer is not routed to elderly care. |
+| `test_no_match_is_a_valid_answer_and_does_not_fail_over` | No match is a valid answer and does not fail over. |
+| `test_only_filtered_out_results_is_still_a_valid_answer` | General-only output is filtered to nothing; that is 'no match', not an outage. |
+| `test_errors_and_malformed_output_fail_over_to_the_next_model` | Errors and malformed output fail over to the next model. |
+| `test_all_groq_failures_reach_gemini_with_the_same_instructions` | All groq failures reach gemini with the same instructions. |
+| `test_total_outage_is_a_502_through_the_handler` | Total outage is a 502 through the handler. |
+| `test_volunteer_mode_response_envelope` | Volunteer mode response envelope. |
+| `test_mode_value_is_matched_leniently` | Mode value is matched leniently. |
+| `test_volunteer_mode_requires_a_description` | Volunteer mode requires a description. |
+| `test_unknown_mode_is_rejected_rather_than_guessed` | Unknown mode is rejected rather than guessed. |
+| `test_handler_trims_and_caps_the_description` | Handler trims and caps the description. |
+| `test_unexpected_failure_is_a_generic_500` | Unexpected failure is a generic 500. |
+| `test_router_reaches_suggest_skills_by_service_name` | Router reaches suggest skills by service name. |
+| `test_suggest_skills_handler_rejects_a_malformed_body` | Suggest skills handler rejects a malformed body. |
+| `test_request_without_mode_returns_exactly_what_it_did_before` | Create Help Request must not notice that volunteer mode exists. |
+| `test_request_without_mode_still_reports_its_own_errors` | Request without mode still reports its own errors. |
+| `test_description_and_evidence_are_not_logged_on_success` | Description and evidence are not logged on success. |
+| `test_description_is_not_logged_when_models_fail` | Failover warnings quote the exception; ours must not quote the text. |
+| `test_provider_error_text_quoting_the_output_is_not_logged` | Groq's json_validate_failed error carries the model's partial output. |
+| `test_session_text_is_not_logged` | The session carries earlier descriptions; they are no more loggable. |
+| `test_hints_name_only_selectable_leaves` | Hints name only selectable leaves. |
+| `test_prompt_stays_within_its_size_budget` | The category list is most of every call's tokens, on every call. |
+| `test_shared_paths_are_written_once_per_group` | Shared paths are written once per group. |
+| `test_each_suggestion_says_what_was_written_what_matched_and_why` | Each suggestion says what was written what matched and why. |
+| `test_a_quote_the_volunteer_did_not_write_is_not_shown` | A quote the volunteer did not write is not shown. |
+| `test_quotes_match_across_case_spacing_and_punctuation` | Quotes match across case spacing and punctuation. |
+| `test_medical_skill_is_suggested_with_its_quote` | Medical skill is suggested with its quote. |
+| `test_medical_skill_without_a_real_quote_is_not_suggested` | Medical skill without a real quote is not suggested. |
+| `test_wellbeing_skills_outside_medical_consultation_need_no_quote` | Wellbeing skills outside medical consultation need no quote. |
+| `test_first_call_starts_a_session_holding_the_text` | First call starts a session holding the text. |
+| `test_repeating_a_description_costs_no_tokens` | Repeating a description costs no tokens. |
+| `test_only_the_new_text_is_sent_and_only_its_skills_come_back` | Only the new text is sent and only its skills come back. |
+| `test_gardening_then_math_returns_math_only` | The Volunteer Wizard case: the web app keeps earlier ticks in its own list. |
+| `test_an_earlier_description_does_not_change_this_ones_suggestions` | Even a more confident copy of the same skill from earlier text stays out. |
+| `test_a_session_from_the_client_is_revalidated_not_trusted` | A session from the client is revalidated not trusted. |
+| `test_a_missing_or_malformed_session_is_a_fresh_one` | A missing or malformed session is a fresh one. |
+| `test_a_session_remembers_its_latest_entries_only` | A session remembers its laentries only. |
+| `test_results_are_capped` | Results are capped. |
+| `test_handler_round_trips_the_session` | Handler round trips the session. |
+| `test_handler_returns_only_the_latest_descriptions_skills` | The same gardening-then-math sequence, through the route the web app calls. |
+| `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
+
+> 57 test functions expand to 78 cases through parametrisation.
+
 ### `test_subject_generator.py`
 
-*Unit · issue - · 13 tests*
+*Unit · issue - · 14 tests*
 
 Unit tests for the Generate Subject service.
 
@@ -552,6 +831,7 @@ Unit tests for the Generate Subject service.
 | `test_generate_enforces_max_length` | Generate enforces max length. |
 | `test_generate_empty_description_returns_fallback` | Generate empty description returns fallback. |
 | `test_generate_falls_back_to_description_when_no_llm` | Generate falls back to description when no llm. |
+| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject is Groq only until it moves onto the shared chain. |
 | `test_prompt_keeps_concern_framing_rule` | Prompt keeps concern framing rule. |
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
@@ -559,7 +839,7 @@ Unit tests for the Generate Subject service.
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 57 tests*
+*- · issue #159 · 56 tests*
 
 The shared token counter (issue #159).
 
@@ -589,7 +869,8 @@ The shared token counter (issue #159).
 | `test_log_usage_survives_an_unserialisable_label` | Log usage survives an unserialisable label. |
 | `test_subject_generation_reports_its_usage` | Subject generation reports its usage. |
 | `test_answer_generation_reports_its_usage` | Answer generation reports its usage. |
-| `test_a_groq_failure_still_bills_the_gemini_retry` | Only successful model responses contribute recorded token usage. |
+| `test_only_successful_model_responses_are_billed` | Only successful model responses contribute recorded token usage. |
+| `test_empty_model_responses_are_billed` | Empty model responses still contribute recorded token usage. |
 | `test_organization_search_reports_its_usage` | The service that could not report usage at all before #159. |
 | `test_classification_counts_every_call_in_its_walk` | Classification is a loop, and the loop is the cost. |
 | `test_classification_usage_survives_having_no_provider` | No key configured must still return the published (results, usage) pair. |
@@ -599,15 +880,30 @@ The shared token counter (issue #159).
 | `test_invoke_provider_works_without_an_accumulator` | Counting is opt-in; the default call path must not require it. |
 | `test_model_name_falls_back_when_the_model_has_no_id` | A usage record with a blank model column is not worth logging. |
 | `test_every_subject_branch_records_usage` | Every subject branch records usage. |
-| `test_a_subject_falls_back_to_gemini_and_bills_both` | Groq answered, then failed to parse; Gemini was asked the same thing. |
+| `test_a_subject_whose_answer_breaks_is_still_billed` | Groq answered, then failed to parse; its tokens still count. |
 | `test_subject_with_no_provider_logs_nothing_spent` | Subject with no provider logs nothing spent. |
 | `test_output_token_details_without_reasoning_changes_nothing` | The details dict is present on plenty of non-reasoning responses. |
 | `test_log_usage_never_raises_on_a_hostile_accumulator` | Telemetry failing must not take down the request that succeeded. |
 | `test_answer_generation_with_no_provider_at_all` | No configured provider succeeds, but the spend log is still emitted. |
-| `test_both_providers_failing_on_a_long_description_still_reports` | The long-description branch has its own fallback pair. |
+| `test_a_failing_model_on_a_long_description_still_reports` | The long-description branch has its own model call (Groq only, #277). |
 | `test_a_broken_extractor_is_logged_not_hidden` | A broken extractor is logged not hidden. |
 | `test_an_unrecognised_response_warns` | A provider that stops reporting usage bills us exactly the same. |
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
 
-> 44 test functions expand to 57 cases through parametrisation.
+> 45 test functions expand to 56 cases through parametrisation.
+
+### `test_webapp_chat_contract.py`
+
+*Contract · issue #219 · 5 tests*
+
+The exact payloads AI Chat sends, replayed against generate_answer - issue #219.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_first_answer_is_generated_from_the_owners_request` | Opening AI Chat sends the owner's id and an empty history. |
+| `test_a_follow_up_without_user_id_is_answered` | The payload behind the empty bubble reported in #219. |
+| `test_a_follow_up_with_the_owners_user_id_is_answered` | The payload the chat sends once the webapp fix lands. |
+| `test_five_follow_ups_are_each_answered_with_the_earlier_turns` | Every question the chat allows gets an answer that can draw on the turns before it. |
+
+> 4 test functions expand to 5 cases through parametrisation.
