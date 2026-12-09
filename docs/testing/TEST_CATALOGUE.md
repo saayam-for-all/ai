@@ -39,23 +39,25 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
-| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 17 |
+| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 63 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
+| [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **879** |
+| | | | **Total** | **912** |
 
 ## Every test
 
@@ -475,7 +477,7 @@ Cross-service blast radius at import time - issue #171.
 
 ### `test_lazy_provider_keys.py`
 
-*Unit · issue #237 · 17 tests*
+*Unit · issue #237 · 24 tests*
 
 Provider keys load from SSM on first use, not at import (#237). Successful reads are cached; failed reads back off, then retry.
 
@@ -491,6 +493,13 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 | `test_a_retry_that_fails_again_starts_a_new_window` | A retry that fails again starts a new window. |
 | `test_ssm_client_is_created_with_short_timeouts` | Ssm client is created with short timeouts. |
 | `test_accessors_recover_once_keys_become_available` | Accessors recover once keys become available. |
+| `test_default_parameter_names_are_used_when_env_vars_are_unset` | Default parameter names are used when env vars are unset. |
+| `test_env_var_parameter_names_are_passed_to_ssm` | Env var parameter names are passed to ssm. |
+| `test_a_missing_gemini_key_is_logged_and_groq_still_works` | A missing gemini key is logged and groq still works. |
+| `test_access_denied_on_gemini_alone_still_loads_groq` | Access denied on gemini alone still loads groq. |
+| `test_access_denied_on_both_keys_is_a_failure_and_backs_off` | Access denied on both keys is a failure and backs off. |
+| `test_a_non_permission_error_during_per_key_reads_is_a_failure` | A non permission error during per key reads is a failure. |
+| `test_access_denied_on_the_only_configured_key_is_one_call_and_backs_off` | Access denied on the only configured key is one call and backs off. |
 | `test_key_found_lines_are_printed_once_per_container` | Key found lines are printed once per container. |
 | `test_accessors_return_none_without_keys` | Accessors return none without keys. |
 | `test_accessor_swallows_a_constructor_failure` | Accessor swallows a constructor failure. |
@@ -498,7 +507,7 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 | `test_groq_llm_accessor_swallows_a_constructor_failure` | Groq llm accessor swallows a constructor failure. |
 | `test_gemini_llm_accessor_swallows_a_constructor_failure` | Gemini llm accessor swallows a constructor failure. |
 
-> 16 test functions expand to 17 cases through parametrisation.
+> 23 test functions expand to 24 cases through parametrisation.
 
 ### `test_model_fallback.py`
 
@@ -622,6 +631,18 @@ No answer prompt may name an emergency number - issue #258, Task A.
 | `test_urgent_categories_exist` | Urgent categories exist. |
 
 > 9 test functions expand to 17 cases through parametrisation.
+
+### `test_provider_key_settings.py`
+
+*Unit · issue #252 · 3 tests*
+
+Provider key names come from settings, so the test function can use its own key (#252).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
+| `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
+| `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
 
 ### `test_request_db_schema.py`
 
@@ -865,6 +886,27 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 | `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
 
 > 57 test functions expand to 78 cases through parametrisation.
+
+### `test_smoke_tool.py`
+
+*Unit · issue #252 · 23 tests*
+
+The smoke test run after every deploy to `test` (#252), checked without AWS.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_samples_cover_every_routed_service` | The samples cover every routed service. |
+| `test_every_sample_reaches_the_service_it_names` | Every sample reaches the service it names. |
+| `test_the_service_goes_in_the_body_or_the_query` | The service goes in the body or the query. |
+| `test_a_malformed_sample_is_named_with_its_problem` | A malformed sample is named with its problem. |
+| `test_proxy_and_plain_responses_are_both_read` | Proxy and plain responses are both read. |
+| `test_a_failing_response_says_why` | A failing response says why. |
+| `test_a_passing_response_has_no_reasons_and_a_function_error_always_fails` | A passing response has no reasons and a function error always fails. |
+| `test_the_run_reports_every_sample_and_fails_on_any_failure` | The run reports every sample and fails on any failure. |
+| `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
+| `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
+
+> 10 test functions expand to 23 cases through parametrisation.
 
 ### `test_subject_generator.py`
 
