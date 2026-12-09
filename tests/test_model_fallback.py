@@ -76,14 +76,25 @@ def _configured_targets():
     return attempts
 
 
-def test_checked_in_chain_is_bounded_groq_then_gemini():
+def test_checked_in_chain_is_groq_production_models_only():
+    """No Gemini and no Groq Preview models for now (#277)."""
     targets = _configured_targets()
-    assert targets
-    assert all(target.provider == "groq" for target in targets[:-1])
-    assert targets[-1].provider == "gemini"
+    assert [(t.provider, t.model) for t in targets] == [
+        ("groq", "openai/gpt-oss-20b"),
+        ("groq", "openai/gpt-oss-120b"),
+    ]
+    assert len(targets) >= 2
+    assert not any(t.provider == "gemini" for t in targets)
+    assert not any("safeguard" in t.model for t in targets)
 
-    identities = [(target.provider, target.model) for target in targets]
-    assert len(identities) == len(set(identities))
+
+def test_a_groq_only_routing_configuration_loads(tmp_path):
+    payload = {
+        "schema_version": 1,
+        "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+    }
+    targets = _load_model_chain(_routing_file(tmp_path, payload))
+    assert [t.model for t in targets] == ["g1", "g2"]
 
 
 def test_gpt_oss_targets_request_low_reasoning_effort():
@@ -347,18 +358,12 @@ def _routing_file(tmp_path, payload):
             "duplicate target",
         ),
         (
-            {"schema_version": 1, "model_chain": [_GROQ]},
-            "final model_chain target must be Gemini",
+            {"schema_version": 1, "model_chain": [_GROQ, _GEMINI]},
+            "all model_chain targets must be Groq",
         ),
         (
-            {
-                "schema_version": 1,
-                "model_chain": [
-                    _GEMINI,
-                    {**_GEMINI, "model": "m2"},
-                ],
-            },
-            "before the final Gemini fallback must be Groq",
+            {"schema_version": 1, "model_chain": [_GEMINI, _GROQ]},
+            "all model_chain targets must be Groq",
         ),
     ],
     ids=[
@@ -372,8 +377,8 @@ def _routing_file(tmp_path, payload):
         "unknown-effort",
         "effort-on-gemini",
         "duplicate",
-        "gemini-not-last",
-        "gemini-before-last",
+        "gemini-last",
+        "gemini-first",
     ],
 )
 def test_an_invalid_routing_configuration_is_refused(

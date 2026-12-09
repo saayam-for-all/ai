@@ -71,7 +71,7 @@ def _non_empty_string(value: Any, field: str, index: int) -> str:
 def _load_model_chain(
     path: Path = _MODEL_ROUTING_PATH,
 ) -> tuple[ModelTarget, ...]:
-    """Load and validate the bounded Groq-to-Gemini chain from JSON."""
+    """Load and validate the bounded Groq chain from JSON."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -136,14 +136,11 @@ def _load_model_chain(
     if len(identities) != len(set(identities)):
         raise ModelRoutingConfigError(
             "model_chain contains a duplicate target")
-    if targets[-1].provider != "gemini":
+    # Groq only for now (#277). Gemini can go back as the last target once
+    # there is a paid key.
+    if any(target.provider != "groq" for target in targets):
         raise ModelRoutingConfigError(
-            "the final model_chain target must be Gemini")
-    if any(target.provider != "groq" for target in targets[:-1]):
-        raise ModelRoutingConfigError(
-            "all model_chain targets before the final Gemini "
-            "fallback must be Groq"
-        )
+            "all model_chain targets must be Groq")
 
     return tuple(targets)
 
