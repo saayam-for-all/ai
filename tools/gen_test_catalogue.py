@@ -34,6 +34,7 @@ KIND = {
 # cannot silently rot.
 FILE_META = {
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
+    "test_prompt_brand_name.py": ("#258", "config/all_prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
@@ -56,9 +57,12 @@ FILE_META = {
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
+    "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
     "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
     "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
+    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
+    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
 }
 
 HEADER = """# Test catalogue
