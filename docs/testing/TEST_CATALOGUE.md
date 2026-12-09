@@ -67,13 +67,13 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
-| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
-| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 24 |
+| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1230** |
+| | | | **Total** | **1240** |
 
 ## Every test
 
@@ -1223,7 +1223,7 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 ### `test_smoke_tool.py`
 
-*Unit · issue #252 · 23 tests*
+*Unit · issue #252 · 24 tests*
 
 The smoke test run after every deploy to `test` (#252), checked without AWS.
 
@@ -1240,11 +1240,11 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 | `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
 | `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
 
-> 10 test functions expand to 23 cases through parametrisation.
+> 10 test functions expand to 24 cases through parametrisation.
 
 ### `test_subject_generator.py`
 
-*Unit · issue - · 14 tests*
+*Unit · issue - · 23 tests*
 
 Unit tests for the Generate Subject service.
 
@@ -1259,11 +1259,18 @@ Unit tests for the Generate Subject service.
 | `test_generate_enforces_max_length` | Generate enforces max length. |
 | `test_generate_empty_description_returns_fallback` | Generate empty description returns fallback. |
 | `test_generate_falls_back_to_description_when_no_llm` | Generate falls back to description when no llm. |
-| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject is Groq only until it moves onto the shared chain. |
+| `test_generate_never_asks_gemini_even_with_a_key` | #277: Generate Subject uses the shared Groq-only chain. |
 | `test_prompt_keeps_concern_framing_rule` | Prompt keeps concern framing rule. |
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
+| `test_subject_primary_model_succeeds_without_fallback` | Subject primary model succeeds without fallback. |
+| `test_subject_falls_back_to_secondary_model` | Subject falls back to secondary model. |
+| `test_subject_all_models_busy` | Subject all models busy. |
+| `test_subject_empty_primary_response_uses_fallback` | Subject empty primary response uses fallback. |
+| `test_subject_no_configured_models_preserves_description` | Subject no configured models preserves description. |
+
+> 19 test functions expand to 23 cases through parametrisation.
 
 ### `test_taxonomy_config.py`
 
