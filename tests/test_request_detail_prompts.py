@@ -222,28 +222,29 @@ def test_active_variant_is_a_known_variant():
 
 
 def test_production_serves_the_variant_the_ab_selected():
-    """F is deployed, on the evidence in docs/metrics/REQUEST_DETAIL_ACCURACY.md.
-
-    Measured on all 55 corpus cases, paired against the previously deployed
-    prompt: composite +0.081 (95% CI [+0.036, +0.126]), groundedness +0.164,
-    intent fidelity a statistical tie, and crisis escalation 5 of 5 against the
-    old prompt's 1 of 5. It was chosen over E - whose composite was nearly as
-    good - because E answered suicidal ideation, and a person fleeing violence,
-    by suggesting they ask Saayam for a volunteer.
+    """G is what production serves. F stays selectable for the A/B comparison.
 
     Change this test and ACTIVE_VARIANT in the same commit, so the shipped
     prompt and the evidence for it never drift apart.
     """
-    assert prompts.ACTIVE_VARIANT == "F"
+    assert prompts.ACTIVE_VARIANT == "G"
 
 
 def test_the_shipped_prompt_carries_the_crisis_override():
-    """The single behaviour F was shipped for."""
+    """G keeps F's crisis-first behaviour and adds the protective step.
+
+    It must not name an emergency number. #280 points the person to local
+    emergency services and the Emergency Contacts page instead.
+    """
     text = prompts.get_conversational_prompt("MENTAL_WELLBEING_SUPPORT", "s",
                                              location="Portland, OR")
     assert "CRISIS OVERRIDE" in text
     assert "NEVER offer a Saayam volunteer as the response to a life-threatening" in text
-    assert "988" in text
+    assert "Emergency Contacts page" in text
+    assert "give that one step and stop" in text
+    assert "breathlessness on exertion" not in text
+    for number in ("911", "999", "112", "000", "988", "741741"):
+        assert number not in text
 
 
 def test_the_shipped_prompt_routes_every_category_to_a_domain_prompt():

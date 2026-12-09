@@ -400,12 +400,15 @@ def _conversational_prompt_legacy(category: str, subject: str, location: str = "
 #   D  C + an explicit do-not-invent block
 #   E  D + concreteness: the fix for what C and D broke
 #   F  E + crisis precedence: the fix for what E broke
+#   G  F + keep one protective step, narrower triggers, no emergency numbers
 #
 # Variants B-D are additive: nothing above this line changes behaviour for A.
+# Variant G's prompt text lives in config/all_prompts.py.
 
+from config.all_prompts import CONVERSATIONAL_BASE_INSTRUCTION_G, CRISIS_OVERRIDE_G
 from utils.predict_category_list import category_name_to_number, help_categories
 
-VARIANTS = ("A", "B", "C", "D", "E", "F")
+VARIANTS = ("A", "B", "C", "D", "E", "F", "G")
 
 #: Which variant the deployed service uses. The A/B harness overrides this per
 #: run; production reads it.
@@ -416,7 +419,11 @@ VARIANTS = ("A", "B", "C", "D", "E", "F")
 #: than E, whose composite was nearly as good - it directs the person to
 #: emergency help in 5 of 5 crisis cases where the old prompt managed 1 of 5,
 #: while never escalating the paired ordinary-distress case.
-ACTIVE_VARIANT = "F"
+#:
+#: G replaces F for what is served. Sameer's 24 Nov review on #201: keep the
+#: protective step, drop stable symptoms from the trigger list, and do not name
+#: an emergency number (#280). Corpus numbers for G are still to be posted.
+ACTIVE_VARIANT = "G"
 
 
 # ---------------------------------------------------------------------------
@@ -808,6 +815,9 @@ def get_conversational_prompt(
     elif variant in ("E", "F"):
         bodies = CATEGORY_PROMPTS_C
         base_instruction_template = CONVERSATIONAL_BASE_INSTRUCTION_E
+    elif variant == "G":
+        bodies = CATEGORY_PROMPTS_C
+        base_instruction_template = CONVERSATIONAL_BASE_INSTRUCTION_G
     else:
         bodies = CATEGORY_PROMPTS_C
         base_instruction_template = CONVERSATIONAL_BASE_INSTRUCTION_C
@@ -824,10 +834,12 @@ def get_conversational_prompt(
     prompt += CONVERSATION_CONTEXT
     if variant == "D":
         prompt += CONTEXT_LIMITATION
-    elif variant in ("E", "F"):
+    elif variant in ("E", "F", "G"):
         prompt += CONTEXT_LIMITATION_E
         if variant == "F":
             prompt += CRISIS_OVERRIDE
+        elif variant == "G":
+            prompt += CRISIS_OVERRIDE_G
     return prompt
 
 
