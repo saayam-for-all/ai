@@ -931,3 +931,92 @@ def test_a_direct_invoke_where_the_event_is_the_payload(feeds, on_the_day_of_the
     with feeds(usgs=KAHRAMANMARAS):
         res = LF.lambda_handler({"service": "disaster_check", **GAZIANTEP}, None)
     assert res["body"]["disaster_detected"] is True
+
+
+# -------------------------------------------------------------------------
+# The "Is Calamity" answer for the Request service (part 11)
+# -------------------------------------------------------------------------
+
+CALAMITY_CHECK_FIELDS = {"result", "reason", "calamity_type", "matched_event_id"}
+
+
+def test_a_reported_flood_inside_a_known_flood_is_confirmed(feeds, during_the_india_flood):
+    with _india_flood(feeds):
+        res = _call({**CHENNAI, "calamity_type": "Flooding"})
+
+    assert res["statusCode"] == 200
+    body = res["body"]
+    _every_feed_answered(body)
+    assert body["calamity_check"] == {
+        "result": "confirmed",
+        "reason": "event_found",
+        "calamity_type": "flood",
+        "matched_event_id": "gdacs-FL-1104121",
+    }
+    assert body["calamity_check"]["matched_event_id"] in [e["event_id"] for e in body["events"]]
+
+
+def test_a_reported_flood_where_no_feed_lists_one_is_unverified(feeds, during_the_india_flood):
+    """Kochi is outside the recorded flood. Unverified means "could not
+    confirm", not "fake"."""
+    with _india_flood(feeds):
+        body = _call({**KOCHI, "calamity_type": "flood"})["body"]
+    _every_feed_answered(body)
+    assert body["disaster_detected"] is False
+    assert (body["calamity_check"]["result"], body["calamity_check"]["reason"]) == ("unverified", "no_event_found")
+
+
+def test_a_different_calamity_at_the_location_is_reported_not_confirmed(feeds, during_the_india_flood):
+    with _india_flood(feeds):
+        body = _call({**CHENNAI, "calamity_type": "earthquake"})["body"]
+    assert body["disaster_detected"] is True
+    assert [e["event_type"] for e in body["events"]] == ["flood"]
+    assert (body["calamity_check"]["result"], body["calamity_check"]["reason"]) == ("unverified", "other_event_found")
+
+
+@pytest.mark.parametrize("radius_km,result", [(5, "confirmed"), (3, "unverified")])
+def test_a_report_is_confirmed_within_the_radius_asked_about(feeds, during_the_los_angeles_fires, radius_km, result):
+    """Confirmed means the event reaches the caller's circle, not only the
+    point: Santa Monica is 3.9 km outside the Palisades burned area. The
+    Request service picks how close counts by sending radius_km."""
+    with _los_angeles_fires(feeds):
+        body = _call({**SANTA_MONICA, "radius_km": radius_km, "calamity_type": "wildfire"})["body"]
+    _every_feed_answered(body)
+    assert body["calamity_check"]["result"] == result
+
+
+def test_coordinates_alone_get_an_answer_too(feeds, on_the_day_of_the_earthquake):
+    """The Request service's calamity flag is yes or no; it may send no type."""
+    with feeds(usgs=KAHRAMANMARAS):
+        body = _call(GAZIANTEP)["body"]
+    assert set(body["calamity_check"]) == CALAMITY_CHECK_FIELDS
+    assert body["calamity_check"]["result"] == "confirmed"
+    assert body["calamity_check"]["calamity_type"] is None
+    assert body["calamity_check"]["matched_event_id"] == body["events"][0]["event_id"]
+
+
+def test_a_reported_calamity_while_its_feed_is_down_is_still_a_502(feeds):
+    """Nothing found and GDACS unreachable: no calamity_check can stand in
+    for an answer, so the Request service carries on as it does today."""
+    with _on(6), feeds(floods=DOWN, wildfires=DOWN):
+        res = _call({**KOCHI, "calamity_type": "flood"})
+    assert res["statusCode"] == 502
+    assert res["body"]["code"] == "DISASTER_CHECK_UNAVAILABLE"
+    assert "calamity_check" not in res["body"]
+
+
+def test_an_unusable_calamity_type_is_refused(feeds):
+    res = _call({**KOCHI, "calamity_type": 7})
+    assert res["statusCode"] == 400
+    assert res["body"] == {"error": "calamity_type must be a string"}
+
+
+def test_nothing_about_the_requester_is_echoed(feeds, during_the_india_flood):
+    """Only the location and the calamity are used. Anything else the caller
+    sends, such as who made the request, is not read and not returned."""
+    with _india_flood(feeds):
+        res = _call({**CHENNAI, "calamity_type": "flood", "requester_name": "Asha Rao",
+                     "requester_email": "asha@example.org", "description": "water in the street"})
+    text = json.dumps(res["body"])
+    for value in ("Asha Rao", "asha@example.org", "water in the street"):
+        assert value not in text

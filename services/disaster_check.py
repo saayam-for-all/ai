@@ -4,6 +4,10 @@ Authoritative feeds decide. Nothing in this module asks a model anything: an
 event exists here only because a feed in ``FEEDS`` listed it, and every event
 carries that feed in ``verified_by``.
 
+``calamity_check`` (part 11) turns the answer into the one word the Request
+service needs for an "Is Calamity" request. It reads only what the feeds
+returned, so a model can never make a report confirmed.
+
 This is the coordinate half of the service. The news-snippet half, and the LLM
 cross-check that goes with it, are not built yet.
 """
@@ -29,6 +33,30 @@ MAX_WINDOW_HOURS = 168.0
 
 _SEVERITY_RANK = {"minor": 0, "moderate": 1, "severe": 2, "extreme": 3}
 
+# Part 11: the names a caller may give for the calamity it was told about,
+# mapped to the event types the feeds report. "fire" alone is left out on
+# purpose: a building fire is not a wildfire, and no feed lists one.
+CALAMITY_TYPES = {
+    "earthquake": "earthquake",
+    "earthquakes": "earthquake",
+    "quake": "earthquake",
+    "quakes": "earthquake",
+    "flood": "flood",
+    "floods": "flood",
+    "flooding": "flood",
+    "flash flood": "flood",
+    "flash floods": "flood",
+    "wildfire": "wildfire",
+    "wildfires": "wildfire",
+    "forest fire": "wildfire",
+    "forest fires": "wildfire",
+    "bushfire": "wildfire",
+    "bushfires": "wildfire",
+    "bush fire": "wildfire",
+    "bush fires": "wildfire",
+}
+MAX_CALAMITY_TYPE_LENGTH = 64
+
 
 class InvalidQuery(ValueError):
     """The caller's parameters cannot be used. The message is safe to return."""
@@ -42,12 +70,33 @@ def parse_query(body):
     """Validate a coordinate query and apply the defaults."""
     if body.get("latitude") in (None, "") or body.get("longitude") in (None, ""):
         raise InvalidQuery("latitude and longitude are required")
-    return {
+    query = {
         "latitude": _number(body, "latitude", -90, 90),
         "longitude": _number(body, "longitude", -180, 180),
         "radius_km": _number(body, "radius_km", 0, MAX_RADIUS_KM, DEFAULT_RADIUS_KM, above_low=True),
         "window_hours": _number(body, "window_hours", MIN_WINDOW_HOURS, MAX_WINDOW_HOURS, DEFAULT_WINDOW_HOURS),
     }
+    calamity_type = _calamity_type(body.get("calamity_type"))
+    if calamity_type:
+        query["calamity_type"] = calamity_type
+    return query
+
+
+def _calamity_type(value):
+    """The calamity a caller was told about, as a feed's event type if one covers it.
+
+    Optional. A type no feed covers is kept, normalised, so the answer can say
+    it was not covered; it is never an error, because the Request service
+    passes on whatever its user picked.
+    """
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        raise InvalidQuery("calamity_type must be a string")
+    name = " ".join(value.replace("_", " ").replace("-", " ").lower().split())
+    if len(name) > MAX_CALAMITY_TYPE_LENGTH:
+        raise InvalidQuery(f"calamity_type must be at most {MAX_CALAMITY_TYPE_LENGTH} characters")
+    return CALAMITY_TYPES.get(name, name) or None
 
 
 def _number(body, key, low, high, default=None, above_low=False):
@@ -71,7 +120,7 @@ def _number(body, key, low, high, default=None, above_low=False):
     return value
 
 
-def check_location(latitude, longitude, radius_km, window_hours, now=None):
+def check_location(latitude, longitude, radius_km, window_hours, now=None, calamity_type=None):
     """Events whose impact zone reaches the circle around a point.
 
     A detection stands on the feed that made it, even on an earlier answer
@@ -132,6 +181,39 @@ def check_location(latitude, longitude, radius_km, window_hours, now=None):
         "confidence": events[0][0]["confidence"] if events else None,
         "events": [_render(event, source, retrieved_at) for event, source, retrieved_at in events],
         "sources_checked": sources_checked,
+        "calamity_check": _calamity_check(calamity_type, [event for event, _, _ in events], sources_checked),
+    }
+
+
+def _calamity_check(calamity_type, events, sources_checked):
+    """Part 11: the one-word answer the Request service acts on.
+
+    ``confirmed`` needs an event a feed listed, of the claimed type if one
+    was given. ``unverified`` is reached only where ``false`` would be: every
+    feed for the claimed type answered now. It means "could not confirm",
+    never "fake". When the claimed type's feed did not answer now,
+    ``unavailable`` - the body of a 200 can say so when other events were
+    found; with nothing found at all the request is already a 502.
+    """
+    covered = {event_type for feed in FEEDS for event_type in feed.EVENT_TYPES}
+    matching = [event for event in events if calamity_type in (None, event["event_type"])]
+    if matching:
+        result, reason = "confirmed", "event_found"
+    elif calamity_type is not None and calamity_type not in covered:
+        result, reason = "unverified", "type_not_covered"
+    elif calamity_type is not None and any(
+        source["status"] != "ok" for source in sources_checked if calamity_type in source["event_types"]
+    ):
+        result, reason = "unavailable", "feed_unavailable"
+    elif events:
+        result, reason = "unverified", "other_event_found"
+    else:
+        result, reason = "unverified", "no_event_found"
+    return {
+        "result": result,
+        "reason": reason,
+        "calamity_type": calamity_type,
+        "matched_event_id": matching[0]["event_id"] if matching else None,
     }
 
 

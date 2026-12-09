@@ -31,8 +31,8 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 12 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 2 |
 | [`tests/test_deadline.py`](../../tests/test_deadline.py) | Unit | #191 | `services/deadline.py` | 35 |
-| [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 73 |
-| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 68 |
+| [`tests/test_disaster_check.py`](../../tests/test_disaster_check.py) | Unit | #191 | `services/disaster_check.py` | 104 |
+| [`tests/test_disaster_check_contract.py`](../../tests/test_disaster_check_contract.py) | Contract | #191 | `disaster_check_handler` | 77 |
 | [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -51,7 +51,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **1062** |
+| | | | **Total** | **1102** |
 
 ## Every test
 
@@ -204,7 +204,7 @@ The time limit for a whole request - issue #191, part 7.
 
 ### `test_disaster_check.py`
 
-*Unit · issue #191 · 73 tests*
+*Unit · issue #191 · 104 tests*
 
 Which events reach a location, and the zone drawn around each - issue #191.
 
@@ -250,12 +250,25 @@ Which events reach a location, and the zone drawn around each - issue #191.
 | `test_defaults_are_applied` | Defaults are applied. |
 | `test_numeric_strings_and_zero_coordinates_are_accepted` | 0, 0 is a real place; a falsy check would reject it as missing. |
 | `test_an_unusable_query_is_refused_with_a_reason` | An unusable query is refused with a reason. |
+| `test_without_a_type_any_event_found_confirms_the_calamity` | Without a type any event found confirms the calamity. |
+| `test_without_a_type_a_quiet_location_is_unverified_not_fake` | Without a type a quiet location is unverified not fake. |
+| `test_the_claimed_type_is_matched_even_behind_a_more_severe_event` | The claimed type is matched even behind a more severe event. |
+| `test_a_different_event_is_reported_but_does_not_confirm_the_claim` | A different event is reported but does not confirm the claim. |
+| `test_a_claimed_type_whose_feed_did_not_answer_is_unavailable_not_unverified` | A claimed type whose feed did not answer is unavailable not unverified. |
+| `test_a_claimed_type_resting_on_an_earlier_answer_is_unavailable` | The list standing in may be missing a flood raised since it was fetched. |
+| `test_an_event_on_an_earlier_answer_still_confirms` | A detection stands on the feed that made it, as everywhere else. |
+| `test_another_feed_being_down_does_not_stop_a_confirmation` | Another feed being down does not stop a confirmation. |
+| `test_a_type_no_feed_covers_is_unverified_not_an_error` | A type no feed covers is unverified not an error. |
+| `test_a_type_no_feed_covers_does_not_turn_an_outage_into_an_answer` | The fail-closed rule is not narrowed by type: nothing found with a feed down is still the 502, whatever the caller said happened. |
+| `test_the_claimed_type_is_read_into_a_feeds_event_type` | The claimed type is read into a feeds event type. |
+| `test_no_claimed_type_leaves_the_query_as_it_was` | No claimed type leaves the query as it was. |
+| `test_an_unusable_claimed_type_is_refused` | An unusable claimed type is refused. |
 
-> 40 test functions expand to 73 cases through parametrisation.
+> 53 test functions expand to 104 cases through parametrisation.
 
 ### `test_disaster_check_contract.py`
 
-*Contract · issue #191 · 68 tests*
+*Contract · issue #191 · 77 tests*
 
 The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 
@@ -315,8 +328,16 @@ The disaster_check contract: the Lambda event in, the envelope out - issue #191.
 | `test_a_body_that_is_not_an_object_is_a_400` | A body that is not an object is a 400. |
 | `test_the_router_reaches_the_real_handler` | `"service": "disaster_check"` in the body, as the issue specifies. |
 | `test_a_direct_invoke_where_the_event_is_the_payload` | Another Lambda invoking this one sends no `body` wrapper. |
+| `test_a_reported_flood_inside_a_known_flood_is_confirmed` | A reported flood inside a known flood is confirmed. |
+| `test_a_reported_flood_where_no_feed_lists_one_is_unverified` | Kochi is outside the recorded flood. Unverified means "could not confirm", not "fake". |
+| `test_a_different_calamity_at_the_location_is_reported_not_confirmed` | A different calamity at the location is reported not confirmed. |
+| `test_a_report_is_confirmed_within_the_radius_asked_about` | Confirmed means the event reaches the caller's circle, not only the point: Santa Monica is 3.9 km outside the Palisades burned area. The Request service picks how close counts by sending radius_km. |
+| `test_coordinates_alone_get_an_answer_too` | The Request service's calamity flag is yes or no; it may send no type. |
+| `test_a_reported_calamity_while_its_feed_is_down_is_still_a_502` | Nothing found and GDACS unreachable: no calamity_check can stand in for an answer, so the Request service carries on as it does today. |
+| `test_an_unusable_calamity_type_is_refused` | An unusable calamity type is refused. |
+| `test_nothing_about_the_requester_is_echoed` | Only the location and the calamity are used. Anything else the caller sends, such as who made the request, is not read and not returned. |
 
-> 54 test functions expand to 68 cases through parametrisation.
+> 62 test functions expand to 77 cases through parametrisation.
 
 ### `test_disaster_cross_check.py`
 

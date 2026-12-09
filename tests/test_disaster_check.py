@@ -544,3 +544,118 @@ def test_numeric_strings_and_zero_coordinates_are_accepted():
 def test_an_unusable_query_is_refused_with_a_reason(body, message):
     with pytest.raises(dc.InvalidQuery, match=message):
         dc.parse_query(body)
+
+
+# -------------------------------------------------------------------------
+# The "Is Calamity" answer for the Request service (part 11)
+# -------------------------------------------------------------------------
+
+def _claimed_flood(event_id="flood-1", **changes):
+    return {**_event(event_id, **changes), "event_type": "flood", "headline": f"Flood {event_id}"}
+
+
+def _quakes_and_floods(quakes=(), floods=(), floods_raise=None, floods_stale=False):
+    return (
+        _Feed(quakes, source="USGS"),
+        _Feed(floods, raises=floods_raise, source="GDACS", event_types=("flood",), stale=floods_stale),
+    )
+
+
+def _calamity(*feeds, calamity_type=None):
+    with mock.patch.object(dc, "FEEDS", feeds):
+        result = dc.check_location(0.0, 0.0, 50.0, 72.0, now=NOW, calamity_type=calamity_type)
+    return result, result["calamity_check"]
+
+
+def test_without_a_type_any_event_found_confirms_the_calamity():
+    result, check = _calamity(*_quakes_and_floods(quakes=[_event("big"), _event("small", radius_km=60.0)]))
+    assert check == {"result": "confirmed", "reason": "event_found", "calamity_type": None, "matched_event_id": "big"}
+    assert result["disaster_detected"] is True
+
+
+def test_without_a_type_a_quiet_location_is_unverified_not_fake():
+    result, check = _calamity(*_quakes_and_floods())
+    assert check == {"result": "unverified", "reason": "no_event_found", "calamity_type": None, "matched_event_id": None}
+    assert result["disaster_detected"] is False
+
+
+def test_the_claimed_type_is_matched_even_behind_a_more_severe_event():
+    feeds = _quakes_and_floods(quakes=[_event("quake", severity="extreme")], floods=[_claimed_flood(severity="moderate")])
+    result, check = _calamity(*feeds, calamity_type="flood")
+    assert (check["result"], check["matched_event_id"]) == ("confirmed", "flood-1")
+    assert [e["event_id"] for e in result["events"]] == ["quake", "flood-1"], "the order is unchanged"
+
+
+def test_a_different_event_is_reported_but_does_not_confirm_the_claim():
+    result, check = _calamity(*_quakes_and_floods(quakes=[_event("quake")]), calamity_type="flood")
+    assert (check["result"], check["reason"], check["matched_event_id"]) == ("unverified", "other_event_found", None)
+    assert result["disaster_detected"] is True
+    assert [e["event_id"] for e in result["events"]] == ["quake"]
+
+
+def test_a_claimed_type_whose_feed_did_not_answer_is_unavailable_not_unverified():
+    feeds = _quakes_and_floods(quakes=[_event("quake")], floods_raise=TimeoutError("slow"))
+    result, check = _calamity(*feeds, calamity_type="flood")
+    assert (check["result"], check["reason"]) == ("unavailable", "feed_unavailable")
+    assert result["disaster_detected"] is True
+
+
+def test_a_claimed_type_resting_on_an_earlier_answer_is_unavailable():
+    """The list standing in may be missing a flood raised since it was fetched."""
+    feeds = _quakes_and_floods(quakes=[_event("quake")], floods_stale=True)
+    _, check = _calamity(*feeds, calamity_type="flood")
+    assert (check["result"], check["reason"]) == ("unavailable", "feed_unavailable")
+
+
+def test_an_event_on_an_earlier_answer_still_confirms():
+    """A detection stands on the feed that made it, as everywhere else."""
+    _, check = _calamity(*_quakes_and_floods(floods=[_claimed_flood()], floods_stale=True), calamity_type="flood")
+    assert (check["result"], check["matched_event_id"]) == ("confirmed", "flood-1")
+
+
+def test_another_feed_being_down_does_not_stop_a_confirmation():
+    feeds = _quakes_and_floods(quakes=[_event("quake")], floods_raise=TimeoutError("slow"))
+    _, check = _calamity(*feeds, calamity_type="earthquake")
+    assert (check["result"], check["matched_event_id"]) == ("confirmed", "quake")
+
+
+@pytest.mark.parametrize("found", [[], [_event("quake")]])
+def test_a_type_no_feed_covers_is_unverified_not_an_error(found):
+    _, check = _calamity(*_quakes_and_floods(quakes=found), calamity_type="hurricane")
+    assert check == {"result": "unverified", "reason": "type_not_covered", "calamity_type": "hurricane",
+                     "matched_event_id": None}
+
+
+def test_a_type_no_feed_covers_does_not_turn_an_outage_into_an_answer():
+    """The fail-closed rule is not narrowed by type: nothing found with a feed
+    down is still the 502, whatever the caller said happened."""
+    with pytest.raises(dc.DisasterCheckUnavailable):
+        _calamity(*_quakes_and_floods(floods_raise=TimeoutError("slow")), calamity_type="hurricane")
+
+
+@pytest.mark.parametrize("given,expected", [
+    ("flood", "flood"), ("Flooding", "flood"), ("  FLASH-flood ", "flood"), ("floods", "flood"),
+    ("Earthquake", "earthquake"), ("quake", "earthquake"),
+    ("wildfire", "wildfire"), ("forest_fire", "wildfire"), ("Bush  Fire", "wildfire"), ("Bush fires", "wildfire"), ("quakes", "earthquake"),
+    # Not a wildfire: a building fire is in no feed, so it stays as given.
+    ("fire", "fire"), ("Cyclone", "cyclone"),
+])
+def test_the_claimed_type_is_read_into_a_feeds_event_type(given, expected):
+    query = dc.parse_query({"latitude": 1, "longitude": 2, "calamity_type": given})
+    assert query["calamity_type"] == expected
+
+
+@pytest.mark.parametrize("given", [None, "", "   "])
+def test_no_claimed_type_leaves_the_query_as_it_was(given):
+    assert "calamity_type" not in dc.parse_query({"latitude": 1, "longitude": 2, "calamity_type": given})
+
+
+@pytest.mark.parametrize("given,message", [
+    (5, "calamity_type must be a string"),
+    (True, "calamity_type must be a string"),
+    (["flood"], "calamity_type must be a string"),
+    ("x" * 65, "calamity_type must be at most 64 characters"),
+])
+def test_an_unusable_claimed_type_is_refused(given, message):
+    with pytest.raises(dc.InvalidQuery, match=message):
+        dc.parse_query({"latitude": 1, "longitude": 2, "calamity_type": given})

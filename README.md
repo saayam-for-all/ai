@@ -493,6 +493,7 @@ It has no dedicated Lambda function or API Gateway route yet.
 | `longitude` | yes | | `-180` to `180` |
 | `radius_km` | no | `50` | greater than `0`, at most `500` |
 | `window_hours` | no | `72` | `1` to `168` |
+| `calamity_type` | no | | the calamity the requester reported, as text of at most 64 characters; see "Is Calamity" requests |
 
 `radius_km` is the area the caller is asking about, not a limit on how far
 away an epicentre may be. An event is returned when its **impact zone reaches
@@ -537,7 +538,13 @@ The Gaziantep query above, replayed against the feed's record of 6 February
     { "source": "USGS", "event_types": ["earthquake"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" },
     { "source": "GDACS", "event_types": ["flood"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" },
     { "source": "GDACS", "event_types": ["wildfire"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" }
-  ]
+  ],
+  "calamity_check": {
+    "result": "confirmed",
+    "reason": "event_found",
+    "calamity_type": null,
+    "matched_event_id": "usgs-us6000jllz"
+  }
 }
 ```
 
@@ -552,7 +559,8 @@ With nothing happening:
     { "source": "USGS", "event_types": ["earthquake"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" },
     { "source": "GDACS", "event_types": ["flood"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" },
     { "source": "GDACS", "event_types": ["wildfire"], "status": "ok", "retrieved_at": "2023-02-06T12:00:00Z" }
-  ]
+  ],
+  "calamity_check": { "result": "unverified", "reason": "no_event_found", "calamity_type": null, "matched_event_id": null }
 }
 ```
 
@@ -612,13 +620,15 @@ Reading the fields:
   agreed, disagreed or could not be checked. With one event per answer today
   it repeats `events[0].llm_cross_check`; it earns its place once part 8
   brings a second source per event type.
+- **`calamity_check`** is an addition for the Request service's "Is
+  Calamity" requests (part 11). See "Is Calamity" requests below.
 
 #### Status codes
 
 | Status | Meaning |
 |---|---|
 | 200 | Every feed answered now, or one of them found something. Read `disaster_detected`. |
-| 400 | `latitude` or `longitude` missing, or a value out of range. `error` says which. |
+| 400 | `latitude` or `longitude` missing, a value out of range, or a `calamity_type` that is not text or is longer than 64 characters. `error` says which. |
 | 501 | `NEWS_SNIPPET_NOT_SUPPORTED` — the request carried a `news_snippet`. |
 | 502 | `DISASTER_CHECK_UNAVAILABLE` — a feed could not be reached or its answer could not be read, or only an earlier answer could stand in for it, and nothing was detected. Retryable. |
 | 500 | An unexpected failure. The body is `{"error": "Disaster check failed"}`. |
@@ -979,6 +989,67 @@ not ours. So each request has one limit for all its feeds
 
 These values are first-pass and **awaiting review**.
 
+#### "Is Calamity" requests (part 11)
+
+When someone creates a help request and selects **Is Calamity**, the Request
+service can ask this check whether the calamity is real before alerting
+volunteers and beneficiaries. It sends the request's coordinates and,
+optionally, the calamity the user picked:
+
+```json
+{ "service": "disaster_check", "latitude": 13.0827, "longitude": 80.2707, "radius_km": 5, "calamity_type": "flood" }
+```
+
+Every `200` to a coordinate query carries `calamity_check`, with or without
+a `calamity_type`. As everywhere in this service, an event counts when its
+impact zone reaches the circle of `radius_km` around the location, which is
+50 km unless the caller sends less; a Request service that wants "at the
+help location" should send a small `radius_km`.
+
+| `result` | `reason` | Meaning |
+| --- | --- | --- |
+| `confirmed` | `event_found` | A feed lists an event, of the claimed type if one was given, whose impact zone comes within `radius_km` of the location. `matched_event_id` names it in `events`. |
+| `unverified` | `no_event_found` | Every feed answered now and none covers the location. |
+| `unverified` | `other_event_found` | Every feed for the claimed type answered now and none lists one here, but another kind of event is here. It is still in `events`, and `disaster_detected` is `true`. |
+| `unverified` | `type_not_covered` | No feed covers the claimed type, such as a storm or a building fire. |
+| `unavailable` | `feed_unavailable` | The claimed type's feed did not answer now (or only an earlier answer stood in) and lists nothing here. Seen only in a `200` when another event was found; otherwise the request is a `502`. A caller should treat both the same way. |
+
+- **`unverified` means "could not confirm", never "fake".** A local
+  emergency such as a building fire never appears in these feeds.
+- **Only a feed can confirm.** `calamity_check` reads nothing but the events
+  the feeds returned, so no model can make a report `confirmed`.
+- **An outage is still the `502`.** With nothing found and a feed down, the
+  answer is `502 DISASTER_CHECK_UNAVAILABLE`, with no `calamity_check`,
+  whatever type was claimed. The Request service carries on as it does
+  today.
+- **`calamity_type`** is matched without regard to case, spaces, `_` or `-`.
+  `earthquake`, `quake`, `flood`, `flooding`, `flash flood`, `wildfire`,
+  `forest fire` and `bushfire`, and their plurals, map to the feeds' event types,
+  and come back as `earthquake`, `flood` or `wildfire`. Anything else is
+  returned as given, lower-cased, with `type_not_covered`. `fire` on its own
+  is deliberately not a wildfire.
+- **Nothing about the requester is read.** Only the coordinates, the radius,
+  the window and `calamity_type` are used; any other field, such as a name,
+  email or description, is ignored and never returned. The description is
+  for the news-snippet path (parts 4 and 5).
+- **Never block creating the request.** The Request service should save the
+  request first, run this check after, and attach the result when it
+  arrives. A `confirmed` event's `impact_zone` is the area to alert
+  beneficiaries in, not everyone; an `unverified` report should be labelled
+  as such in any alert.
+
+```bash
+curl -X POST https://<api-gateway-url>/<unified-router-route> \
+  -H "Content-Type: application/json" \
+  -d '{
+    "service": "disaster_check",
+    "latitude": 13.0827,
+    "longitude": 80.2707,
+    "radius_km": 5,
+    "calamity_type": "flood"
+  }'
+```
+
 #### Still to build
 
 The rest of [#191](https://github.com/saayam-for-all/ai/issues/191), as
@@ -992,6 +1063,7 @@ tracked there. Each part is its own pull request.
 | 8 | Polygons and corroboration | Simplifying published areas is done (see Smaller zones). Still open: merging the same event reported twice, which no feed was seen doing (no repeated ID in 196 live earthquakes, 13 Orange and Red floods or 58 fires in November 2026), so it waits for a second source per event type; and, if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
 | 9 | Hand-off to Geospatial | Volunteer and victim searches use `impact_zone` when `boundary_source` is `authoritative`, never the fallback circle |
 | 10 | Monitoring | |
+| 11 | "Is Calamity" requests | The answer is done (see "Is Calamity" requests). Still to do: the route (part 7), then the Request service calling it after a request is saved and using the result in its alerts (request#94, request#100) |
 
 #### Known limitations
 
@@ -1155,8 +1227,8 @@ model's, but a client must still escape it like any other user content.
 
 | File | Proves |
 | --- | --- |
-| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale, and a request that runs out of time, whose retry finishes at once; a hung feed is answered before the function is killed; a `news_snippet` is a `501`; the body is an object on every path. |
-| `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation. |
+| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale, and a request that runs out of time, whose retry finishes at once; a hung feed is answered before the function is killed; a `news_snippet` is a `501`; the body is an object on every path; a reported flood inside the recorded flood is `confirmed` with its event named, a reported wildfire 3.9 km from the Palisades burned area is `confirmed` at a 5 km radius and `unverified` at 3 km, outside it `unverified`, and a reported earthquake there `unverified` with the flood still listed; coordinates alone get a `calamity_check`; a reported calamity with its feed down and nothing found is still the `502`; nothing about the requester is echoed. |
+| `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation; `calamity_check` confirms only an event of the claimed type, reports another type as `unverified`, a claimed type whose feed is down or stale as `unavailable`, and a type no feed covers as `unverified` without narrowing the `502`; `calamity_type` aliases and refusals. |
 | `test_disaster_cross_check.py` | Against part 4's answer shape: an `unresolved` report is returned unchanged, still `unverified`, and costs no model call; agreement keeps the feed's grade; disagreement drops it one step and is reported; `unsure` is not disagreement; the model cannot raise a grade or add, remove or edit an event; a snippet cannot close its own data block or reach the model without a feed record; Gemini failing falls back to Groq; an unusable reply is a failed attempt; every model down keeps the detection; provider error text never reaches the response; only the first three events cost a model call; each call has a per-attempt time limit and the answer one shared time budget, after which no new call starts and the feed's grade stands; the budget shrinks to the request's `time_left` when that is shorter, and with too little left, or an unusable value, no model is called; one run over a recorded USGS answer through `check_location`. |
 | `test_usgs_earthquakes.py` | The worldwide query sent to USGS; the recorded payload becomes events with latitude and longitude the right way round; events before the window are left out; one answer is shared for a minute and never stands in once USGS is down; an unreachable feed, an unreadable answer, or an event with a NaN or out-of-range magnitude or position raises rather than returning an empty list. |
 | `test_gdacs_floods.py` | The queries sent to GDACS; the recorded India flood becomes an event with its affected area; `204` means no floods; a full page, a geometry answered for another event, a missing affected area, or an unreadable flood raises rather than returning an empty list. |
