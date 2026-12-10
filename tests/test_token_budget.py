@@ -178,3 +178,121 @@ def test_both_groq_clients_share_one_http_client_with_the_hook():
 
     assert shared is client_module.groq_http_client()
     assert client_module._record_groq_rate_limit in shared.event_hooks["response"]
+
+
+# --- Skipping a model that can't fit the request (run_model_chain) ----------
+
+from utils.model_fallback import (  # noqa: E402
+    ModelChainBusy,
+    ModelTarget,
+    estimate_prompt_tokens,
+    run_model_chain,
+)
+
+_TARGETS = (
+    ModelTarget(provider="groq", model="groq-primary"),
+    ModelTarget(provider="groq", model="groq-secondary"),
+)
+_PRIMARY = ("groq", "groq-primary")
+_SECONDARY = ("groq", "groq-secondary")
+
+
+def _run(estimate, attempts, answers=None):
+    answers = answers or {"groq-primary": "primary", "groq-secondary": "secondary"}
+
+    def invoke(target):
+        attempts.append(target.model)
+        return answers[target.model]
+
+    return run_model_chain(
+        invoke=invoke,
+        is_valid=bool,
+        operation="token_test",
+        targets=_TARGETS,
+        estimated_tokens=estimate,
+    )
+
+
+def test_a_model_with_enough_budget_is_called(clock):
+    mf.record_token_budget(_PRIMARY, 5000, refills_in=30)
+    attempts = []
+
+    assert _run(1200, attempts) == "primary"
+    assert attempts == ["groq-primary"]
+
+
+def test_a_model_clearly_short_of_tokens_is_skipped(clock):
+    mf.record_token_budget(_PRIMARY, 300, refills_in=30)
+    attempts = []
+
+    assert _run(1200, attempts) == "secondary"
+    assert attempts == ["groq-secondary"]
+
+
+def test_a_stale_budget_never_causes_a_skip(clock):
+    mf.record_token_budget(_PRIMARY, 0, refills_in=10)
+    clock.advance(11)
+    attempts = []
+
+    assert _run(1200, attempts) == "primary"
+
+
+def test_cold_start_with_no_budget_calls_every_model(clock):
+    attempts = []
+
+    assert _run(1200, attempts) == "primary"
+    assert attempts == ["groq-primary"]
+
+
+def test_without_an_estimate_budgets_are_ignored(clock):
+    mf.record_token_budget(_PRIMARY, 0, refills_in=30)
+    attempts = []
+
+    assert _run(None, attempts) == "primary"
+
+
+def test_every_model_short_of_tokens_is_busy_without_calling_any(clock):
+    mf.record_token_budget(_PRIMARY, 100, refills_in=40)
+    mf.record_token_budget(_SECONDARY, 50, refills_in=12)
+    attempts = []
+
+    with pytest.raises(ModelChainBusy) as caught:
+        _run(1200, attempts)
+
+    assert attempts == []
+    # The soonest refill is 12 seconds away.
+    assert caught.value.retry_after_seconds == 12
+
+
+def test_a_token_skip_is_logged_with_its_own_reason(clock, caplog):
+    mf.record_token_budget(_PRIMARY, 300, refills_in=30)
+
+    with caplog.at_level("WARNING", logger=mf.logger.name):
+        _run(1200, [])
+
+    assert any(
+        "model=groq-primary" in r.getMessage()
+        and "reason=skipped_no_tokens" in r.getMessage()
+        and "remaining=300" in r.getMessage()
+        and "estimate=1200" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+def test_a_cooling_model_is_skipped_before_the_token_check(clock, caplog):
+    mf.mark_model_busy(_PRIMARY, 20)
+    mf.record_token_budget(_PRIMARY, 0, refills_in=30)
+
+    with caplog.at_level("WARNING", logger=mf.logger.name):
+        _run(1200, [])
+
+    reasons = [r.getMessage() for r in caplog.records if "groq-primary" in r.getMessage()]
+    assert len(reasons) == 1
+    assert "reason=skipped_busy" in reasons[0]
+
+
+def test_prompt_estimate_is_on_the_low_side():
+    # About four characters per token, prompt only.
+    assert estimate_prompt_tokens("a" * 4000) == 1000
+    assert estimate_prompt_tokens("a" * 2000, None, "b" * 2000) == 1000
+    assert estimate_prompt_tokens() == 0

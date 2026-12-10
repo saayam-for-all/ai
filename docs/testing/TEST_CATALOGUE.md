@@ -55,10 +55,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
-| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 23 |
+| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **948** |
+| | | | **Total** | **957** |
 
 ## Every test
 
@@ -962,7 +962,7 @@ Taxonomy config.
 
 ### `test_token_budget.py`
 
-*Unit · issue #277 · 23 tests*
+*Unit · issue #277 · 32 tests*
 
 Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 
@@ -979,8 +979,17 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 | `test_a_newer_reading_replaces_the_older_one` | A newer reading replaces the older one. |
 | `test_cold_start_knows_no_budget` | Cold start knows no budget. |
 | `test_both_groq_clients_share_one_http_client_with_the_hook` | Both groq clients share one http client with the hook. |
+| `test_a_model_with_enough_budget_is_called` | A model with enough budget is called. |
+| `test_a_model_clearly_short_of_tokens_is_skipped` | A model clearly short of tokens is skipped. |
+| `test_a_stale_budget_never_causes_a_skip` | A stale budget never causes a skip. |
+| `test_cold_start_with_no_budget_calls_every_model` | Cold start with no budget calls every model. |
+| `test_without_an_estimate_budgets_are_ignored` | Without an estimate budgets are ignored. |
+| `test_every_model_short_of_tokens_is_busy_without_calling_any` | Every model short of tokens is busy without calling any. |
+| `test_a_token_skip_is_logged_with_its_own_reason` | A token skip is logged with its own reason. |
+| `test_a_cooling_model_is_skipped_before_the_token_check` | A cooling model is skipped before the token check. |
+| `test_prompt_estimate_is_on_the_low_side` | Prompt estimate is on the low side. |
 
-> 11 test functions expand to 23 cases through parametrisation.
+> 20 test functions expand to 32 cases through parametrisation.
 
 ### `test_token_usage.py`
 

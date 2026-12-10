@@ -498,14 +498,32 @@ def reset_token_budgets() -> None:
     _token_budget.clear()
 
 
+# Roughly four characters per token for English text. Dividing by four, and
+# counting only the prompt (not the reply), keeps the estimate on the low
+# side, so a model is skipped only when it is clearly short. A wrong estimate
+# then costs one 429 at worst, never a false AI_BUSY.
+_CHARS_PER_TOKEN = 4
+
+
+def estimate_prompt_tokens(*texts: str | None) -> int:
+    """A deliberately low token estimate for the prompt text in ``texts``."""
+    return sum(len(text) for text in texts if text) // _CHARS_PER_TOKEN
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],
     is_valid: Callable[[ResultT], bool],
     operation: str,
     targets: Sequence[ModelTarget] | None = None,
+    estimated_tokens: int | None = None,
 ) -> ResultT:
     """Try each configured target once and return the first valid result.
+
+    ``estimated_tokens`` is the caller's low estimate of the request size (see
+    ``estimate_prompt_tokens``). When given, a model whose recorded per-minute
+    budget is below it is skipped like a busy one. Without it, or when a
+    model's budget is unknown, every model is tried as before.
 
     ``invoke`` owns the provider-specific request.  It receives the target so a
     service can use the correct SDK, model id, prompt, and per-model options.
@@ -553,6 +571,27 @@ def run_model_chain(
                 target.provider,
                 target.model,
                 seconds_left,
+            )
+            continue
+
+        # Clearly can't fit this request in what's left of its per-minute
+        # budget: skip it rather than spend a call on a certain 429.
+        budget = (
+            known_token_budget(identity) if estimated_tokens else None
+        )
+        if budget is not None and budget[0] < estimated_tokens:
+            remaining, refills_in = budget
+            attempt_classes.append("rate_limited")
+            retry_after_hints.append(refills_in)
+            logger.warning(
+                "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                "error_class=rate_limited reason=skipped_no_tokens "
+                "remaining=%d estimate=%d",
+                operation,
+                target.provider,
+                target.model,
+                remaining,
+                estimated_tokens,
             )
             continue
 
