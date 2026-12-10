@@ -33,6 +33,8 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
+| [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
+| [`tests/test_crisis_words.py`](../../tests/test_crisis_words.py) | Dataset | #273 | `services/crisis_words.py` | 26 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
@@ -51,6 +53,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
+| [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 65 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
@@ -60,23 +63,26 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
-| [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
+| [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
+| [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 50 |
 | [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 46 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
+| [`tests/test_search_store.py`](../../tests/test_search_store.py) | Unit | #273 | `services/search_store.py` | 22 |
+| [`tests/test_search_text.py`](../../tests/test_search_text.py) | Unit | #273 | `services/search_text.py` | 19 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
-| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 24 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 25 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1493** |
+| | | | **Total** | **1739** |
 
 ## Every test
 
@@ -261,6 +267,53 @@ Guard against the utils/client.py import regression that broke dev.
 | `test_client_exports_all_required_names` | Client exports all required names. |
 | `test_client_no_longer_exports_import_time_names` | Client no longer exports import time names. |
 | `test_core_modules_import` | Core modules import. |
+
+### `test_cognito_token.py`
+
+*Unit · issue #273 · 61 tests*
+
+The sign-in check behind the navbar search (#273): Cognito ID tokens are verified with the user pool's public keys. The keys are made here and the key fetch is faked, so nothing touches the network or a real pool.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_real_token_gives_its_claims` | A real token gives its claims. |
+| `test_the_keys_are_fetched_once` | The keys are fetched once. |
+| `test_a_token_just_past_expiry_is_within_the_leeway` | A token just past expiry is within the leeway. |
+| `test_a_token_signed_with_another_key_is_refused` | A token signed with another key is refused. |
+| `test_a_token_whose_claims_were_changed_is_refused` | A token whose claims were changed is refused. |
+| `test_only_rs256_is_accepted` | Only rs256 is accepted. |
+| `test_claims_that_do_not_fit_are_refused` | Claims that do not fit are refused. |
+| `test_malformed_tokens_are_refused_without_fetching_keys` | Malformed tokens are refused without fetching keys. |
+| `test_an_unknown_key_fetches_again_at_most_every_5_minutes` | An unknown key fetches again at most every 5 minutes. |
+| `test_unreachable_keys_wait_before_the_next_fetch` | Unreachable keys wait before the next fetch. |
+| `test_a_bad_key_document_means_keys_unavailable` | A bad key document means keys unavailable. |
+| `test_keys_of_other_kinds_are_skipped` | Keys of other kinds are skipped. |
+| `test_keys_are_fetched_over_https_with_a_timeout` | Keys are fetched over https with a timeout. |
+| `test_a_failed_or_oversized_key_fetch_means_keys_unavailable` | A failed or oversized key fetch means keys unavailable. |
+| `test_a_pool_id_of_the_wrong_form_is_refused` | A pool id of the wrong form is refused. |
+| `test_at_least_one_app_client_is_needed` | At least one app client is needed. |
+| `test_settings_from_the_environment` | Settings from the environment. |
+| `test_the_token_comes_only_from_the_authorization_header` | The token comes only from the authorization header. |
+
+> 18 test functions expand to 61 cases through parametrisation.
+
+### `test_crisis_words.py`
+
+*Dataset · issue #273 · 26 tests*
+
+Crisis words for the navbar search (#273, design step 3).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_every_crisis_case_in_the_eval_set_shows_the_card` | Every crisis case in the eval set shows the card. |
+| `test_no_other_eval_case_shows_the_card` | No other eval case shows the card. |
+| `test_lookalikes_do_not_show_the_card` | Lookalikes do not show the card. |
+| `test_crisis_phrases_in_any_form` | Crisis phrases in any form. |
+| `test_kinds_come_in_the_files_order` | Kinds come in the files order. |
+| `test_the_file_is_well_formed_and_awaits_review` | The file is well formed and awaits review. |
+| `test_the_file_is_read_once` | The file is read once. |
+
+> 7 test functions expand to 26 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
@@ -816,6 +869,63 @@ Unit contract for the shared model fallback chain (issue #193).
 
 > 41 test functions expand to 74 cases through parametrisation.
 
+### `test_navbar_search.py`
+
+*Integration · issue #273 · 65 tests*
+
+The navbar search (#273): roles from the login, what each role sees, IDs, fallback flags and the Lambda route. Uses an in-memory store; no database.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_groups_in_any_format_api_gateway_sends` | Groups in any format api gateway sends. |
+| `test_the_highest_group_wins_and_no_group_means_beneficiary` | The highest group wins and no group means beneficiary. |
+| `test_caller_from_verified_claims` | Caller from verified claims. |
+| `test_an_unverified_email_is_not_used_to_find_the_callers_records` | An unverified email is not used to find the callers records. |
+| `test_text_outside_2_to_200_characters_is_refused` | Text outside 2 to 200 characters is refused. |
+| `test_an_unknown_mode_is_refused` | An unknown mode is refused. |
+| `test_suggest_mode_asks_for_three_results_per_type` | Suggest mode asks for three results per type. |
+| `test_results_mode_asks_for_twenty` | Results mode asks for twenty. |
+| `test_crisis_words_put_the_card_on_top_and_the_search_still_runs` | Crisis words put the card on top and the search still runs. |
+| `test_no_crisis_card_for_ordinary_text` | No crisis card for ordinary text. |
+| `test_a_full_request_id_the_role_can_see_opens_it` | A full request id the role can see opens it. |
+| `test_a_full_request_id_the_role_cannot_see_is_not_found` | A full request id the role cannot see is not found. |
+| `test_a_volunteer_opens_another_volunteers_public_profile` | A volunteer opens another volunteers public profile. |
+| `test_a_partial_id_matches_only_inside_the_roles_scope` | A partial id matches only inside the roles scope. |
+| `test_partial_ids_are_rate_limited_per_caller` | Partial ids are rate limited per caller. |
+| `test_a_beneficiary_sees_requests_only` | A beneficiary sees requests only. |
+| `test_a_beneficiary_sees_their_own_in_full_and_others_open_as_a_summary` | A beneficiary sees their own in full and others open as a summary. |
+| `test_a_volunteer_also_sees_the_requests_they_manage_in_full` | A volunteer also sees the requests they manage in full. |
+| `test_deleted_requests_never_show` | Deleted requests never show. |
+| `test_stewards_and_above_see_every_request_in_full` | Stewards and above see every request in full. |
+| `test_a_volunteer_finds_other_volunteers_public_profiles_without_contact_details` | A volunteer finds other volunteers public profiles without contact details. |
+| `test_a_steward_finds_volunteers_only` | A steward finds volunteers only. |
+| `test_an_admin_finds_all_users` | An admin finds all users. |
+| `test_organizations_for_every_role_but_beneficiary` | Organizations for every role but beneficiary. |
+| `test_raw_database_fields_never_reach_the_response` | Raw database fields never reach the response. |
+| `test_the_designs_worked_example_ranks_90_then_70` | The designs worked example ranks 90 then 70. |
+| `test_a_question_flags_the_fallback` | A question flags the fallback. |
+| `test_a_low_score_flags_the_fallback` | A low score flags the fallback. |
+| `test_a_good_match_needs_no_fallback` | A good match needs no fallback. |
+| `test_the_search_still_answers_when_the_database_is_down` | The search still answers when the database is down. |
+| `test_a_slow_result_type_is_left_out` | A slow result type is left out. |
+| `test_the_search_text_is_never_logged` | The search text is never logged. |
+| `test_the_handler_answers_200_with_proxy_shape` | The handler answers 200 with proxy shape. |
+| `test_the_token_is_read_from_the_authorization_header` | The token is read from the authorization header. |
+| `test_the_handler_refuses_a_call_without_a_login` | The handler refuses a call without a login. |
+| `test_a_token_that_fails_the_check_gets_401` | A token that fails the check gets 401. |
+| `test_claims_written_into_the_event_are_ignored` | Through a non-proxy method the caller writes the whole event, requestContext included. |
+| `test_a_forged_event_through_the_router_gets_nothing` | The passthrough shape, where the caller's JSON is the event. |
+| `test_search_is_unavailable_until_the_sign_in_check_is_set_up` | Search is unavailable until the sign in check is set up. |
+| `test_unreachable_sign_in_keys_give_503` | Unreachable sign in keys give 503. |
+| `test_the_sign_in_check_is_built_once_from_the_functions_settings` | The sign in check is built once from the functions settings. |
+| `test_the_handler_answers_400_for_bad_text` | The handler answers 400 for bad text. |
+| `test_the_handler_reads_a_json_body_too` | The handler reads a json body too. |
+| `test_the_handler_hides_unexpected_errors` | The handler hides unexpected errors. |
+| `test_the_router_sends_navbar_search_to_its_handler` | The router sends navbar search to its handler. |
+| `test_the_router_keeps_the_proxy_shape_when_routing_fails` | The router keeps the proxy shape when routing fails. |
+
+> 46 test functions expand to 65 cases through parametrisation.
+
 ### `test_navbar_search_eval_set.py`
 
 *Dataset · issue #273 · 92 tests*
@@ -1067,7 +1177,7 @@ Pin the response contract the deployed web client depends on.
 
 ### `test_router.py`
 
-*Integration · issue #171 · 34 tests*
+*Integration · issue #171 · 36 tests*
 
 Router-level regression tests - issue #171.
 
@@ -1090,7 +1200,35 @@ Router-level regression tests - issue #171.
 | `test_emergency_routed_by_body_resolves_the_country` | Emergency routed by body resolves the country. |
 | `test_routed_emergency_can_still_ask_for_one_service` | Routing in the query string leaves the body free to name the service. |
 
-> 16 test functions expand to 34 cases through parametrisation.
+> 16 test functions expand to 36 cases through parametrisation.
+
+### `test_search_categories.py`
+
+*Dataset · issue #273 · 50 tests*
+
+Help categories from navbar search text (#273, design step 5), scored against Kashish's eval set in docs/metrics/navbar_search_eval/.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_eval_set_is_loaded` | The eval set is loaded. |
+| `test_only_the_known_synonyms_gaps_miss` | Only the known synonyms gaps miss. |
+| `test_every_scored_case_in_each_other_language_lands` | Every scored case in each other language lands. |
+| `test_question_detection_matches_every_label` | Question detection matches every label. |
+| `test_the_designs_worked_example` | The designs worked example. |
+| `test_tie_rules` | Tie rules. |
+| `test_no_category_for_text_that_names_none` | No category for text that names none. |
+| `test_every_category_returned_exists_and_general_is_never_returned` | Every category returned exists and general is never returned. |
+| `test_scores_are_in_range_and_ordered` | Scores are in range and ordered. |
+| `test_the_same_text_always_gives_the_same_plan` | The same text always gives the same plan. |
+| `test_curated_spelling_fixes_always_apply` | Curated spelling fixes always apply. |
+| `test_a_typo_one_edit_from_a_term_word_is_guessed` | A typo one edit from a term word is guessed. |
+| `test_words_that_are_not_guessed` | Words that are not guessed. |
+| `test_typos_are_guessed_only_when_the_text_as_typed_names_no_category` | Typos are guessed only when the text as typed names no category. |
+| `test_light_stemming` | Light stemming. |
+| `test_questions` | Questions. |
+| `test_the_synonyms_are_read_on_first_use_not_at_import` | The synonyms are read on first use not at import. |
+
+> 17 test functions expand to 50 cases through parametrisation.
 
 ### `test_search_ranking.py`
 
@@ -1114,6 +1252,52 @@ Query cleanup and the parallel result fetch for navbar search (issue #273).
 | --- | --- |
 
 > 0 test functions expand to 33 cases through parametrisation.
+
+### `test_search_store.py`
+
+*Unit · issue #273 · 22 tests*
+
+The navbar search's database reads (#273), against a fake connection.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_connection_is_read_only_with_a_statement_timeout_and_the_schema` | Each connection is read only with a statement timeout and the schema. |
+| `test_an_unsafe_schema_name_is_refused` | An unsafe schema name is refused. |
+| `test_the_schema_comes_from_the_same_setting_as_generate_answer` | The schema comes from the same setting as generate answer. |
+| `test_a_connection_whose_setup_failed_is_closed` | A connection whose setup failed is closed. |
+| `test_the_three_result_types_call_the_database_teams_functions` | The three result types call the database teams functions. |
+| `test_every_statement_is_a_parameterised_read` | Every statement is a parameterised read. |
+| `test_connections_are_reused_between_searches` | Connections are reused between searches. |
+| `test_a_connection_whose_statement_failed_is_closed_not_reused` | A connection whose statement failed is closed not reused. |
+| `test_an_unreachable_database_is_not_retried_for_a_while` | An unreachable database is not retried for a while. |
+| `test_the_caller_is_found_by_email` | The caller is found by email. |
+| `test_a_request_record_carries_its_status_name` | A request record carries its status name. |
+| `test_a_person_record_carries_the_role_of_their_access_level` | A person record carries the role of their access level. |
+| `test_id_scopes_read_one_column_and_skip_the_query_without_a_user` | Id scopes read one column and skip the query without a user. |
+| `test_category_levels_are_read_once` | Category levels are read once. |
+| `test_importing_the_store_does_not_import_the_database_driver` | Importing the store does not import the database driver. |
+
+> 15 test functions expand to 22 cases through parametrisation.
+
+### `test_search_text.py`
+
+*Unit · issue #273 · 19 tests*
+
+Text folding shared by the navbar search's category and crisis checks (#273).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_latin_and_cyrillic_folding` | Latin and cyrillic folding. |
+| `test_marks_on_other_scripts_are_kept` | Marks on other scripts are kept. |
+| `test_hindi_nukta_and_chandrabindu_variants_are_one_word` | Hindi nukta and chandrabindu variants are one word. |
+| `test_arabic_and_urdu_letter_variants_are_one_word` | Arabic and urdu letter variants are one word. |
+| `test_invisible_joiners_are_dropped` | Invisible joiners are dropped. |
+| `test_cjk_detection` | Cjk detection. |
+| `test_latin_word_detection` | Latin word detection. |
+| `test_phrases_match_whole_words_only` | Phrases match whole words only. |
+| `test_chinese_phrases_match_anywhere` | Chinese phrases match anywhere. |
+
+> 9 test functions expand to 19 cases through parametrisation.
 
 ### `test_session_memory_corrections.py`
 
@@ -1308,7 +1492,7 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 ### `test_smoke_tool.py`
 
-*Unit · issue #252 · 24 tests*
+*Unit · issue #252 · 25 tests*
 
 The smoke test run after every deploy to `test` (#252), checked without AWS.
 
@@ -1325,7 +1509,7 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 | `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
 | `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
 
-> 10 test functions expand to 24 cases through parametrisation.
+> 10 test functions expand to 25 cases through parametrisation.
 
 ### `test_subject_generator.py`
 

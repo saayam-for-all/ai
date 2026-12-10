@@ -888,6 +888,81 @@ def generate_subject_handler(event, context):
         return _response(500, {"error": str(e)})
 
 
+# 6. Navbar Search (#273)
+_NAVBAR_SEARCH_STORE = None
+_NAVBAR_SEARCH_VERIFIER = None
+
+
+def _navbar_search_store():
+    """The search's database reads, kept for the life of the container so its
+    connections are reused. Built on first use: no other service imports the
+    database driver."""
+    global _NAVBAR_SEARCH_STORE
+    if _NAVBAR_SEARCH_STORE is None:
+        from services.search_store import PostgresSearchStore
+
+        _NAVBAR_SEARCH_STORE = PostgresSearchStore()
+    return _NAVBAR_SEARCH_STORE
+
+
+def _navbar_search_verifier():
+    """The sign-in check, built on first use from the function's settings,
+    or None until they are set (services/cognito_token.py)."""
+    global _NAVBAR_SEARCH_VERIFIER
+    if _NAVBAR_SEARCH_VERIFIER is None:
+        from services.cognito_token import verifier_from_env
+
+        _NAVBAR_SEARCH_VERIFIER = verifier_from_env()
+    return _NAVBAR_SEARCH_VERIFIER
+
+
+def navbar_search_handler(event, context):
+    """AWS Lambda entry point for the navbar search.
+
+    The caller's role comes from the Cognito ID token in the Authorization
+    header, once its signature is checked. Nothing in requestContext is
+    trusted: through a non-proxy method the whole event is the caller's JSON.
+    The route needs PROXY integration so the header reaches this function.
+    No token, or one that fails the check, gets 401. Parameters, in the query
+    string or the body: `q`, the text, and `mode`, "results" (default) on
+    Enter or "suggest" while typing.
+
+    The search modules are imported here, not at the top of this file, so a
+    problem in them can only affect this route.
+    """
+    try:
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.navbar_search import caller_from_claims, search
+        from services.search_service import InvalidQuery
+
+        token = bearer_token(event)
+        if token is None:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        verifier = _navbar_search_verifier()
+        if verifier is None:
+            logger.error("navbar_search: the sign-in check is not set up")
+            return _proxy_response(503, {"error": "Search is not available yet"})
+        try:
+            caller = caller_from_claims(verifier.verify(token))
+        except TokenError:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        except KeysUnavailable:
+            return _proxy_response(503, {"error": "Search is busy, try again"})
+        params = _parse_params(event)
+        text = params.get("q", params.get("query"))
+        mode = str(params.get("mode") or "results").lower().strip()
+        try:
+            result = search(text, caller, _navbar_search_store(), mode=mode)
+        except InvalidQuery as e:
+            return _proxy_response(400, {"error": str(e)})
+        return _proxy_response(200, result)
+    except Exception as e:
+        # Only the class name: an exception message could quote the search
+        # text, and search text is never stored.
+        logger.error("navbar_search failed: error=%s", type(e).__name__)
+        return _proxy_response(500, {"error": "Search failed"})
+
+
 # -------------------------------------------------------------
 # Unified Entry Point (Fallback routing)
 # -------------------------------------------------------------
@@ -927,7 +1002,7 @@ def _without_routing_key(event, service):
 def lambda_handler(event, context):
     """
     Unified Lambda handler that routes requests to appropriate service.
-    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs
+    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search
     """
     service = None
     try:
@@ -965,8 +1040,10 @@ def lambda_handler(event, context):
             return emergency_contacts_handler(_without_routing_key(event, service), context)
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
+        elif service == "navbar_search":
+            return navbar_search_handler(event, context)
         else:
-            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs"})
+            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search"})
 
     except Exception as e:
         # str(e) put the raw exception text in the response. Provider and driver
@@ -981,4 +1058,6 @@ def lambda_handler(event, context):
         # used.
         if service == "emergency_contacts":
             return _proxy_response(500, {"error": "Emergency services lookup failed"})
+        if service == "navbar_search":
+            return _proxy_response(500, {"error": "Search failed"})
         return _response(500, {"error": "Request failed"})
