@@ -1,0 +1,13 @@
+{
+  "name": "Generate Subject: short description, raw Groq client (#322)",
+  "service": "generate_subject",
+  "body": {
+    "description": "Need a ride to the pharmacy on Friday"
+  },
+  "expect": {
+    "status": 200,
+    "body_keys": [
+      "subject"
+    ]
+  }
+}
