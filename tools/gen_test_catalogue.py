@@ -78,6 +78,7 @@ FILE_META = {
     "test_id_handling.py": ("#273", "services/id_handling.py"),
     "test_text_scrubber.py": ("#273", "services/text_scrubber.py"),
     "test_category_synonyms.py": ("#273", "config/category_synonyms.json"),
+    "test_search_ranking.py": ("#273", "services/search_ranking.py"),
     "test_navbar_search_eval_set.py": ("#273", "docs/metrics/navbar_search_eval/"),
     "test_grounded_orgs.py": ("#197", "utils/grounded_orgs.py"),
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),

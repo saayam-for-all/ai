@@ -10,6 +10,40 @@ team works and reviews in.
 
 ## Unreleased
 
+### Navbar search ranking and the reason on each result — [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **`services/search_ranking.py`**, step 7 of the Saayam Search Design.
+  `rank_results` takes what `fetch_all` returned and scores each result with
+  the design's fixed points table: exact phrase in the subject or name 90,
+  every word 80, starts with the text 70, some of the words 60, close spelling
+  50, found only through its help category 40; help requests add +20, +10 or +5
+  for the same, a sibling or the parent help category of the top match, and +10
+  when open and updated in the last 7 days.
+- Results within a section are ordered by points, then the latest update, then
+  the ID, so the same text and role always give the same order. Organizations
+  are listed contributors first, then collaborators, then everyone else, once
+  the database returns those flags. Sections come best match first, and
+  `best_points` is returned for the "under 50" fallback rule.
+- Every result carries `reasons`, codes with their values (such as
+  `same_category` with its category ID) so the web app can show them in each
+  language, and `reason_text`, the same reasons in English, such as "some of
+  your words in the subject, same help category: Donate Clothes, updated 2 days
+  ago".
+- `search_requests` returns only `submission_date`, so that stands in for the
+  latest update until a last-updated column is added; `last_updated_date` is
+  used as soon as a row has it.
+- No database and no network: everything arrives as arguments, and `now` can be
+  passed in.
+
+A tester can observe:
+
+- `pytest tests/test_search_ranking.py` passes, including the design's worked
+  example: for "donat winter cloths", "Giving away winter jackets" scores 90
+  and comes before "Winter clothes for two kids" at 70;
+- the same rows in any input order come back in the same order.
+
 ### Navbar search eval set — [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**

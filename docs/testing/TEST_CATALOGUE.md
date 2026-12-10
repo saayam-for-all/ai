@@ -61,6 +61,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
+| [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 46 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
@@ -74,7 +75,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1345** |
+| | | | **Total** | **1391** |
 
 ## Every test
 
@@ -1083,6 +1084,18 @@ Router-level regression tests - issue #171.
 | `test_routed_emergency_can_still_ask_for_one_service` | Routing in the query string leaves the body free to name the service. |
 
 > 16 test functions expand to 34 cases through parametrisation.
+
+### `test_search_ranking.py`
+
+*Unit · issue #273 · 46 tests*
+
+Ranking and the reason on each navbar search result (issue #273, step 7).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_design_worked_example` | A Volunteer types "donat winter cloths" (Saayam Search Design). |
+
+> 1 test functions expand to 46 cases through parametrisation.
 
 ### `test_search_service.py`
 
