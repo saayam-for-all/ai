@@ -31,6 +31,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
+| [`tests/test_elderly_context.py`](../../tests/test_elderly_context.py) | Unit | #321 | `utils/routing_for_categories.py` | 20 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
@@ -58,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **960** |
+| | | | **Total** | **980** |
 
 ## Every test
 
@@ -206,6 +207,21 @@ Guard against the utils/client.py import regression that broke dev.
 | `test_client_exports_all_required_names` | Client exports all required names. |
 | `test_client_no_longer_exports_import_time_names` | Client no longer exports import time names. |
 | `test_core_modules_import` | Core modules import. |
+
+### `test_elderly_context.py`
+
+*Unit · issue #321 · 20 tests*
+
+The elderly check matches whole words (#321).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_issue_descriptions_are_not_elderly` | Issue descriptions are not elderly. |
+| `test_clear_elderly_requests_still_match` | Clear elderly requests still match. |
+| `test_elderly_request_is_limited_to_category_6` | Elderly request is limited to category 6. |
+| `test_false_positive_is_not_forced_into_category_6` | False positive is not forced into category 6. |
+
+> 4 test functions expand to 20 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 

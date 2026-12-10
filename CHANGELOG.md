@@ -65,6 +65,19 @@ A tester can observe:
   for that model instead of calling it again;
 - once every model has answered `429`, further requests return `503 AI_BUSY`
   with no model call until the soonest retry-after passes.
+### Elderly check matches whole words — [#321](https://github.com/saayam-for-all/ai/issues/321)
+
+**Fixed**
+
+- **`is_elderly_context()` no longer matches parts of words.** Triggers and
+  cues now match whole words, with an optional plural "s", so "managing",
+  "packaging", "seniority", "apparent", "badly", "moment" and "spill" no
+  longer send a request to Elderly Community Assistance. "parents" and
+  "seniors" still match. Added "transportation" and "falling" to the cues, since
+  "transport" and "fall" no longer cover them.
+  *Observable difference:* those requests get top-level suggestions again. A
+  family word plus a cue ("my mom ... clinic") still goes to category 6; that
+  is a follow-up on #321.
 
 ### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
 

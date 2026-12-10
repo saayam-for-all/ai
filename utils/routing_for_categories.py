@@ -1,5 +1,7 @@
 # Routing helpers for category selection.
 
+import re
+
 STRONG_ELDERLY_TRIGGERS = (
     "elderly",
     "elder",
@@ -68,6 +70,7 @@ ELDERLY_CONTEXT_CUES = (
     "wheelchair",
     "fall",
     "falls",
+    "falling",
     "hearing",
     "vision",
     "nursing",
@@ -84,6 +87,7 @@ ELDERLY_CONTEXT_CUES = (
     "meal prep",
     "meal preparation",
     "transport",
+    "transportation",
     "ride",
     "rides",
     "errand",
@@ -91,13 +95,25 @@ ELDERLY_CONTEXT_CUES = (
 )
 
 
+def _whole_word_pattern(entries: tuple[str, ...]) -> re.Pattern:
+    # Whole words only, so "managing" does not match "aging". The optional
+    # "s" keeps plurals such as "parents" and "seniors".
+    alternatives = "|".join(re.escape(entry) for entry in sorted(entries, key=len, reverse=True))
+    return re.compile(rf"\b(?:{alternatives})s?\b")
+
+
+_STRONG_TRIGGER_RE = _whole_word_pattern(STRONG_ELDERLY_TRIGGERS)
+_WEAK_TRIGGER_RE = _whole_word_pattern(WEAK_ELDERLY_TRIGGERS)
+_CONTEXT_CUE_RE = _whole_word_pattern(ELDERLY_CONTEXT_CUES)
+
+
 def is_elderly_context(description: str) -> bool:
     text = description.lower()
 
-    if any(trigger in text for trigger in STRONG_ELDERLY_TRIGGERS):
+    if _STRONG_TRIGGER_RE.search(text):
         return True
 
-    if not any(trigger in text for trigger in WEAK_ELDERLY_TRIGGERS):
+    if not _WEAK_TRIGGER_RE.search(text):
         return False
 
-    return any(cue in text for cue in ELDERLY_CONTEXT_CUES)
+    return bool(_CONTEXT_CUE_RE.search(text))
