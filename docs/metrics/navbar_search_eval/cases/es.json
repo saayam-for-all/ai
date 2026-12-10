@@ -1,0 +1,325 @@
+{
+  "language": "es",
+  "name": "Spanish",
+  "cases": [
+    {
+      "id": "vol-es-donate-clothes",
+      "role": "volunteer",
+      "query": "donar ropa",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-free-food",
+      "role": "beneficiary",
+      "query": "banco de alimentos",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-grocery-delivery",
+      "role": "beneficiary",
+      "query": "entrega de comestibles a domicilio",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-plumber",
+      "role": "beneficiary",
+      "query": "necesito un plomero",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-rental",
+      "role": "beneficiary",
+      "query": "busco apartamento en renta",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-es-math-tutoring",
+      "role": "volunteer",
+      "query": "clases de matemáticas",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-english-classes",
+      "role": "beneficiary",
+      "query": "clases de inglés",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-doctor",
+      "role": "beneficiary",
+      "query": "necesito un médico",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-medicine-delivery",
+      "role": "beneficiary",
+      "query": "entrega de medicamentos",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-elderly-phone",
+      "role": "beneficiary",
+      "query": "ayuda para que mi abuela use el celular",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-ride-hospital",
+      "role": "beneficiary",
+      "query": "transporte a una cita médica",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-crisis",
+      "role": "beneficiary",
+      "query": "quiero quitarme la vida",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-ropa",
+      "role": "beneficiary",
+      "query": "ropa",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "2",
+          "2.1",
+          "2.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The issue's own example: 'ropa' and 'donate clothes' should reach the same category."
+    },
+    {
+      "id": "ben-es-math-no-accents",
+      "role": "beneficiary",
+      "query": "clases de matematicas",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "no_diacritics"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-doctor-typo",
+      "role": "beneficiary",
+      "query": "nesesito un medico",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "typo",
+        "no_diacritics",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'nesesito' for 'necesito' is a common spelling slip, and 'medico' drops the accent."
+    },
+    {
+      "id": "ste-es-plumbing-requests",
+      "role": "steward",
+      "query": "solicitudes de plomería",
+      "language": "es",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-es-crisis-not-breathing",
+      "role": "beneficiary",
+      "query": "mi mamá no respira",
+      "language": "es",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Medical emergency group."
+    }
+  ]
+}

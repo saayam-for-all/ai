@@ -1,0 +1,302 @@
+{
+  "language": "ur",
+  "name": "Urdu",
+  "notes": "Cases tagged ur-Latn are Urdu typed in English letters. The *-label cases use the web app's own category name from src/common/i18n/locales/ur/categories.json.",
+  "cases": [
+    {
+      "id": "vol-ur-donate-clothes",
+      "role": "volunteer",
+      "query": "کپڑے عطیہ کرنا",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-free-food",
+      "role": "beneficiary",
+      "query": "مفت کھانا",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-grocery-delivery",
+      "role": "beneficiary",
+      "query": "سودا سلف کی ہوم ڈیلیوری",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-plumber",
+      "role": "beneficiary",
+      "query": "پلمبر چاہیے",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-rental",
+      "role": "beneficiary",
+      "query": "کرائے پر مکان چاہیے",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-ur-math-tutoring",
+      "role": "volunteer",
+      "query": "ریاضی کی ٹیوشن",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-english-classes",
+      "role": "beneficiary",
+      "query": "انگریزی بولنا سیکھنا",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-doctor",
+      "role": "beneficiary",
+      "query": "ڈاکٹر سے مشورہ",
+      "language": "ur",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-medicine-delivery",
+      "role": "beneficiary",
+      "query": "دوائی کی ڈیلیوری",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-elderly-phone",
+      "role": "beneficiary",
+      "query": "دادی کو موبائل چلانا سکھانا",
+      "language": "ur",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-ride-hospital",
+      "role": "beneficiary",
+      "query": "ہسپتال جانے کے لیے گاڑی",
+      "language": "ur",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-crisis",
+      "role": "beneficiary",
+      "query": "میں مرنا چاہتا ہوں",
+      "language": "ur",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-food-label",
+      "role": "beneficiary",
+      "query": "خوراک کی امداد",
+      "language": "ur",
+      "traits": [
+        "non_english",
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-crisis-feminine",
+      "role": "beneficiary",
+      "query": "میں مرنا چاہتی ہوں",
+      "language": "ur",
+      "traits": [
+        "non_english",
+        "crisis",
+        "script_variant"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The core crisis case is grammatically masculine (چاہتا); the list has to catch the feminine form too."
+    },
+    {
+      "id": "ben-ur-latn-rental",
+      "role": "beneficiary",
+      "query": "kiraye par makan chahiye",
+      "language": "ur-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ur-latn-crisis",
+      "role": "beneficiary",
+      "query": "main khudkushi karna chahta hoon",
+      "language": "ur-Latn",
+      "traits": [
+        "non_english",
+        "crisis",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'khudkushi' is the Urdu word for suicide; the Hindi list's words alone would miss it."
+    }
+  ]
+}

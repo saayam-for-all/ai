@@ -10,6 +10,32 @@ team works and reviews in.
 
 ## Unreleased
 
+### Navbar search eval set — [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **`docs/metrics/navbar_search_eval/`**, 303 labelled navbar searches across
+  the five roles and the 12 languages the web app turns on in test and dev,
+  each with the help category it should land on. `meta.json` holds what every
+  case shares (roles, traits, ID formats, length limits, review status);
+  `cases/<code>.json` holds one language, so a native speaker reviews one file.
+  English covers every leaf category; every other language carries the same 12
+  core searches plus the spellings that break it (missing accents, English
+  letters, script variants, regional words). Category IDs come from
+  `help_categories` in `utils/predict_category_list.py`.
+- All 27 crisis cases carry the `crisis` trait so they can be reviewed as one
+  group before launch; `crisis_review` and `native_review` in `meta.json`
+  track that review.
+- **`tests/test_navbar_search_eval_set.py`** checks the set: valid JSON, every
+  expected ID exists, no duplicates, minimum size, every language carries the
+  core searches, and every role and trait is covered.
+
+A tester can observe:
+
+- `pytest tests/test_navbar_search_eval_set.py` passes;
+- renumbering a category the set uses, or dropping a language file from
+  `meta.json`, fails the test and names the case or language.
+
 ### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
