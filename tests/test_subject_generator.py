@@ -6,6 +6,7 @@ AWS SSM or any external model: the service asks utils.client for its models at
 the point of use, and the tests replace those accessors in the module namespace.
 """
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -171,3 +172,50 @@ def test_subject_sends_the_same_model_settings(monkeypatch):
     assert call["model"] == "openai/gpt-oss-20b"
     assert call["temperature"] == 0.3
     assert call["reasoning_effort"] == "low"
+
+
+# ---------- per-request timing line (#322) ----------
+
+def _timing_lines(capsys):
+    return [
+        json.loads(line[len("SUBJECT_TIMING "):])
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("SUBJECT_TIMING ")
+    ]
+
+
+def test_each_request_logs_one_timing_line_without_user_text(monkeypatch, capsys):
+    _use_fake(monkeypatch, "Rent Help")
+    sg.generate_subject_from_description("I need help paying rent at 12 Elm Street")
+
+    out = capsys.readouterr().out
+    lines = [line for line in out.splitlines() if line.startswith("SUBJECT_TIMING ")]
+    assert len(lines) == 1, "exactly one timing line per request"
+    timing = json.loads(lines[0][len("SUBJECT_TIMING "):])
+    assert timing["answered_by"] == "groq"
+    assert timing["model"] == "openai/gpt-oss-20b"
+    for key in ("key_load_ms", "client_build_ms", "model_call_ms", "total_ms"):
+        assert isinstance(timing[key], int) and timing[key] >= 0
+    # Neither the description nor the subject may reach the logs.
+    assert "Elm Street" not in lines[0]
+    assert "Rent Help" not in lines[0]
+
+
+def test_timing_shows_no_answer_when_no_provider_is_configured(monkeypatch, capsys):
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
+    sg.generate_subject_from_description("I need help paying rent this month")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["answered_by"] is None
+    assert timing["model_call_ms"] is None
+    assert timing["client_build_ms"] is not None
+
+
+def test_timing_records_a_failed_model_call(monkeypatch, capsys):
+    client = _FakeGroqClient(error=RuntimeError("provider down"))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
+    sg.generate_subject_from_description("I need help paying rent this month")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["answered_by"] is None, "a failed call did not answer"
+    assert timing["model_call_ms"] is not None, "but its time is still recorded"

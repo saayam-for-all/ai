@@ -1,9 +1,17 @@
+import json
 import re
+import time
 
 from utils import token_usage
 from utils.model_fallback import busy_error, describe_model_error
 # Groq only until this moves onto the shared model chain (#277).
-from utils.client import GROQ_MODEL, GROQ_REASONING_EFFORT, GROQ_TEMPERATURE, get_groq_client
+from utils.client import (
+    GROQ_MODEL,
+    GROQ_REASONING_EFFORT,
+    GROQ_TEMPERATURE,
+    get_groq_client,
+    has_groq,
+)
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -46,20 +54,50 @@ def _raise_if_busy(provider_errors):
         raise busy
 
 
-def _invoke_counted(client, prompt, provider, model, accumulator, branch):
+def _ms(start: float, end: float) -> int:
+    return round((end - start) * 1000)
+
+
+def _timed_groq_client(timing: dict):
+    """Return the Groq client, recording how long keys and the client took (#322).
+
+    has_groq() reads the keys from SSM and caches them, so the second call,
+    get_groq_client(), measures only the SDK import and client build. It is
+    always called: has_groq() is a timer here, not a gate.
+    """
+    t0 = time.perf_counter()
+    has_groq()
+    t1 = time.perf_counter()
+    client = get_groq_client()
+    t2 = time.perf_counter()
+    timing["key_load_ms"] = _ms(t0, t1)
+    timing["client_build_ms"] = _ms(t1, t2)
+    return client
+
+
+def _invoke_counted(client, prompt, provider, model, accumulator, branch, timing):
     """Call Groq through the raw SDK and record what the call cost.
 
     Returns the message content, or "" when the model returned nothing. Usage
     is recorded before the content is read, so a call that answered and then
     failed to parse is still billed. The caller keeps its own try/except: a
     provider failure is a fallback signal, not this function's business.
+
+    The call's duration goes into `timing` even when it fails; `answered_by`
+    is set only once the provider has returned a response.
     """
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-        temperature=GROQ_TEMPERATURE,
-        reasoning_effort=GROQ_REASONING_EFFORT,
-    )
+    timing["model"] = model
+    started = time.perf_counter()
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=GROQ_TEMPERATURE,
+            reasoning_effort=GROQ_REASONING_EFFORT,
+        )
+    finally:
+        timing["model_call_ms"] = _ms(started, time.perf_counter())
+    timing["answered_by"] = provider
     token_usage.record(
         accumulator, response, provider=provider, model=model, branch=branch
     )
@@ -74,15 +112,26 @@ def generate_subject_from_description(description: str, max_length: int = 70) ->
     that is right on every one of them.
     """
     usage = token_usage.new_accumulator()
+    # Where the time went, never what was said: no description or subject (#322).
+    timing = {
+        "answered_by": None,
+        "model": None,
+        "key_load_ms": None,
+        "client_build_ms": None,
+        "model_call_ms": None,
+    }
+    started = time.perf_counter()
     try:
-        return _generate_subject(description, max_length, usage)
+        return _generate_subject(description, max_length, usage, timing)
     finally:
         token_usage.log_usage(
             "generate_subject", usage, description_chars=len(description or "")
         )
+        timing["total_ms"] = _ms(started, time.perf_counter())
+        print("SUBJECT_TIMING " + json.dumps(timing))
 
 
-def _generate_subject(description: str, max_length: int, usage: dict) -> str:
+def _generate_subject(description: str, max_length: int, usage: dict, timing: dict) -> str:
     """
     Generate a concise subject summary from a description using LLM.
     Automatically generates a subject without asking the user for input.
@@ -131,10 +180,10 @@ Description: {description}"""
         truncated = description[:max_length]
 
         # Try Groq first
-        if (groq_client := get_groq_client()) is not None:
+        if (groq_client := _timed_groq_client(timing)) is not None:
             try:
                 content = _invoke_counted(
-                    groq_client, prompt, "groq", GROQ_MODEL, usage, "short"
+                    groq_client, prompt, "groq", GROQ_MODEL, usage, "short", timing
                 )
                 generated_subject = _clean_subject(content)
 
@@ -155,10 +204,10 @@ Description: {description}"""
     # ---------- CASE 2: Long description ----------
 
     # Try Groq first
-    if (groq_client := get_groq_client()) is not None:
+    if (groq_client := _timed_groq_client(timing)) is not None:
         try:
             content = _invoke_counted(
-                groq_client, prompt, "groq", GROQ_MODEL, usage, "long"
+                groq_client, prompt, "groq", GROQ_MODEL, usage, "long", timing
             )
             generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
 
