@@ -1,0 +1,396 @@
+{
+  "language": "de",
+  "categories": {
+    "1": [
+      "lebensmittel grundbedarf"
+    ],
+    "1.1": [
+      "tafel",
+      "kostenlose lebensmittel",
+      "lebensmittelbank",
+      "essen umsonst",
+      "lebensmittelhilfe"
+    ],
+    "1.2": [
+      "einkäufe liefern",
+      "einkaufen gehen",
+      "einkaufshilfe",
+      "einkauf lieferung",
+      "einkaufe liefern",
+      "einkaeufe liefern"
+    ],
+    "1.3": [
+      "hilfe beim kochen"
+    ],
+    "1.3.1": [
+      "grundlagen der speisenzubereitung"
+    ],
+    "1.3.2": [
+      "festliche oder gewerbliche küche",
+      "festliche oder gewerbliche kuche",
+      "festliche oder gewerbliche kueche"
+    ],
+    "1.3.3": [
+      "ernährungsplanung",
+      "ernaehrungsplanung",
+      "ernahrungsplanung"
+    ],
+    "1.3.4": [
+      "leitfaden zur kulturellen küche",
+      "leitfaden zur kulturellen kuche",
+      "leitfaden zur kulturellen kueche"
+    ],
+    "1.3.5": [
+      "andere kochhilfe"
+    ],
+    "2": [
+      "kleidung",
+      "kleidungshilfe"
+    ],
+    "2.1": [
+      "kleiderspende",
+      "kleidung abgeben",
+      "kleidung spenden"
+    ],
+    "2.2": [
+      "brauche kleidung",
+      "wintermantel",
+      "kinderkleidung",
+      "kleidung leihen"
+    ],
+    "2.3": [
+      "kleidungshilfe im notfall"
+    ],
+    "2.4": [
+      "änderungsschneiderei",
+      "kleidung ändern",
+      "schneiderei",
+      "aenderungsschneiderei",
+      "anderungsschneiderei",
+      "kleidung aendern",
+      "kleidung andern"
+    ],
+    "3": [
+      "wohnungsunterstützung",
+      "wohnungsunterstuetzung",
+      "wohnungsunterstutzung"
+    ],
+    "3.1": [
+      "mietvertrag",
+      "vermieter",
+      "unterstützung bei mietverträgen",
+      "unterstuetzung bei mietvertraegen",
+      "unterstutzung bei mietvertragen"
+    ],
+    "3.2": [
+      "miete zahlen",
+      "räumungsklage",
+      "mietschulden",
+      "hilfe bei mietzahlungen",
+      "raeumungsklage",
+      "raumungsklage"
+    ],
+    "3.3": [
+      "reparatur- wartungshilfe"
+    ],
+    "3.3.1": [
+      "klempner",
+      "installateur",
+      "wasserrohrbruch",
+      "rohrbruch",
+      "verstopfter abfluss",
+      "wasserhahn tropft",
+      "klempnerarbeiten"
+    ],
+    "3.3.2": [
+      "hausmeister",
+      "handwerker",
+      "heimwerkerin"
+    ],
+    "3.3.3": [
+      "elektriker",
+      "elektrikerin"
+    ],
+    "3.3.4": [
+      "schreiner",
+      "tischler",
+      "zimmerei"
+    ],
+    "3.3.5": [
+      "gartenarbeit"
+    ],
+    "3.3.6": [
+      "heizung lüftung klimaanlage",
+      "heizung lueftung klimaanlage",
+      "heizung luftung klimaanlage"
+    ],
+    "3.3.7": [
+      "dachdecker",
+      "dach undicht",
+      "überdachung",
+      "ueberdachung",
+      "uberdachung"
+    ],
+    "3.3.8": [
+      "schlosser"
+    ],
+    "3.3.9": [
+      "maler",
+      "wände streichen",
+      "malerei",
+      "wande streichen",
+      "waende streichen"
+    ],
+    "3.3.10": [
+      "mauerwerk beton",
+      "mauerwerk",
+      "beton"
+    ],
+    "3.3.11": [
+      "metallarbeiten schweißen",
+      "metallarbeiten",
+      "schweißen",
+      "metallarbeiten schweissen",
+      "schweissen"
+    ],
+    "3.3.12": [
+      "pool- und spa-pflege"
+    ],
+    "3.3.13": [
+      "sonstige reparatur und wartung"
+    ],
+    "3.4": [
+      "versorger einrichten"
+    ],
+    "3.5": [
+      "wohnung zur miete",
+      "wohnung mieten",
+      "mietwohnung",
+      "wohnungssuche",
+      "suche nach mietobjekten"
+    ],
+    "3.6": [
+      "wg zimmer",
+      "wohngemeinschaft",
+      "mitbewohner finden"
+    ],
+    "3.7": [
+      "hilfe beim umzug",
+      "umzugshilfe",
+      "umzug",
+      "einzugsunterstützung",
+      "einzugsunterstutzung",
+      "einzugsunterstuetzung"
+    ],
+    "3.8": [
+      "umzugsfirma",
+      "hilfe beim buchen von umzugsfirmen"
+    ],
+    "3.9": [
+      "möbel kaufen",
+      "haushaltsartikel kaufen",
+      "mobel kaufen",
+      "moebel kaufen"
+    ],
+    "3.10": [
+      "möbel verkaufen",
+      "haushaltsartikel verkaufen",
+      "mobel verkaufen",
+      "moebel verkaufen"
+    ],
+    "4": [
+      "bildungs- karriereunterstützung",
+      "bildungs- karriereunterstutzung",
+      "bildungs- karriereunterstuetzung"
+    ],
+    "4.1": [
+      "hilfe bei bewerbungen"
+    ],
+    "4.2": [
+      "sop- und essayprüfung",
+      "sop- und essaypruefung",
+      "sop- und essayprufung"
+    ],
+    "4.3": [
+      "nachhilfe"
+    ],
+    "4.3.1": [
+      "nachhilfe mathe",
+      "mathematik",
+      "mathe"
+    ],
+    "4.3.2": [
+      "englischkurs",
+      "englischunterricht",
+      "englisch lernen",
+      "englisch"
+    ],
+    "4.3.3": [
+      "wissenschaft"
+    ],
+    "4.3.4": [
+      "informatik"
+    ],
+    "4.3.5": [
+      "prüfungsvorbereitung",
+      "prufungsvorbereitung",
+      "pruefungsvorbereitung"
+    ],
+    "4.3.6": [
+      "andere themen"
+    ],
+    "4.4": [
+      "stipendium",
+      "stipendienwissen"
+    ],
+    "4.5": [
+      "lerngruppen bilden"
+    ],
+    "4.6": [
+      "jobsuche",
+      "lebenslauf",
+      "bewerbung schreiben",
+      "vorstellungsgespräch",
+      "karriereberatung",
+      "vorstellungsgespraech",
+      "vorstellungsgesprach"
+    ],
+    "4.7": [
+      "bildungsressourcen teilen"
+    ],
+    "5": [
+      "gesundheit wohlbefinden"
+    ],
+    "5.1": [
+      "arzt",
+      "ärztin",
+      "zum arzt",
+      "medizinische konsultation",
+      "arztin",
+      "aerztin"
+    ],
+    "5.1.1": [
+      "allgemeine beratung"
+    ],
+    "5.1.2": [
+      "hno hals-nasen-ohren-heilkunde"
+    ],
+    "5.1.3": [
+      "zahnarzt",
+      "zahnschmerzen",
+      "mundgesundheit"
+    ],
+    "5.1.4": [
+      "augen- sehpflege",
+      "augen-",
+      "sehpflege"
+    ],
+    "5.1.5": [
+      "herz-kreislauf-system blutdruck",
+      "herz-kreislauf-system",
+      "blutdruck"
+    ],
+    "5.1.6": [
+      "orthopädie physiotherapie",
+      "orthopädie",
+      "physiotherapie",
+      "orthopadie physiotherapie",
+      "orthopaedie physiotherapie",
+      "orthopaedie",
+      "orthopadie"
+    ],
+    "5.1.7": [
+      "haut dermatologie",
+      "haut",
+      "dermatologie"
+    ],
+    "5.1.8": [
+      "frauengesundheit reproduktionsgesundheit",
+      "frauengesundheit",
+      "reproduktionsgesundheit"
+    ],
+    "5.1.9": [
+      "impfungen und vorsorgeuntersuchungen"
+    ],
+    "5.1.10": [
+      "pädiatrie kindergesundheit",
+      "pädiatrie",
+      "kindergesundheit",
+      "paediatrie kindergesundheit",
+      "padiatrie kindergesundheit",
+      "padiatrie",
+      "paediatrie"
+    ],
+    "5.1.11": [
+      "andere medizinische bedenken"
+    ],
+    "5.2": [
+      "medikamente liefern",
+      "apotheke",
+      "medikamentenlieferung"
+    ],
+    "5.3": [
+      "psychische gesundheit",
+      "angst",
+      "depression",
+      "mentale unterstützung",
+      "mentale unterstutzung",
+      "mentale unterstuetzung"
+    ],
+    "5.4": [
+      "medikamenten-erinnerungen"
+    ],
+    "5.5": [
+      "gesundheitsbildung"
+    ],
+    "6": [
+      "senioren-community-unterstützung",
+      "senioren-community-unterstutzung",
+      "senioren-community-unterstuetzung"
+    ],
+    "6.1": [
+      "unterstützung beim seniorenumzug",
+      "unterstutzung beim seniorenumzug",
+      "unterstuetzung beim seniorenumzug"
+    ],
+    "6.2": [
+      "smartphone",
+      "handy",
+      "hilfe mit dem handy",
+      "digitale hilfe für senioren",
+      "digitale hilfe fuer senioren",
+      "digitale hilfe fur senioren"
+    ],
+    "6.3": [
+      "medikamentenmanagement"
+    ],
+    "6.4": [
+      "einrichtung medizinischer geräte",
+      "einrichtung medizinischer gerate",
+      "einrichtung medizinischer geraete"
+    ],
+    "6.5": [
+      "besorgungen events transport"
+    ],
+    "6.6": [
+      "fahrt zum arzt",
+      "fahrt zum arzttermin",
+      "fahrt ins krankenhaus",
+      "transport zu terminen"
+    ],
+    "6.7": [
+      "termine oder aufgaben planen"
+    ],
+    "6.8": [
+      "einsamkeit",
+      "gesellschaft leisten",
+      "soziale kontakte"
+    ],
+    "6.9": [
+      "essensunterstützung",
+      "essensunterstuetzung",
+      "essensunterstutzung"
+    ]
+  },
+  "spelling": {}
+}
