@@ -215,14 +215,20 @@ _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
 
 
+class _FailingGroqClient:
+    """Raw Groq client fake: chat.completions.create raises ``error``."""
+
+    def __init__(self, error):
+        def create(**_kwargs):
+            raise error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
+
 def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
-    groq = _FailingChatModel(groq_error) if groq_error else None
-    monkeypatch.setattr(
-        sg, "create_chat_model",
-        lambda target, **kwargs: groq,
-    )
+    groq = _FailingGroqClient(groq_error) if groq_error else None
+    monkeypatch.setattr(sg, "get_groq_client", lambda: groq)
 
 
 def _subject(description):

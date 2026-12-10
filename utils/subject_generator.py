@@ -4,10 +4,14 @@ from utils import token_usage
 from utils.model_fallback import (
     ModelChainBusy,
     ModelChainExhausted,
+    ModelNotConfiguredError,
+    ModelResponseError,
     run_model_chain,
 )
 
-from utils.client import GROQ_TEMPERATURE, create_chat_model
+# Raw SDK clients, not LangChain: importing LangChain cost most of the 13.6 s
+# cold start (#322).
+from utils.client import GROQ_TEMPERATURE, get_gemini_client, get_groq_client
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -38,18 +42,49 @@ def _truncate_with_word_boundary(text: str, max_length: int) -> str:
 
     return truncated.strip()
 
-def _invoke_counted(llm, prompt, provider, model, accumulator, branch):
-    """Invoke a LangChain model and record what the call cost.
+def _invoke_counted(target, prompt, accumulator, branch):
+    """Call one model through its raw SDK and record what the call cost.
 
-    Returns the message content, or "" when the model returned nothing. The
-    caller keeps its own try/except: a provider failure is a fallback signal,
-    not this function's business.
+    Returns the message content, or "" when the model returned nothing. Usage
+    is recorded before the content is read, so a call that answered and then
+    failed to parse is still billed. The caller keeps its own try/except: a
+    provider failure is a fallback signal, not this function's business.
     """
-    message = llm.invoke(prompt)
-    token_usage.record(
-        accumulator, message, provider=provider, model=model, branch=branch
-    )
-    return getattr(message, "content", None) or ""
+    if target.provider == "groq":
+        client = get_groq_client()
+        if client is None:
+            raise ModelNotConfiguredError("Groq client not initialized")
+        kwargs = {}
+        if target.reasoning_effort:
+            kwargs["reasoning_effort"] = target.reasoning_effort
+        response = client.chat.completions.create(
+            model=target.model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=GROQ_TEMPERATURE,
+            **kwargs,
+        )
+        token_usage.record(
+            accumulator, response, provider=target.provider, model=target.model,
+            branch=branch,
+        )
+        return response.choices[0].message.content or ""
+
+    if target.provider == "gemini":
+        client = get_gemini_client()
+        if client is None:
+            raise ModelNotConfiguredError("Gemini client not initialized")
+        response = client.models.generate_content(
+            model=target.model,
+            contents=prompt,
+            config={"temperature": GROQ_TEMPERATURE},
+        )
+        token_usage.record(
+            accumulator, response, provider=target.provider, model=target.model,
+            branch=branch,
+        )
+        return response.text or ""
+
+    raise ModelResponseError(f"Unsupported model provider: {target.provider}")
 
 
 def generate_subject_from_description(description: str, max_length: int = 70) -> str:
@@ -107,10 +142,7 @@ Description: {description}"""
     branch = "short" if len(description) <= max_length else "long"
 
     def invoke(target):
-        llm = create_chat_model(target, temperature=GROQ_TEMPERATURE)
-        return _invoke_counted(
-            llm, prompt, target.provider, target.model, usage, branch
-        )
+        return _invoke_counted(target, prompt, usage, branch)
 
     try:
         content = run_model_chain(
