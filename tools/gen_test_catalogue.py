@@ -70,6 +70,7 @@ FILE_META = {
     "test_search_service.py": ("#273", "services/search_service.py"),
     "test_navbar_search_eval_set.py": ("#273", "docs/metrics/navbar_search_eval/"),
     "test_category_synonyms.py": ("#273", "config/category_synonyms/"),
+    "test_search_ranking.py": ("#273", "services/search_ranking.py"),
 }
 
 HEADER = """# Test catalogue
