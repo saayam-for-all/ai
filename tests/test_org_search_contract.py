@@ -65,8 +65,8 @@ def _model_org(**overrides):
 
 
 def _found(organizations):
-    return mock.patch.object(
-        LF, "find_organizations",
+    return mock.patch(
+        "utils.search_orgs.find_organizations",
         return_value=SO.normalize_result({"organizations": organizations}),
     )
 
@@ -300,8 +300,8 @@ def test_every_provider_failing_raises_rather_than_returning_an_empty_success():
 
 
 def test_total_provider_failure_is_a_502_with_a_code_and_a_list(capsys):
-    with mock.patch.object(
-        LF, "find_organizations",
+    with mock.patch(
+        "utils.search_orgs.find_organizations",
         side_effect=SO.OrganizationSearchError("groq: down; gemini: not configured"),
     ):
         res = LF.search_orgs_handler(_event(PAYLOAD), None)
