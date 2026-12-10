@@ -1,6 +1,6 @@
 """Rolling-memory experiment for issue #197."""
 
-from utils import MAX_HISTORY_MESSAGES
+from utils.chat_service import MAX_HISTORY_MESSAGES
 
 MEMORY_BATCH_SIZE = 5
 
