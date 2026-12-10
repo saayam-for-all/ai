@@ -10,6 +10,39 @@ team works and reviews in.
 
 ## Unreleased
 
+### Generate Subject: a faster first call after idle · [#322](https://github.com/saayam-for-all/ai/issues/322)
+
+**Changed**
+
+- **A cold start loads only the service it serves.** All five functions share
+  `lambda_function.py`, which imported every service at module scope, so each
+  cold start paid for all of them, LangChain included. Each handler now
+  imports its own service, the way `_lookup_request` already imported the
+  database driver.
+- **`utils/__init__.py` no longer loads LangChain.** The chat answer service
+  moved to `utils/chat_service.py`. Every service imports something from
+  `utils`, so Predict Category was loading `langchain_core` without using it.
+- **Generate Subject calls Groq through the raw SDK**, like Predict Category,
+  instead of LangChain's `ChatGroq`. Same model, temperature, reasoning effort,
+  prompt, 70-character limit, fallbacks and `AI_BUSY` behaviour.
+  *Observable difference:* the first Generate Subject call after the function
+  has been idle is faster. Locally, the cold path (import plus first client
+  build, no model call) went from 10.65 s to 4.55 s and peak memory from
+  55.3 MB to 34.2 MB; importing `lambda_function` went from 7.9 s to 1.0 s.
+  Deployed numbers are recorded on the issue. Responses and warm-call times
+  are unchanged. More Organizations and Generate Answer still use LangChain.
+
+**Added**
+
+- **One `SUBJECT_TIMING` log line per Generate Subject request**, next to
+  `TOKEN_USAGE`: `key_load_ms`, `client_build_ms`, `model_call_ms`, `total_ms`,
+  the model, and `answered_by` (`groq`, or `null` when no model answered). It
+  never contains the description or the subject.
+  *Observable difference:* CloudWatch shows where a slow call spent its time.
+- **`tests/test_cold_start_imports.py`** checks, in a fresh interpreter, that
+  importing `lambda_function` loads no LangChain or provider SDK, and that
+  Generate Subject and Predict Category answer without LangChain.
+
 ### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
 
 **Added**
