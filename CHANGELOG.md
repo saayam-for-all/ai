@@ -10,6 +10,79 @@ team works and reviews in.
 
 ## Unreleased
 
+### Navbar search: the endpoint, roles from the login, help categories and crisis words · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **A `navbar_search` route** (`navbar_search_handler`) runs the Saayam Search
+  Design in order: clean the text, the role from the login, crisis words, IDs,
+  help categories, the three searches in parallel, ranking (#338's
+  `rank_results`) and the fallback flag. `mode=suggest` returns 3 results per
+  type while typing; `mode=results`, the default, returns 20 on Enter.
+- **The role comes from the login's Cognito groups**, the ones the dashboards
+  use, read from the ID token the web app already sends in the Authorization
+  header. `services/cognito_token.py` checks the token's signature with the
+  user pool's public keys, its issuer, app client and expiry, so nothing a
+  caller writes into the request, `requestContext` included, can claim a
+  role. The highest group wins; no group means Beneficiary. No token, or one
+  that fails the check, gets 401. The caller's email finds their own records
+  only once Cognito has verified it.
+- **Every row is checked against what the role's dashboards show**, whatever
+  the database returns, and only that role's fields are returned:
+  - Beneficiaries: their own requests in full and others' open requests as a
+    summary (subject, category, location, status). No people or organizations.
+  - Volunteers: the same, plus the requests they manage in full; other
+    volunteers by name only, never contact details; organizations.
+  - Stewards: every request, volunteers and organizations. Admins and Super
+    Admins: everything.
+  - Resolved and cancelled requests show only to the people on them and to
+    Stewards and above. Deleted requests never show. Descriptions are never
+    returned.
+- **`services/search_categories.py`**: help categories from the text with no
+  AI, using `config/category_synonyms/`. It compares word stems, drops
+  stopwords, applies the curated spelling fixes, and guesses a typo fix only
+  when the text as typed names no category, so "medicne" finds Medicine but
+  "ac not cooling" stays with HVAC instead of turning into cooking.
+- **`config/crisis_words.json` and `services/crisis_words.py`**: crisis phrases
+  in all 12 languages, in four kinds (self harm, danger, medical, disaster). A
+  match sets `crisis.show_emergency_contacts`, so the web app puts the
+  Emergency Contacts card on top, and the search still runs. The phrases need
+  an expert's and native speakers' review before launch; the file records that
+  as pending.
+- **`services/search_store.py`**: the database reads. It calls the Database
+  team's `search_requests`, `search_users` and `search_organizations` with the
+  caller's access level, on a read-only session with a 1 second statement
+  timeout. When the database can't be reached it stops trying for 30 seconds,
+  and the search answers without those results.
+- **`services/search_text.py`**: text folding shared by both, so accents,
+  letter variants (Hindi nukta, Arabic and Urdu letter forms) and punctuation
+  don't matter.
+- The search text is never stored or logged.
+
+**Waiting on other teams**
+
+- DevSecOps: a route for `navbar_search` with PROXY integration, so the
+  Authorization header reaches the function, and two settings on the
+  function, `SAAYAM_COGNITO_USER_POOL_ID` and `SAAYAM_COGNITO_CLIENT_IDS`.
+  Until they are set the search answers 503.
+- Database: below access level 4 the three functions return only the caller's
+  own rows, so until they follow the design's scopes, Beneficiaries, Volunteers
+  and Stewards find only their own requests, and no people or organizations.
+- Data: the archive lookup. Product: whether the AI fallback ships in 1.0;
+  until then the response only flags `fallback.needed`.
+
+A tester can observe:
+
+- `pytest tests/test_navbar_search.py tests/test_cognito_token.py
+  tests/test_search_categories.py tests/test_crisis_words.py
+  tests/test_search_store.py tests/test_search_text.py` passes;
+- 265 of the eval set's 267 scored queries land on an expected help category.
+  The 2 misses need synonyms (cooking for Diwali, diabetic meals);
+- all 27 crisis queries in the eval set show the card, and none of the others
+  do;
+- the smoke test calls `navbar_search` without a login and gets 401, and a
+  forged `requestContext` naming Super Admin gets 401 too.
+
 ### Navbar search ranking and the reason on each result — [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**

@@ -71,6 +71,12 @@ FILE_META = {
     "test_navbar_search_eval_set.py": ("#273", "docs/metrics/navbar_search_eval/"),
     "test_category_synonyms.py": ("#273", "config/category_synonyms/"),
     "test_search_ranking.py": ("#273", "services/search_ranking.py"),
+    "test_search_text.py": ("#273", "services/search_text.py"),
+    "test_search_categories.py": ("#273", "services/search_categories.py"),
+    "test_crisis_words.py": ("#273", "services/crisis_words.py"),
+    "test_search_store.py": ("#273", "services/search_store.py"),
+    "test_navbar_search.py": ("#273", "services/navbar_search.py"),
+    "test_cognito_token.py": ("#273", "services/cognito_token.py"),
 }
 
 HEADER = """# Test catalogue
