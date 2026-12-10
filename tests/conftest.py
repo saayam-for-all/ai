@@ -66,8 +66,10 @@ def _fresh_busy_cooldowns():
     from utils import model_fallback
 
     model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
     yield
     model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
 
 
 # ---------------------------------------------------------------------------

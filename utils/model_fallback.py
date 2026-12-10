@@ -454,6 +454,50 @@ def reset_busy_cooldowns() -> None:
     _busy_until.clear()
 
 
+# --- Token budget (#277, "Fall back without waiting" follow-up) -------------
+#
+# Groq reports each model's remaining per-minute tokens on every response
+# (x-ratelimit-remaining-tokens) and when that budget refills
+# (x-ratelimit-reset-tokens). utils.client records them here through an httpx
+# response hook. A budget is only trusted until its refill time; after that it
+# is unknown, and an unknown budget never causes a skip.
+
+# Used when Groq sends a remaining count but no refill time. The limit is per
+# minute, so a reading is never trusted for longer than that.
+DEFAULT_TOKEN_REFILL_SECONDS = 60.0
+
+_token_budget: dict[tuple[str, str], tuple[int, float]] = {}
+
+
+def record_token_budget(
+    identity: tuple[str, str], remaining: int, refills_in: float | None
+) -> None:
+    """Remember that ``identity`` has ``remaining`` tokens until it refills."""
+    if remaining < 0:
+        return
+    if refills_in is None or refills_in <= 0:
+        refills_in = DEFAULT_TOKEN_REFILL_SECONDS
+    _token_budget[identity] = (int(remaining), _clock() + refills_in)
+
+
+def known_token_budget(identity: tuple[str, str]) -> tuple[int, float] | None:
+    """Return ``(remaining_tokens, seconds_until_refill)``, or None if unknown."""
+    entry = _token_budget.get(identity)
+    if entry is None:
+        return None
+    remaining, refills_at = entry
+    left = refills_at - _clock()
+    if left <= 0:
+        del _token_budget[identity]
+        return None
+    return remaining, left
+
+
+def reset_token_budgets() -> None:
+    """Forget every recorded budget. For tests and a clean container."""
+    _token_budget.clear()
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],

@@ -55,9 +55,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
+| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 23 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **925** |
+| | | | **Total** | **948** |
 
 ## Every test
 
@@ -958,6 +959,28 @@ Taxonomy config.
 | `test_taxonomy_descriptions_match_config` | Ensure category name-to-description mapping matches the config. |
 | `test_top_level_categories_unchanged` | Ensure the seven existing top-level categories are preserved. |
 | `test_new_category_from_config` | Ensure a new config category is recognized by the classifier. |
+
+### `test_token_budget.py`
+
+*Unit · issue #277 · 23 tests*
+
+Groq token budget from rate-limit headers (#277, "Fall back without waiting").
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_groq_reset_durations_are_parsed` | Groq reset durations are parsed. |
+| `test_unreadable_reset_durations_are_none` | Unreadable reset durations are none. |
+| `test_hook_records_remaining_tokens_and_refill_time` | Hook records remaining tokens and refill time. |
+| `test_hook_records_the_budget_on_a_429_too` | Hook records the budget on a 429 too. |
+| `test_budgets_are_kept_per_model` | Budgets are kept per model. |
+| `test_hook_ignores_what_it_cannot_read_and_never_fails_the_call` | Hook ignores what it cannot read and never fails the call. |
+| `test_a_budget_expires_at_its_refill_time` | A budget expires at its refill time. |
+| `test_a_budget_without_refill_time_is_trusted_for_a_minute_at_most` | A budget without refill time is trusted for a minute at most. |
+| `test_a_newer_reading_replaces_the_older_one` | A newer reading replaces the older one. |
+| `test_cold_start_knows_no_budget` | Cold start knows no budget. |
+| `test_both_groq_clients_share_one_http_client_with_the_hook` | Both groq clients share one http client with the hook. |
+
+> 11 test functions expand to 23 cases through parametrisation.
 
 ### `test_token_usage.py`
 
