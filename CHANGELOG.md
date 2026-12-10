@@ -177,14 +177,15 @@ A tester can observe:
 
 - **LangChain and raw SDK model clients now share a 5 s / 0-retry limit.** A
   hung or rate-limited provider used to hold the request until API Gateway
-  answered 504 at 29 s, so the fallback chain never ran. create_chat_model
-  passes 	imeout / max_retries into _create_chat_model_cached (cache key
-  next to the API key), and on to ChatGroq / ChatGoogleGenerativeAI. The raw
-  Groq and Gemini clients from the lazy getters get the same budget. Org
-  search already builds through the factory on 	est, so it is covered too.
+  answered `504` at 29 s, so the fallback chain never ran. `create_chat_model`
+  passes `timeout` / `max_retries` into `#223`'s `_create_chat_model_cached`
+  (so they sit in the cache key next to the API key), and on to ChatGroq /
+  ChatGoogleGenerativeAI. The raw `Groq` and `google.genai.Client` used by
+  Predict Category and volunteer skills get the same budget. Org search builds
+  its Groq model through the factory, so it is covered too.
   *Observable difference:* a silent or 429-stuck provider fails within about
   5–7 s per target and the chain moves on (or returns an explicit error)
-  instead of a gateway 504. Worst case across the four configured targets
+  instead of a gateway `504`. Worst case across the four configured targets
   stays under the 29 s API Gateway limit.
 
 ### Busy response when every model is busy — [#277](https://github.com/saayam-for-all/ai/issues/277)
@@ -284,6 +285,16 @@ A tester can observe:
 - **A "Sync dev into test" pull request after every merge into `dev`**, and
   `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
   `test` does not check.
+
+**Fixed**
+
+- **One unreadable provider key no longer blocks the other.** If the function
+  can't read one provider's key because of a permission error, it logs a
+  warning naming that parameter and keeps working with the other provider.
+  Before, one denied parameter failed the whole read, so neither provider
+  loaded. The key names are read when the keys first load, not at import.
+  *Observable difference:* none on `dev`, where the model-backed functions
+  can read both keys.
 
 ### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
 

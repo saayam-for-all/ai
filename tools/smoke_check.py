@@ -20,7 +20,7 @@ that reads the query string, as Emergency Contacts does, takes "query" instead.
 fields the response body must have.
 
 Usage:
-    python tools/smoke_check.py --function ai-app-test --fixtures tests/smoke
+    python tools/smoke_check.py --function <test function name> --fixtures tests/smoke
 """
 import argparse
 import json
@@ -197,7 +197,7 @@ def lambda_invoker(region):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Send the sample requests to a deployed function.")
-    parser.add_argument("--function", required=True, help="function name, for example ai-app-test")
+    parser.add_argument("--function", required=True, help="name of the function to invoke")
     parser.add_argument("--fixtures", default="tests/smoke", help="folder of sample request files")
     parser.add_argument("--region", default=os.environ.get("AWS_REGION", "us-east-1"))
     args = parser.parse_args(argv)
