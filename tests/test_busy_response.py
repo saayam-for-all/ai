@@ -374,3 +374,52 @@ def test_generate_answer_skips_a_model_still_in_its_retry_after(monkeypatch):
 
     _assert_busy(res, retry_after=45)
     assert made == first, "no model should be built or called on the second request"
+
+
+# --- Token check: a model that can't fit the request is skipped -------------
+
+def _all_chain_models_short(refills_in=20):
+    from utils import model_fallback as mf
+
+    for target in mf._DEFAULT_MODEL_CHAIN:
+        mf.record_token_budget((target.provider, target.model), 0, refills_in)
+
+
+def test_predict_category_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429))
+    _install(monkeypatch, cs, groq, gemini=None)
+    _all_chain_models_short()
+
+    res = _predict({"description": "I need help with math"})
+
+    _assert_busy(res, retry_after=20)
+    assert groq.calls == 0
+
+
+def test_volunteer_skills_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429))
+    _install(monkeypatch, ss, groq, gemini=None)
+    _all_chain_models_short()
+
+    res = _predict({"description": "I can tutor math", "mode": "volunteer_skills"})
+
+    _assert_busy(res, retry_after=20)
+    assert groq.calls == 0
+
+
+def test_generate_answer_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    import utils
+
+    made = []
+    monkeypatch.setattr(
+        utils, "create_chat_model",
+        lambda target, temperature: made.append(target.model)
+        or _FailingChatModel(_groq_error(RateLimitError, 429)),
+    )
+    _all_chain_models_short()
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+
+    res = LF.generate_answer_handler({"body": json.dumps(body)}, None)
+
+    _assert_busy(res, retry_after=20)
+    assert made == []

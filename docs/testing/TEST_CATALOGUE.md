@@ -27,7 +27,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 22 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 25 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms.json` | 12 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
@@ -72,9 +72,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
+| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1345** |
+| | | | **Total** | **1380** |
 
 ## Every test
 
@@ -124,7 +125,7 @@ Tests for memory-aware answer generation.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 22 tests*
+*Contract · issue #277 · 25 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -150,8 +151,11 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
 | `test_second_request_returns_busy_without_calling_groq_again` | Second request returns busy without calling groq again. |
 | `test_generate_answer_skips_a_model_still_in_its_retry_after` | Generate answer skips a model still in its retry after. |
+| `test_predict_category_is_busy_without_a_call_when_no_model_can_fit` | Predict category is busy without a call when no model can fit. |
+| `test_volunteer_skills_is_busy_without_a_call_when_no_model_can_fit` | Volunteer skills is busy without a call when no model can fit. |
+| `test_generate_answer_is_busy_without_a_call_when_no_model_can_fit` | Generate answer is busy without a call when no model can fit. |
 
-> 20 test functions expand to 22 cases through parametrisation.
+> 23 test functions expand to 25 cases through parametrisation.
 
 ### `test_category_synonyms.py`
 
@@ -1362,6 +1366,37 @@ IDs and contact details are removed before navbar-search text reaches AI (issue 
 | --- | --- |
 
 > 0 test functions expand to 42 cases through parametrisation.
+
+### `test_token_budget.py`
+
+*Unit · issue #277 · 32 tests*
+
+Groq token budget from rate-limit headers (#277, "Fall back without waiting").
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_groq_reset_durations_are_parsed` | Groq reset durations are parsed. |
+| `test_unreadable_reset_durations_are_none` | Unreadable reset durations are none. |
+| `test_hook_records_remaining_tokens_and_refill_time` | Hook records remaining tokens and refill time. |
+| `test_hook_records_the_budget_on_a_429_too` | Hook records the budget on a 429 too. |
+| `test_budgets_are_kept_per_model` | Budgets are kept per model. |
+| `test_hook_ignores_what_it_cannot_read_and_never_fails_the_call` | Hook ignores what it cannot read and never fails the call. |
+| `test_a_budget_expires_at_its_refill_time` | A budget expires at its refill time. |
+| `test_a_budget_without_refill_time_is_trusted_for_a_minute_at_most` | A budget without refill time is trusted for a minute at most. |
+| `test_a_newer_reading_replaces_the_older_one` | A newer reading replaces the older one. |
+| `test_cold_start_knows_no_budget` | Cold start knows no budget. |
+| `test_both_groq_clients_share_one_http_client_with_the_hook` | Both groq clients share one http client with the hook. |
+| `test_a_model_with_enough_budget_is_called` | A model with enough budget is called. |
+| `test_a_model_clearly_short_of_tokens_is_skipped` | A model clearly short of tokens is skipped. |
+| `test_a_stale_budget_never_causes_a_skip` | A stale budget never causes a skip. |
+| `test_cold_start_with_no_budget_calls_every_model` | Cold start with no budget calls every model. |
+| `test_without_an_estimate_budgets_are_ignored` | Without an estimate budgets are ignored. |
+| `test_every_model_short_of_tokens_is_busy_without_calling_any` | Every model short of tokens is busy without calling any. |
+| `test_a_token_skip_is_logged_with_its_own_reason` | A token skip is logged with its own reason. |
+| `test_a_cooling_model_is_skipped_before_the_token_check` | A cooling model is skipped before the token check. |
+| `test_prompt_estimate_is_on_the_low_side` | Prompt estimate is on the low side. |
+
+> 20 test functions expand to 32 cases through parametrisation.
 
 ### `test_token_usage.py`
 
