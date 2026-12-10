@@ -143,8 +143,8 @@ def fake_answer():
     """Patch the answer model. Yields a helper taking text or an exception."""
     def _patch(returns="A generated answer.", raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "generate_ai_answer", side_effect=raises)
-        return mock.patch.object(LF, "generate_ai_answer", return_value=returns)
+            return mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=raises)
+        return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=returns)
     return _patch
 
 
@@ -189,11 +189,8 @@ def fake_organizations():
     """Patch organization search with a result, or with a provider failure."""
     def _patch(organizations=None, raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "find_organizations", side_effect=raises)
-        return mock.patch.object(
-            LF, "find_organizations",
-            return_value={"organizations": list(organizations or [])},
-        )
+            return mock.patch("utils.search_orgs.find_organizations", side_effect=raises)
+        return mock.patch("utils.search_orgs.find_organizations", return_value={"organizations": list(organizations or [])})
     return _patch
 
 

@@ -225,7 +225,7 @@ def test_a_handler_failure_logs_its_traceback_as_one_record(caplog, capsys):
     """Logged, not printed: Lambda splits printed output into one event per line,
     while a logged record, traceback included, stays one event with the request ID."""
     event = {"headers": {"Authorization": "Bearer SECRET-TOKEN-123"}, "queryStringParameters": {"country": "IN"}}
-    with mock.patch.object(LF, "get_emergency_services", side_effect=RuntimeError("boom")):
+    with mock.patch("services.emergency.get_emergency_services", side_effect=RuntimeError("boom")):
         response = LF.emergency_contacts_handler(event, None)
     assert response["statusCode"] == 500
     errors = [r for r in caplog.records if r.name == "lambda_function" and r.levelno == logging.ERROR]

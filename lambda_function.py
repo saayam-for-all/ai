@@ -1,24 +1,9 @@
 import json
 import logging
-from utils.subject_generator import generate_subject_from_description
-from services.classification_service import predict_categories
-from services.skill_suggestion_service import (
-    MAX_DESCRIPTION_CHARS,
-    suggest_skills,
-    suggest_skills_for_session,
-)
-from utils.categories import help_categories
-from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
     ModelChainExhausted,
-)
-from services.emergency import get_emergency_services
-from utils.search_orgs import (
-    OrganizationSearchBusy,
-    OrganizationSearchError,
-    find_organizations,
 )
 
 logger = logging.getLogger(__name__)
@@ -234,6 +219,7 @@ def _proxy_response(status_code, body):
 # 1. Predict Category
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
+    from services.classification_service import predict_categories
     try:
         raw_body = event.get("body")
         if raw_body is None:
@@ -307,6 +293,7 @@ def _suggest_skills_response(body):
     nor is the `session`, which carries earlier descriptions: only the body's
     keys, the description's length and the number of session entries.
     """
+    from services.skill_suggestion_service import MAX_DESCRIPTION_CHARS, suggest_skills, suggest_skills_for_session
     try:
         description = body.get("description")
         if not isinstance(description, str) or not description.strip():
@@ -378,6 +365,7 @@ def search_orgs_handler(event, context):
     is why the body stays an object and the field names are a contract. See
     issue #170.
     """
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError, find_organizations
     try:
         raw_body = event.get("body")
         if isinstance(raw_body, str):
@@ -434,6 +422,7 @@ def search_orgs_handler(event, context):
 # 3. Emergency Contacts
 def emergency_contacts_handler(event, context):
     """AWS Lambda entry point for emergency_contacts service"""
+    from services.emergency import get_emergency_services
     try:
         # Proxy integration gives us the query string and the caller IP, so a
         # call with no parameters is resolved from the IP rather than guessed.
@@ -462,6 +451,8 @@ def generate_answer_handler(event, context):
     does - is answered without touching Postgres. The req_id lookup fills in
     only what the caller did not send.
     """
+    from utils.categories import help_categories
+    from utils.generate_answer_service import generate_ai_answer
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
     # never its content.
@@ -653,6 +644,9 @@ def generate_answer_handler(event, context):
 # 5. Generate Subject
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
+    # Imported here, not at module scope: all five functions share this file,
+    # and a cold start should load only the service it serves (#322).
+    from utils.subject_generator import generate_subject_from_description
     # The event carries the user's free text description and the request headers.
     # Help request descriptions routinely contain health, housing and financial
     # details, and the headers carry the caller's authorization token, so the

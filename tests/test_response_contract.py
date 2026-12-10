@@ -60,7 +60,7 @@ def test_predict_returns_ranked_objects_under_categories():
         {"category_number": "4.3.1", "category_name": "MATH",
          "confidence": 0.97, "hierarchy": "Education Career Support > Tutoring > Math"},
     ]
-    with mock.patch.object(LF, "predict_categories", return_value=(ranked, {})):
+    with mock.patch("services.classification_service.predict_categories", return_value=(ranked, {})):
         res = LF.predict_category_handler({"body": json.dumps({"description": "x"})}, None)
 
     assert res["statusCode"] == 200
@@ -71,7 +71,7 @@ def test_predict_returns_ranked_objects_under_categories():
 
 
 def test_subject_is_readable_at_body_subject():
-    with mock.patch.object(LF, "generate_subject_from_description", return_value="Help with Math"):
+    with mock.patch("utils.subject_generator.generate_subject_from_description", return_value="Help with Math"):
         res = LF.generate_subject_handler({"body": json.dumps({"description": "math"})}, None)
     assert res["body"]["subject"] == "Help with Math"
 
@@ -107,7 +107,7 @@ def test_emergency_error_bodies_use_the_proxy_shape_too():
     at all and fell back to its hardcoded US numbers. The error path has to
     serialise like the success path.
     """
-    with mock.patch.object(LF, "get_emergency_services", side_effect=RuntimeError("boom")):
+    with mock.patch("services.emergency.get_emergency_services", side_effect=RuntimeError("boom")):
         res = LF.emergency_contacts_handler({"queryStringParameters": {"country": "IN"}}, None)
     assert res["statusCode"] == 500
     assert isinstance(res["body"], str), "proxy integration requires a string body"
@@ -116,7 +116,7 @@ def test_emergency_error_bodies_use_the_proxy_shape_too():
 
 
 def test_emergency_errors_through_the_router_use_the_proxy_shape():
-    with mock.patch.object(LF, "get_emergency_services", side_effect=RuntimeError("boom")):
+    with mock.patch("services.emergency.get_emergency_services", side_effect=RuntimeError("boom")):
         res = LF.lambda_handler(
             {"queryStringParameters": {"service": "emergency_contacts", "country": "IN"}}, None
         )
