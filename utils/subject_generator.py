@@ -1,4 +1,6 @@
+import json
 import re
+import time
 
 from utils import token_usage
 from utils.model_fallback import (
@@ -11,7 +13,12 @@ from utils.model_fallback import (
 
 # Raw SDK clients, not LangChain: importing LangChain cost most of the 13.6 s
 # cold start (#322).
-from utils.client import GROQ_TEMPERATURE, get_gemini_client, get_groq_client
+from utils.client import (
+    GROQ_TEMPERATURE,
+    get_gemini_client,
+    get_groq_client,
+    has_groq,
+)
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -42,18 +49,32 @@ def _truncate_with_word_boundary(text: str, max_length: int) -> str:
 
     return truncated.strip()
 
-def _invoke_counted(target, prompt, accumulator, branch):
-    """Call one model through its raw SDK and record what the call cost.
+def _ms(start: float, end: float) -> int:
+    return round((end - start) * 1000)
 
-    Returns the message content, or "" when the model returned nothing. Usage
-    is recorded before the content is read, so a call that answered and then
-    failed to parse is still billed. The caller keeps its own try/except: a
-    provider failure is a fallback signal, not this function's business.
+
+def _timed_client(get_client, timing: dict):
+    """Return a provider client, recording how long keys and the client took (#322).
+
+    has_groq() reads both keys from SSM and caches them, so the second call,
+    get_client(), measures only the SDK import and client build. It is always
+    called: has_groq() is a timer here, not a gate. Only the first attempt of a
+    request is recorded; that is the one a cold start pays for.
     """
+    t0 = time.perf_counter()
+    has_groq()
+    t1 = time.perf_counter()
+    client = get_client()
+    t2 = time.perf_counter()
+    if timing["key_load_ms"] is None:
+        timing["key_load_ms"] = _ms(t0, t1)
+        timing["client_build_ms"] = _ms(t1, t2)
+    return client
+
+
+def _call_model(target, client, prompt):
+    """Make one raw SDK call. Returns (response, content reader)."""
     if target.provider == "groq":
-        client = get_groq_client()
-        if client is None:
-            raise ModelNotConfiguredError("Groq client not initialized")
         kwargs = {}
         if target.reasoning_effort:
             kwargs["reasoning_effort"] = target.reasoning_effort
@@ -63,28 +84,54 @@ def _invoke_counted(target, prompt, accumulator, branch):
             temperature=GROQ_TEMPERATURE,
             **kwargs,
         )
-        token_usage.record(
-            accumulator, response, provider=target.provider, model=target.model,
-            branch=branch,
-        )
-        return response.choices[0].message.content or ""
+        return response, lambda: response.choices[0].message.content
 
     if target.provider == "gemini":
-        client = get_gemini_client()
-        if client is None:
-            raise ModelNotConfiguredError("Gemini client not initialized")
         response = client.models.generate_content(
             model=target.model,
             contents=prompt,
             config={"temperature": GROQ_TEMPERATURE},
         )
-        token_usage.record(
-            accumulator, response, provider=target.provider, model=target.model,
-            branch=branch,
-        )
-        return response.text or ""
+        return response, lambda: response.text
 
     raise ModelResponseError(f"Unsupported model provider: {target.provider}")
+
+
+def _invoke_counted(target, prompt, accumulator, branch, timing):
+    """Call one model through its raw SDK and record what the call cost.
+
+    Returns the message content, or "" when the model returned nothing. Usage
+    is recorded before the content is read, so a call that answered and then
+    failed to parse is still billed. The caller keeps its own try/except: a
+    provider failure is a fallback signal, not this function's business.
+
+    Every attempt's duration goes into `timing` even when it fails;
+    `answered_by` is set only once a provider has returned a response.
+    """
+    if target.provider == "groq":
+        client = _timed_client(get_groq_client, timing)
+    elif target.provider == "gemini":
+        client = _timed_client(get_gemini_client, timing)
+    else:
+        raise ModelResponseError(f"Unsupported model provider: {target.provider}")
+    if client is None:
+        raise ModelNotConfiguredError(f"{target.provider} client not initialized")
+
+    timing["model"] = target.model
+    timing["answered_by"] = None
+    timing["attempts"] += 1
+    started = time.perf_counter()
+    try:
+        response, read_content = _call_model(target, client, prompt)
+    finally:
+        elapsed = _ms(started, time.perf_counter())
+        timing["model_call_ms"] = (timing["model_call_ms"] or 0) + elapsed
+    timing["answered_by"] = target.provider
+    token_usage.record(
+        accumulator, response, provider=target.provider, model=target.model,
+        branch=branch,
+    )
+    return read_content() or ""
 
 
 def generate_subject_from_description(description: str, max_length: int = 70) -> str:
@@ -95,15 +142,29 @@ def generate_subject_from_description(description: str, max_length: int = 70) ->
     that is right on every one of them.
     """
     usage = token_usage.new_accumulator()
+    # Where the time went, never what was said: no description or subject (#322).
+    # With the model chain a request can try more than one model: `model` and
+    # `answered_by` describe the last attempt, `model_call_ms` adds them all up.
+    timing = {
+        "answered_by": None,
+        "model": None,
+        "attempts": 0,
+        "key_load_ms": None,
+        "client_build_ms": None,
+        "model_call_ms": None,
+    }
+    started = time.perf_counter()
     try:
-        return _generate_subject(description, max_length, usage)
+        return _generate_subject(description, max_length, usage, timing)
     finally:
         token_usage.log_usage(
             "generate_subject", usage, description_chars=len(description or "")
         )
+        timing["total_ms"] = _ms(started, time.perf_counter())
+        print("SUBJECT_TIMING " + json.dumps(timing))
 
 
-def _generate_subject(description: str, max_length: int, usage: dict) -> str:
+def _generate_subject(description: str, max_length: int, usage: dict, timing: dict) -> str:
     """
     Generate a concise subject summary from a description using LLM.
     Automatically generates a subject without asking the user for input.
@@ -142,7 +203,7 @@ Description: {description}"""
     branch = "short" if len(description) <= max_length else "long"
 
     def invoke(target):
-        return _invoke_counted(target, prompt, usage, branch)
+        return _invoke_counted(target, prompt, usage, branch, timing)
 
     try:
         content = run_model_chain(

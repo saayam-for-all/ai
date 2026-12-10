@@ -5,6 +5,7 @@ These tests mock the LLM entirely. They make NO network calls and do NOT touch
 AWS SSM or any external model: the service asks utils.client for its models at
 the point of use, and the tests replace those accessors in the module namespace.
 """
+import json
 from types import SimpleNamespace
 import pytest
 
@@ -279,3 +280,85 @@ def test_subject_no_configured_models_preserves_description(monkeypatch):
     description = "I need housing help."
     assert sg.generate_subject_from_description(description) == description
     assert attempted == ["groq", "groq"], "each model in the chain is tried"
+
+
+# ---------- per-request timing line (#322) ----------
+
+def _timing_lines(capsys):
+    return [
+        json.loads(line[len("SUBJECT_TIMING "):])
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("SUBJECT_TIMING ")
+    ]
+
+
+def test_each_request_logs_one_timing_line_without_user_text(monkeypatch, capsys):
+    _use_fake(monkeypatch, "Rent Help")
+    sg.generate_subject_from_description("I need help paying rent at 12 Elm Street")
+
+    out = capsys.readouterr().out
+    lines = [line for line in out.splitlines() if line.startswith("SUBJECT_TIMING ")]
+    assert len(lines) == 1, "exactly one timing line per request"
+    timing = json.loads(lines[0][len("SUBJECT_TIMING "):])
+    assert timing["answered_by"] == "groq"
+    assert timing["model"] == _PRIMARY
+    assert timing["attempts"] == 1
+    for key in ("key_load_ms", "client_build_ms", "model_call_ms", "total_ms"):
+        assert isinstance(timing[key], int) and timing[key] >= 0
+    # Neither the description nor the subject may reach the logs.
+    assert "Elm Street" not in lines[0]
+    assert "Rent Help" not in lines[0]
+
+
+def test_timing_shows_no_answer_when_no_provider_is_configured(monkeypatch, capsys):
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
+    sg.generate_subject_from_description("I need help paying rent this month")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["answered_by"] is None
+    assert timing["attempts"] == 0
+    assert timing["model_call_ms"] is None
+    assert timing["client_build_ms"] is not None
+
+
+def test_timing_records_a_failed_model_call(monkeypatch, capsys):
+    def answer(model):
+        raise RuntimeError("provider down")
+
+    _use_client(monkeypatch, answer)
+    sg.generate_subject_from_description("I need help paying rent this month")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["answered_by"] is None, "a failed call did not answer"
+    assert timing["model_call_ms"] is not None, "but its time is still recorded"
+
+
+def test_timing_follows_the_fallback_to_the_answering_model(monkeypatch, capsys):
+    """A request that falls back logs both attempts and names the one that answered."""
+    def answer(model):
+        if model == _PRIMARY:
+            raise _RateLimited("Provider busy")
+        return "Affordable Housing"
+
+    _use_client(monkeypatch, answer)
+    sg.generate_subject_from_description("I need housing help.")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["attempts"] == 2
+    assert timing["model"] == _SECONDARY
+    assert timing["answered_by"] == "groq"
+
+
+def test_timing_does_not_credit_an_earlier_empty_answer(monkeypatch, capsys):
+    """Primary returns blank, secondary fails: nobody answered."""
+    def answer(model):
+        if model == _PRIMARY:
+            return " "
+        raise RuntimeError("provider down")
+
+    _use_client(monkeypatch, answer)
+    sg.generate_subject_from_description("I need housing help.")
+
+    (timing,) = _timing_lines(capsys)
+    assert timing["attempts"] == 2
+    assert timing["answered_by"] is None
