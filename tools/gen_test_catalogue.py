@@ -83,7 +83,7 @@ FILE_META = {
     "test_grounded_orgs.py": ("#197", "utils/grounded_orgs.py"),
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
     "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
-
+    "test_elderly_context.py": ("#321", "utils/routing_for_categories.py"),
 }
 
 HEADER = """# Test catalogue
