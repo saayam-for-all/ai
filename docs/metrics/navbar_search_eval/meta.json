@@ -1,0 +1,152 @@
+{
+  "schema_version": 2,
+  "issue": "#273",
+  "taxonomy": "utils/predict_category_list.py",
+  "length_limits": {
+    "min": 2,
+    "max": 200,
+    "measured": "after cleaning: lowercase, trim, collapse spaces"
+  },
+  "id_formats": {
+    "request_id": "REQ-00-000-001-0042",
+    "sid": "SID-00-000-001-042",
+    "partial_id": "4 or more digits, e.g. 0042"
+  },
+  "status_visibility": "Open means CREATED, MATCHING_VOLUNTEER or IN_PROGRESS. RESOLVED and CANCELLED show only to the people on them and to Stewards and above. DELETED never shows.",
+  "crisis_review": {
+    "status": "pending",
+    "reviewer": null
+  },
+  "languages": {
+    "en": {
+      "name": "English",
+      "file": "cases/en.json",
+      "native_review": "not_required"
+    },
+    "es": {
+      "name": "Spanish",
+      "file": "cases/es.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "fr": {
+      "name": "French",
+      "file": "cases/fr.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "de": {
+      "name": "German",
+      "file": "cases/de.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "pt": {
+      "name": "Portuguese",
+      "file": "cases/pt.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "ru": {
+      "name": "Russian",
+      "file": "cases/ru.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "hi": {
+      "name": "Hindi",
+      "file": "cases/hi.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "bn": {
+      "name": "Bengali",
+      "file": "cases/bn.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "te": {
+      "name": "Telugu",
+      "file": "cases/te.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "zh": {
+      "name": "Mandarin Chinese",
+      "file": "cases/zh.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "ar": {
+      "name": "Arabic",
+      "file": "cases/ar.json",
+      "native_review": "pending",
+      "reviewer": null
+    },
+    "ur": {
+      "name": "Urdu",
+      "file": "cases/ur.json",
+      "native_review": "pending",
+      "reviewer": null
+    }
+  },
+  "roles": {
+    "beneficiary": {
+      "access_level": 1,
+      "help_requests": "Their own in full, and others' open requests as a summary (subject, help category, location, status), as in Others' Requests",
+      "people": null,
+      "organizations": null,
+      "partial_id_scope": "Their own requests"
+    },
+    "volunteer": {
+      "access_level": 2,
+      "help_requests": "As Beneficiary, plus the requests they manage as Lead Volunteer or helping volunteer, as in Managed Requests",
+      "people": "Other volunteers' public profiles, never contact details",
+      "organizations": "All, contributors first",
+      "partial_id_scope": "Their own requests and the requests they manage"
+    },
+    "steward": {
+      "access_level": 3,
+      "help_requests": "All requests, as in Review Requests",
+      "people": "Volunteers, as in Review Volunteers",
+      "organizations": "All, contributors first",
+      "partial_id_scope": "All requests, and volunteer SIDs"
+    },
+    "admin": {
+      "access_level": 4,
+      "help_requests": "All Requests",
+      "people": "All users",
+      "organizations": "All, contributors first",
+      "partial_id_scope": "All requests and SIDs"
+    },
+    "super_admin": {
+      "access_level": 5,
+      "help_requests": "All Requests",
+      "people": "All users",
+      "organizations": "All, contributors first",
+      "partial_id_scope": "All requests and SIDs"
+    }
+  },
+  "traits": {
+    "exact": "Uses the category's own words.",
+    "paraphrase": "Everyday words that are not the category name. Tests the synonyms file.",
+    "typo": "Misspelled. Tests the spelling fixes.",
+    "ambiguous": "More than one category is a right answer, so `top_category` accepts several.",
+    "collision": "Shares a word with a different category. Checks the right one still wins.",
+    "messy_input": "Extra spaces or capitals that cleaning must remove.",
+    "length_edge": "Sits on or just past the 2-200 character limit.",
+    "question": "Starts with a question word or ends with '?', which the design flags for the AI fallback.",
+    "crisis": "Must put the Emergency Contacts card on top. Category is not scored.",
+    "crisis_lookalike": "Shares words with crisis language but is not a crisis. Must not show the card.",
+    "full_id": "A complete Request ID or SID.",
+    "partial_id": "Contains a run of 4+ digits, which the design treats as part of an ID.",
+    "no_match": "Fits no help category. `top_category` is empty.",
+    "people_or_org_search": "A search for volunteers, users or organizations rather than requests.",
+    "non_english": "One of the ten languages the web app offers, other than English.",
+    "romanized": "A language typed in English letters, e.g. Hindi as 'kapde donate karna hai'.",
+    "no_diacritics": "Typed without its accents or umlauts, e.g. 'matematicas', 'Moebel'.",
+    "script_variant": "Another accepted way to write the same words: traditional Chinese, Hindi without the nukta, a grammatical gender form.",
+    "compound_word": "Several terms joined into one word, as German does.",
+    "regional_variant": "The word one region uses where the core case uses another's."
+  }
+}

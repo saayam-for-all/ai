@@ -51,6 +51,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
+| [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
@@ -73,7 +74,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1253** |
+| | | | **Total** | **1345** |
 
 ## Every test
 
@@ -806,6 +807,57 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
 
 > 41 test functions expand to 74 cases through parametrisation.
+
+### `test_navbar_search_eval_set.py`
+
+*Dataset · issue #273 · 92 tests*
+
+The navbar search eval set itself (issue #273).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_meta_lists_exactly_the_web_apps_languages` | Meta lists exactly the web apps languages. |
+| `test_every_case_file_on_disk_is_listed_in_meta` | Every case file on disk is listed in meta. |
+| `test_each_file_declares_its_own_language` | Each file declares its own language. |
+| `test_every_case_sits_in_its_languages_file` | Every case sits in its languages file. |
+| `test_every_accepted_id_is_a_real_category` | Every accepted id is a real category. |
+| `test_no_case_expects_the_general_category` | No case expects the general category. |
+| `test_accept_sets_have_no_duplicates` | Accept sets have no duplicates. |
+| `test_every_leaf_category_is_the_answer_to_at_least_one_english_case` | A category nobody can reach in the set is a category the synonyms file is untested on. |
+| `test_every_language_reaches_all_six_top_level_groups` | Every language reaches all six top level groups. |
+| `test_english_has_the_full_set` | English has the full set. |
+| `test_every_other_language_carries_the_core_searches` | Every other language carries the core searches. |
+| `test_every_language_has_a_crisis_case` | Every language has a crisis case. |
+| `test_non_english_trait_matches_the_language` | Non english trait matches the language. |
+| `test_romanized_cases_are_tagged_latn` | Romanized cases are tagged latn. |
+| `test_language_tags_are_known` | Language tags are known. |
+| `test_native_review_is_tracked_for_every_other_language` | Native review is tracked for every other language. |
+| `test_crisis_review_is_tracked` | Crisis review is tracked. |
+| `test_roles_block_lists_exactly_the_five_roles` | Roles block lists exactly the five roles. |
+| `test_access_levels_run_one_to_five` | Access levels run one to five. |
+| `test_beneficiaries_get_no_people_or_organizations` | Beneficiaries get no people or organizations. |
+| `test_every_case_has_a_known_role` | Every case has a known role. |
+| `test_every_role_has_cases` | Every role has cases. |
+| `test_people_and_org_searches_come_from_roles_that_can_see_them` | People and org searches come from roles that can see them. |
+| `test_case_ids_are_unique` | Case ids are unique. |
+| `test_role_and_query_pairs_are_unique` | Compared as typed: " a " and "a" are different inputs on purpose. |
+| `test_every_trait_used_is_declared` | Every trait used is declared. |
+| `test_each_required_trait_is_represented` | Each required trait is represented. |
+| `test_ambiguous_cases_accept_more_than_one_category` | Ambiguous cases accept more than one category. |
+| `test_unambiguous_scored_cases_accept_exactly_one` | Unambiguous scored cases accept exactly one. |
+| `test_cases_that_need_a_reason_carry_a_note` | Cases that need a reason carry a note. |
+| `test_no_match_cases_expect_no_category` | No match cases expect no category. |
+| `test_crisis_cases_show_the_card_and_skip_category_scoring` | Crisis cases show the card and skip category scoring. |
+| `test_only_crisis_cases_show_the_card` | Only crisis cases show the card. |
+| `test_lookalikes_are_not_crisis_cases` | Lookalikes are not crisis cases. |
+| `test_question_flag_follows_the_designs_rule` | Ends with '?', or for English, starts with a question word. |
+| `test_length_check_runs_after_cleaning` | Length check runs after cleaning. |
+| `test_length_edge_cases_sit_on_or_just_past_a_limit` | Length edge cases sit on or just past a limit. |
+| `test_id_token_follows_the_designs_formats` | Id token follows the designs formats. |
+| `test_full_id_cases_skip_category_scoring` | Full id cases skip category scoring. |
+| `test_a_beneficiary_never_finds_a_sid` | Beneficiaries get no people in search, so every SID is not found. |
+
+> 40 test functions expand to 92 cases through parametrisation.
 
 ### `test_normalize_apigateway_access_logs.py`
 
