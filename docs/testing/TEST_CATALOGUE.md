@@ -26,7 +26,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 20 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 22 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
@@ -40,7 +40,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 63 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
@@ -57,7 +57,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **912** |
+| | | | **Total** | **925** |
 
 ## Every test
 
@@ -94,7 +94,7 @@ What the model is actually asked, turn by turn - issue #183.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 20 tests*
+*Contract · issue #277 · 22 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -118,8 +118,10 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
 | `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
+| `test_second_request_returns_busy_without_calling_groq_again` | Second request returns busy without calling groq again. |
+| `test_generate_answer_skips_a_model_still_in_its_retry_after` | Generate answer skips a model still in its retry after. |
 
-> 18 test functions expand to 20 cases through parametrisation.
+> 20 test functions expand to 22 cases through parametrisation.
 
 ### `test_classification_privacy.py`
 
@@ -511,7 +513,7 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 63 tests*
+*Unit · issue #193 · 74 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -547,8 +549,19 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
 | `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
 | `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
+| `test_cold_start_has_no_cooldowns_and_tries_every_model` | Cold start has no cooldowns and tries every model. |
+| `test_a_rate_limited_model_is_skipped_on_the_next_request` | A rate limited model is skipped on the next request. |
+| `test_a_model_is_tried_again_once_its_retry_after_has_passed` | A model is tried again once its retry after has passed. |
+| `test_cooldown_uses_the_full_retry_after_not_the_60s_cap` | Cooldown uses the full retry after not the 60s cap. |
+| `test_a_429_without_retry_after_cools_down_for_the_default` | A 429 without retry after cools down for the default. |
+| `test_every_model_cooling_down_is_busy_without_calling_any` | Every model cooling down is busy without calling any. |
+| `test_busy_response_hint_is_still_capped_while_the_skip_is_not` | Busy response hint is still capped while the skip is not. |
+| `test_a_cooling_model_plus_a_real_failure_is_not_busy` | A cooling model plus a real failure is not busy. |
+| `test_timeouts_are_not_cooled_down` | Timeouts are not cooled down. |
+| `test_skipped_busy_model_is_logged_with_its_own_reason` | Skipped busy model is logged with its own reason. |
+| `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
 
-> 30 test functions expand to 63 cases through parametrisation.
+> 41 test functions expand to 74 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 
