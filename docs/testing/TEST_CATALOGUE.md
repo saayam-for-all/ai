@@ -34,24 +34,30 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
-| [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 94 |
+| [`tests/test_emergency_logging.py`](../../tests/test_emergency_logging.py) | Unit | #146 | `services/emergency.py logging` | 96 |
 | [`tests/test_emergency_s3_reader.py`](../../tests/test_emergency_s3_reader.py) | Unit | #334 | `services/emergency.py S3 reader` | 23 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
-| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 17 |
+| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
+| [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
+| [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
+| [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
+| [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 23 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
+| [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **855** |
+| | | | **Total** | **925** |
 
 ## Every test
 
@@ -304,7 +310,7 @@ location_source and display_location in the Emergency Contacts response.
 
 ### `test_emergency_logging.py`
 
-*Unit · issue #146 · 94 tests*
+*Unit · issue #146 · 96 tests*
 
 Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 
@@ -333,6 +339,7 @@ Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 | `test_a_handler_failure_logs_its_traceback_as_one_record` | Logged, not printed: Lambda splits printed output into one event per line, while a logged record, traceback included, stays one event with the request ID. |
 | `test_an_invalid_caller_ip_is_logged_without_the_value` | An invalid caller ip is logged without the value. |
 | `test_unusable_coordinates_are_logged` | Unusable coordinates are logged. |
+| `test_a_coordinate_too_large_for_a_float_is_ignored_not_a_500` | JSON allows an integer of any length, and float() cannot hold one with 400 digits. It used to escape `_coarse()` and `_reverse_geocode()` as an OverflowError and turn the request into a 500 (follow-up to #229). Now it is an unusable coordinate like any other, and the IP answers. |
 | `test_a_404_logs_why` | A 404 logs why. |
 | `test_an_unexpected_error_is_logged_with_its_traceback` | An unexpected error is logged with its traceback. |
 | `test_the_handler_never_logs_the_login_token` | The handler never logs the login token. |
@@ -346,7 +353,7 @@ Logging for the Emergency Contacts Lambda (follow-up to issue #146).
 | `test_a_refused_connection_is_a_network_error` | A refused connection is a network error. |
 | `test_location_description_skips_empty_parts` | Location description skips empty parts. |
 
-> 35 test functions expand to 94 cases through parametrisation.
+> 36 test functions expand to 96 cases through parametrisation.
 
 ### `test_emergency_s3_reader.py`
 
@@ -472,7 +479,7 @@ Cross-service blast radius at import time - issue #171.
 
 ### `test_lazy_provider_keys.py`
 
-*Unit · issue #237 · 17 tests*
+*Unit · issue #237 · 24 tests*
 
 Provider keys load from SSM on first use, not at import (#237). Successful reads are cached; failed reads back off, then retry.
 
@@ -488,6 +495,13 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 | `test_a_retry_that_fails_again_starts_a_new_window` | A retry that fails again starts a new window. |
 | `test_ssm_client_is_created_with_short_timeouts` | Ssm client is created with short timeouts. |
 | `test_accessors_recover_once_keys_become_available` | Accessors recover once keys become available. |
+| `test_default_parameter_names_are_used_when_env_vars_are_unset` | Default parameter names are used when env vars are unset. |
+| `test_env_var_parameter_names_are_passed_to_ssm` | Env var parameter names are passed to ssm. |
+| `test_a_missing_gemini_key_is_logged_and_groq_still_works` | A missing gemini key is logged and groq still works. |
+| `test_access_denied_on_gemini_alone_still_loads_groq` | Access denied on gemini alone still loads groq. |
+| `test_access_denied_on_both_keys_is_a_failure_and_backs_off` | Access denied on both keys is a failure and backs off. |
+| `test_a_non_permission_error_during_per_key_reads_is_a_failure` | A non permission error during per key reads is a failure. |
+| `test_access_denied_on_the_only_configured_key_is_one_call_and_backs_off` | Access denied on the only configured key is one call and backs off. |
 | `test_key_found_lines_are_printed_once_per_container` | Key found lines are printed once per container. |
 | `test_accessors_return_none_without_keys` | Accessors return none without keys. |
 | `test_accessor_swallows_a_constructor_failure` | Accessor swallows a constructor failure. |
@@ -495,7 +509,7 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 | `test_groq_llm_accessor_swallows_a_constructor_failure` | Groq llm accessor swallows a constructor failure. |
 | `test_gemini_llm_accessor_swallows_a_constructor_failure` | Gemini llm accessor swallows a constructor failure. |
 
-> 16 test functions expand to 17 cases through parametrisation.
+> 23 test functions expand to 24 cases through parametrisation.
 
 ### `test_model_fallback.py`
 
@@ -582,6 +596,66 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_missing_location_defaults_and_missing_subject_is_tolerated` | Missing location defaults and missing subject is tolerated. |
 | `test_category_is_passed_through_to_the_search` | Category is passed through to the search. |
 | `test_unified_router_reaches_search_orgs` | Unified router reaches search orgs. |
+
+### `test_prompt_brand_name.py`
+
+*- · issue #258 · 1 tests*
+
+Prompt brand name.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_prompts_use_correct_organization_name` | Prompts use correct organization name. |
+
+### `test_prompt_config.py`
+
+*- · issue #160 · 11 tests*
+
+Prompt config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_category_prompt_count` | Ensure all 37 existing prompts are preserved. |
+| `test_general_fallback_exists` | Ensure the default fallback prompt is available. |
+| `test_category_prompt_keys_match` | Ensure both dictionaries support the same categories. |
+| `test_category_prompt_formatting` | Ensure blank lines surround the base instruction. |
+| `test_category_prompt_indentation` | Ensure prompt strings contain no unintended indentation. |
+| `test_standard_prompt_import_consistency` | Ensure the standard prompt module uses the config. |
+| `test_no_hallucination_prompt_import_consistency` | Ensure the no-hallucination module uses the config. |
+
+> 7 test functions expand to 11 cases through parametrisation.
+
+### `test_prompt_emergency_numbers.py`
+
+*Unit · issue #258 · 17 tests*
+
+No answer prompt may name an emergency number - issue #258, Task A.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_detector_catches_the_numbers_the_prompts_used_to_carry` | Prove the check bites: the old wording must be flagged. |
+| `test_detector_ignores_list_markers_limits_and_percentages` | Detector ignores list markers limits and percentages. |
+| `test_dataset_numbers_are_loaded` | Dataset numbers are loaded. |
+| `test_no_prompt_names_an_emergency_number` | No prompt names an emergency number. |
+| `test_no_prompt_contains_any_phone_like_number` | No prompt contains any phone like number. |
+| `test_every_category_is_rendered_on_both_paths` | Every category is rendered on both paths. |
+| `test_no_category_template_names_an_emergency_number` | No category template names an emergency number. |
+| `test_urgent_prompts_point_to_emergency_contacts` | Urgent prompts point to emergency contacts. |
+| `test_urgent_categories_exist` | Urgent categories exist. |
+
+> 9 test functions expand to 17 cases through parametrisation.
+
+### `test_provider_key_settings.py`
+
+*Unit · issue #252 · 3 tests*
+
+Provider key names come from settings, so the test function can use its own key (#252).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
+| `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
+| `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
 
 ### `test_request_db_schema.py`
 
@@ -826,6 +900,27 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 > 57 test functions expand to 78 cases through parametrisation.
 
+### `test_smoke_tool.py`
+
+*Unit · issue #252 · 23 tests*
+
+The smoke test run after every deploy to `test` (#252), checked without AWS.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_the_samples_cover_every_routed_service` | The samples cover every routed service. |
+| `test_every_sample_reaches_the_service_it_names` | Every sample reaches the service it names. |
+| `test_the_service_goes_in_the_body_or_the_query` | The service goes in the body or the query. |
+| `test_a_malformed_sample_is_named_with_its_problem` | A malformed sample is named with its problem. |
+| `test_proxy_and_plain_responses_are_both_read` | Proxy and plain responses are both read. |
+| `test_a_failing_response_says_why` | A failing response says why. |
+| `test_a_passing_response_has_no_reasons_and_a_function_error_always_fails` | A passing response has no reasons and a function error always fails. |
+| `test_the_run_reports_every_sample_and_fails_on_any_failure` | The run reports every sample and fails on any failure. |
+| `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
+| `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
+
+> 10 test functions expand to 23 cases through parametrisation.
+
 ### `test_subject_generator.py`
 
 *Unit · issue - · 14 tests*
@@ -848,6 +943,21 @@ Unit tests for the Generate Subject service.
 | `test_prompt_keeps_no_status_word_rule` | Prompt keeps no status word rule. |
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
+
+### `test_taxonomy_config.py`
+
+*- · issue #160 · 6 tests*
+
+Taxonomy config.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_taxonomy_category_count` | Ensure the config contains all 80 existing categories. |
+| `test_taxonomy_parent_ids` | Ensure every parent is null or references a valid category. |
+| `test_help_categories_matches_config` | Ensure category ID-to-name mapping matches the config. |
+| `test_taxonomy_descriptions_match_config` | Ensure category name-to-description mapping matches the config. |
+| `test_top_level_categories_unchanged` | Ensure the seven existing top-level categories are preserved. |
+| `test_new_category_from_config` | Ensure a new config category is recognized by the classifier. |
 
 ### `test_token_usage.py`
 

@@ -34,6 +34,78 @@ A tester can observe:
 - once every model has answered `429`, further requests return `503 AI_BUSY`
   with no model call until the soonest retry-after passes.
 
+### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+
+**Added**
+
+- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
+  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
+  skips that provider. The deployed functions keep today's names, so nothing
+  changes for them. The test function points at its own test-only Groq key and
+  runs Groq-only.
+  *Observable difference:* none on `dev`. On `test`, model-backed requests
+  succeed once the function's settings and role are in place.
+- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
+  each sample in `tests/smoke/` to the test function and fails the run on a
+  server error or a missing field. Contributors add their own samples.
+  *Observable difference:* the deploy run on `test` lists one line per sample
+  with its status, time and a preview of the response.
+- **A "Sync dev into test" pull request after every merge into `dev`**, and
+  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
+  `test` does not check.
+
+**Fixed**
+
+- **One unreadable provider key no longer blocks the other.** If the function
+  can't read one provider's key because of a permission error, it logs a
+  warning naming that parameter and keeps working with the other provider.
+  Before, one denied parameter failed the whole read, so neither provider
+  loaded. The key names are read when the keys first load, not at import.
+  *Observable difference:* none on `dev`, where the model-backed functions
+  can read both keys.
+
+### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Fixed**
+
+- **A coordinate too large for a float no longer crashes the request.** JSON
+  allows an integer of any length, and `float()` raises `OverflowError` on one
+  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
+  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
+  500. Both now treat it as an unusable coordinate, like any other.
+  *Observable difference:* that request now answers from the caller's IP and
+  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
+  The web app sends a query string, so it never sent such a value.
+
+### Answer prompts no longer name emergency numbers — [#258](https://github.com/saayam-for-all/ai/issues/258) (Task A)
+
+**Changed**
+
+- **Nine answer prompts in `config/all_prompts.py` no longer give the model
+  emergency numbers as examples.** They used to say "911 for US, 112 for EU"
+  and, for mental health, "988 for US, Crisis Text Line 741741". A model
+  repeats examples, so a user outside the US or EU asking for urgent help
+  could be told to call 911. The emergency, emergency clothing, home repair,
+  healthcare, medical navigation, mental wellbeing, health education, elderly
+  support and senior medical prompts now tell the model never to state an
+  emergency or hotline number itself, and to point the user to local
+  emergency services and the Emergency Contacts page, which resolves the
+  right numbers for their country. This also stops those prompts
+  contradicting the base instruction they share ("Do NOT provide emergency
+  numbers or contact information"). A tester can observe:
+  - an urgent question on Generate Answer or the chat follow-up returns no
+    emergency phone number, for any location;
+  - the answer tells the user to contact local emergency services and to use
+    the Emergency Contacts page instead.
+
+**Added**
+
+- **`tests/test_prompt_emergency_numbers.py`.** Renders every category
+  prompt on both the one-shot and conversational paths for six locations and
+  fails if any contains a number from `services/emergency_numbers.json`, a
+  well-known hotline, or any other run of three or more digits. It also fails
+  if an urgent prompt stops pointing to Emergency Contacts.
+
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
