@@ -18,7 +18,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 import lambda_function as LF
-import utils
+import utils.chat_service
 
 pytestmark = pytest.mark.contract
 
@@ -112,7 +112,7 @@ def model(monkeypatch):
             return recorder
         raise ValueError("Unexpected fallback to Gemini")
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
     return recorder
 
 

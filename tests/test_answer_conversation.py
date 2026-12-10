@@ -18,7 +18,7 @@ from unittest import mock
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from utils import (
+from utils.chat_service import (
     MAX_HISTORY_MESSAGES,
     MAX_MESSAGE_CHARS,
     GroqAnswerGenerationService,
@@ -62,7 +62,7 @@ def groq(monkeypatch):
             return recorder
         raise ValueError("Unexpected fallback to Gemini")
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
     return recorder
 
 
@@ -272,7 +272,7 @@ def test_a_follow_up_still_falls_back_when_the_first_model_is_down(monkeypatch):
         assert target.provider == "groq", "Gemini is out of the chain (#277)"
         return fallback if target == last_model else _Down()
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
     answer = _answer(FOLLOW_UP)
 
@@ -303,7 +303,7 @@ def test_an_empty_primary_answer_falls_back_to_the_next_model(monkeypatch):
         assert target.provider == "groq", "Gemini is out of the chain (#277)"
         return primary if target == _DEFAULT_MODEL_CHAIN[0] else fallback
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
     answer = _answer(FOLLOW_UP)
 
@@ -322,7 +322,7 @@ def test_all_answer_models_failing_raises_model_chain_exhausted(monkeypatch):
         attempted_targets.append(target)
         raise RuntimeError(f"{target.provider} is unavailable")
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
     with pytest.raises(ModelChainExhausted):
         _answer(FOLLOW_UP)

@@ -418,9 +418,9 @@ def test_answer_generation_reports_its_usage(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fake_model
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    utils.GroqAnswerGenerationService().generate_answer(
+    utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -451,9 +451,9 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fallback if target == last else _Down()
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    utils.GroqAnswerGenerationService().generate_answer(
+    utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -488,9 +488,9 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fallback if target == _DEFAULT_MODEL_CHAIN[-1] else _Empty()
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    answer = utils.GroqAnswerGenerationService().generate_answer(
+    answer = utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -824,10 +824,10 @@ def test_answer_generation_with_no_provider_at_all(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         raise ValueError(f"{target.provider} API key is not configured")
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
     with pytest.raises(ModelChainExhausted):
-        utils.GroqAnswerGenerationService().generate_answer(
+        utils.chat_service.GroqAnswerGenerationService().generate_answer(
             category="Housing",
             subject="Rent",
             description="behind on rent",

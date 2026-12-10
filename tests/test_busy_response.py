@@ -171,10 +171,10 @@ class _FailingChatModel:
 
 
 def _answer(monkeypatch, error):
-    import utils
+    import utils.chat_service
 
     monkeypatch.setattr(
-        utils, "create_chat_model",
+        utils.chat_service, "create_chat_model",
         lambda target, temperature: _FailingChatModel(error),
     )
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
@@ -188,7 +188,7 @@ def test_generate_answer_returns_busy_when_every_model_is_rate_limited(monkeypat
 
 
 def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
-    import utils
+    import utils.chat_service
     from utils.model_fallback import ModelNotConfiguredError
 
     def create(target, temperature):
@@ -196,7 +196,7 @@ def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
             raise ModelNotConfiguredError("Gemini API key is not configured")
         return _FailingChatModel(_groq_error(RateLimitError, 429))
 
-    monkeypatch.setattr(utils, "create_chat_model", create)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", create)
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
 
     _assert_busy(LF.generate_answer_handler({"body": json.dumps(body)}, None))
