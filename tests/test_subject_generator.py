@@ -6,6 +6,8 @@ AWS SSM or any external model: the service asks utils.client for its models at
 the point of use, and the tests replace those accessors in the module namespace.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 # Subject generation from a request description.
@@ -18,22 +20,37 @@ def _returning(value):
     return lambda: value
 
 
-class _FakeMessage:
-    def __init__(self, content):
-        self.content = content
+def _groq_response(content, prompt_tokens=120, completion_tokens=8):
+    """A raw Groq ChatCompletion: .choices[0].message.content and .usage."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        ),
+    )
 
 
-class _FakeLLM:
-    """Stands in for a LangChain chat model: .invoke(prompt) -> obj with .content."""
-    def __init__(self, content):
-        self._content = content
+class _FakeGroqClient:
+    """Stands in for groq.Groq: records .chat.completions.create(**kwargs)."""
 
-    def invoke(self, _prompt):
-        return _FakeMessage(self._content)
+    def __init__(self, response=None, error=None):
+        self.calls = []
+        self._response = response
+        self._error = error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self._error is not None:
+            raise self._error
+        return self._response
+
 
 
 def _use_fake(monkeypatch, content):
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeLLM(content)))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(_FakeGroqClient(_groq_response(content))))
 
 
 # ---------- _clean_subject ----------
@@ -84,7 +101,7 @@ def test_generate_empty_description_returns_fallback():
 
 
 def test_generate_falls_back_to_description_when_no_llm(monkeypatch):
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
     desc = "I need help finding a food bank near me this week."
     result = sg.generate_subject_from_description(desc)
     assert result  # non-empty
@@ -95,7 +112,7 @@ def test_generate_never_asks_gemini_even_with_a_key(monkeypatch):
     """#277: Generate Subject is Groq only until it moves onto the shared chain."""
     import utils.client as client
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
     monkeypatch.setattr(
         client, "get_gemini_llm",
         lambda: pytest.fail("Generate Subject must not call Gemini"),
@@ -111,22 +128,15 @@ def test_generate_never_asks_gemini_even_with_a_key(monkeypatch):
 # silently undo the tuning while every other test still passed. These assertions
 # fail loudly if that happens.
 
-class _RecordingLLM:
-    """Captures the prompt the service builds."""
-    def __init__(self):
-        self.prompt = None
-
-    def invoke(self, prompt):
-        self.prompt = prompt
-        return _FakeMessage("Recorded")
-
-
 def _capture_prompt(monkeypatch, description="I need help with math"):
-    recorder = _RecordingLLM()
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(recorder))
+    client = _FakeGroqClient(_groq_response("Recorded"))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
     sg.generate_subject_from_description(description)
-    assert recorder.prompt, "service did not build a prompt"
-    return recorder.prompt
+    assert client.calls, "service did not call the model"
+    (message,) = client.calls[0]["messages"]
+    assert message["role"] == "user"
+    assert message["content"], "service did not build a prompt"
+    return message["content"]
 
 
 def test_prompt_keeps_concern_framing_rule(monkeypatch):
@@ -152,3 +162,12 @@ def test_prompt_forbids_subject_label_in_output(monkeypatch):
 def test_prompt_includes_the_description(monkeypatch):
     prompt = _capture_prompt(monkeypatch, "my roommate moved out suddenly")
     assert "my roommate moved out suddenly" in prompt
+
+def test_subject_sends_the_same_model_settings(monkeypatch):
+    client = _FakeGroqClient(_groq_response("Rent Help"))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
+    sg.generate_subject_from_description("I need help paying rent this month")
+    (call,) = client.calls
+    assert call["model"] == "openai/gpt-oss-20b"
+    assert call["temperature"] == 0.3
+    assert call["reasoning_effort"] == "low"

@@ -5,6 +5,7 @@ module is that no caller has to know which one it was handed. These tests pin
 each shape, and pin the rule that counting never breaks a served request.
 """
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -395,7 +396,7 @@ class _FakeChatModel:
 def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeChatModel(input_tokens=400, output_tokens=6)))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(_FakeGroqClient(_groq_response("Fake Subject", 400, 6))))
 
     sg.generate_subject_from_description("I need help with my rent this month")
 
@@ -404,6 +405,53 @@ def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     assert record["total_tokens"] == 406
     assert record["calls"][0]["provider"] == "groq"
 
+
+def _groq_response(content, prompt_tokens=120, completion_tokens=8):
+    """A raw Groq ChatCompletion: .choices[0].message.content and .usage."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        ),
+    )
+
+
+class _ExplodingMessage:
+    """A message whose `.content` blows up, like an unparseable payload."""
+
+    @property
+    def content(self):
+        raise RuntimeError("bad payload")
+
+
+def _broken_groq_response(prompt_tokens, completion_tokens):
+    """Groq answered and reported usage, but the content can't be read."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=_ExplodingMessage())],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        ),
+    )
+
+
+class _FakeGroqClient:
+    """Stands in for groq.Groq: records .chat.completions.create(**kwargs)."""
+
+    def __init__(self, response=None, error=None):
+        self.calls = []
+        self._response = response
+        self._error = error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self._error is not None:
+            raise self._error
+        return self._response
 
 @pytest.mark.integration
 def test_answer_generation_reports_its_usage(monkeypatch, capsys):
@@ -738,8 +786,8 @@ LONG = (
 def test_every_subject_branch_records_usage(monkeypatch, capsys, description, branch):
     import utils.subject_generator as sg
 
-    fake = _FakeChatModel(content="A Subject", input_tokens=500, output_tokens=12)
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake))
+    fake = _FakeGroqClient(_groq_response("A Subject", 500, 12))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(fake))
 
     sg.generate_subject_from_description(description)
 
@@ -755,19 +803,8 @@ def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
     """Groq answered, then failed to parse; its tokens still count."""
     import utils.subject_generator as sg
 
-    class _Broken:
-        """Returns a message, then blows up on `.content` access."""
-        def invoke(self, _prompt):
-            class _M:
-                usage_metadata = {
-                    "input_tokens": 500, "output_tokens": 40, "total_tokens": 540,
-                }
-                @property
-                def content(self):
-                    raise RuntimeError("bad payload")
-            return _M()
-
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_Broken()))
+    client = _FakeGroqClient(_broken_groq_response(500, 40))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
 
     assert sg.generate_subject_from_description(SHORT) == SHORT
 
@@ -781,7 +818,7 @@ def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
 def test_subject_with_no_provider_logs_nothing_spent(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
 
     sg.generate_subject_from_description(SHORT)
 
@@ -847,18 +884,8 @@ def test_a_failing_model_on_a_long_description_still_reports(monkeypatch, capsys
     """
     import utils.subject_generator as sg
 
-    class _AnswersThenBreaks:
-        def invoke(self, _prompt):
-            class _M:
-                usage_metadata = {
-                    "input_tokens": 600, "output_tokens": 30, "total_tokens": 630,
-                }
-                @property
-                def content(self):
-                    raise RuntimeError("bad payload")
-            return _M()
-
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_AnswersThenBreaks()))
+    client = _FakeGroqClient(_broken_groq_response(600, 30))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
 
     subject = sg.generate_subject_from_description(LONG)
 

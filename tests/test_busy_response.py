@@ -15,6 +15,7 @@ import time
 from types import SimpleNamespace
 
 import httpx
+from pyparsing import line
 import pytest
 from groq import AuthenticationError, RateLimitError
 
@@ -214,17 +215,20 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
 _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
 
+class _FailingGroqClient:
+    """Raw Groq client fake: chat.completions.create raises ``error``."""
+
+    def __init__(self, error):
+        def create(**_kwargs):
+            raise error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
 
 def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
-    groq = _FailingChatModel(groq_error) if groq_error else None
-    # Getters on `test` (#253), module globals on `dev`; see _install.
-    if hasattr(sg, "get_groq_llm"):
-        monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
-    else:
-        monkeypatch.setattr(sg, "groq_llm", groq)
-        monkeypatch.setattr(sg, "_use_groq", groq is not None)
+    groq = _FailingGroqClient(groq_error) if groq_error else None
+    monkeypatch.setattr(sg, "get_groq_client", lambda: groq)
 
 
 def _subject(description):

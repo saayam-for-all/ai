@@ -3,7 +3,7 @@ import re
 from utils import token_usage
 from utils.model_fallback import busy_error, describe_model_error
 # Groq only until this moves onto the shared model chain (#277).
-from utils.client import GROQ_MODEL, get_groq_llm
+from utils.client import GROQ_MODEL, GROQ_REASONING_EFFORT, GROQ_TEMPERATURE, get_groq_client
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -46,18 +46,24 @@ def _raise_if_busy(provider_errors):
         raise busy
 
 
-def _invoke_counted(llm, prompt, provider, model, accumulator, branch):
-    """Invoke a LangChain model and record what the call cost.
+def _invoke_counted(client, prompt, provider, model, accumulator, branch):
+    """Call Groq through the raw SDK and record what the call cost.
 
-    Returns the message content, or "" when the model returned nothing. The
-    caller keeps its own try/except: a provider failure is a fallback signal,
-    not this function's business.
+    Returns the message content, or "" when the model returned nothing. Usage
+    is recorded before the content is read, so a call that answered and then
+    failed to parse is still billed. The caller keeps its own try/except: a
+    provider failure is a fallback signal, not this function's business.
     """
-    message = llm.invoke(prompt)
-    token_usage.record(
-        accumulator, message, provider=provider, model=model, branch=branch
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=GROQ_TEMPERATURE,
+        reasoning_effort=GROQ_REASONING_EFFORT,
     )
-    return getattr(message, "content", None) or ""
+    token_usage.record(
+        accumulator, response, provider=provider, model=model, branch=branch
+    )
+    return response.choices[0].message.content or ""
 
 
 def generate_subject_from_description(description: str, max_length: int = 70) -> str:
@@ -124,11 +130,11 @@ Description: {description}"""
         # generate a better summary if possible, but fallback to truncated description
         truncated = description[:max_length]
 
-        # Try Groq (LangChain) first
-        if (groq_llm := get_groq_llm()) is not None:
+        # Try Groq first
+        if (groq_client := get_groq_client()) is not None:
             try:
                 content = _invoke_counted(
-                    groq_llm, prompt, "groq", GROQ_MODEL, usage, "short"
+                    groq_client, prompt, "groq", GROQ_MODEL, usage, "short"
                 )
                 generated_subject = _clean_subject(content)
 
@@ -138,7 +144,7 @@ Description: {description}"""
                 return _truncate_with_word_boundary(generated_subject, max_length)
             except Exception as e:
                 provider_errors.append(e)
-                print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
+                print(f"Error generating subject with Groq: {describe_model_error(e)}")
 
         _raise_if_busy(provider_errors)
 
@@ -148,11 +154,11 @@ Description: {description}"""
 
     # ---------- CASE 2: Long description ----------
 
-    # Try Groq (LangChain) first
-    if (groq_llm := get_groq_llm()) is not None:
+    # Try Groq first
+    if (groq_client := get_groq_client()) is not None:
         try:
             content = _invoke_counted(
-                groq_llm, prompt, "groq", GROQ_MODEL, usage, "long"
+                groq_client, prompt, "groq", GROQ_MODEL, usage, "long"
             )
             generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
 
@@ -162,7 +168,7 @@ Description: {description}"""
             return _truncate_with_word_boundary(generated_subject, max_length)
         except Exception as e:
             provider_errors.append(e)
-            print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
+            print(f"Error generating subject with Groq: {describe_model_error(e)}")
 
     _raise_if_busy(provider_errors)
 
