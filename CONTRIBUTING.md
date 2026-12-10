@@ -3,8 +3,8 @@
 ## How a change reaches users
 
 1. **Branch from `dev`.**
-2. **Open a pull request into `test`.** It merges without review. Merging deploys to the test function, `ai-app-test`, which runs every service through one router. Nothing users call is touched.
-3. **Read the smoke test.** After that deploy, the run sends one sample request per service to `ai-app-test` and fails on any server error or missing field. Every response is printed in the run's log and summary.
+2. **Open a pull request into `test`.** It merges without review. Merging deploys to the test function, which runs every service through one router. Nothing users call is touched.
+3. **Read the smoke test.** After that deploy, the run sends one sample request per service to the test function and fails on any server error or missing field. Every response is printed in the run's log and summary.
 4. **Open a second pull request, from the same branch, into `dev`.** It needs two approvals. Merging into `dev` deploys to the functions real users call.
 
 - Docs-only changes go straight to `dev`.
@@ -41,10 +41,10 @@ Keep samples free of real names, phone numbers, addresses and request IDs.
 
 ## What `test` does not check
 
-- **API Gateway.** The smoke test calls `ai-app-test` directly, not through the API. A fault in how a route hands requests to its function, such as the proxy or non-proxy shape, the request mapping or the authorizer, passes on `test` and fails on `dev`. Check those through the API after the `dev` merge. The larger fix, stages and aliases, is proposed in #207.
+- **API Gateway.** The smoke test calls the test function directly, not through the API. A fault in how a route hands requests to its function, such as the proxy or non-proxy shape, the request mapping or the authorizer, passes on `test` and fails on `dev`. Check those through the API after the `dev` merge. The larger fix, stages and aliases, is proposed in #207.
 - **Gemini.** `test` runs Groq-only, so the last step of the model fallback chain is never exercised there.
 - **The request database.** The test function cannot read the database credentials, so Generate Answer's lookup by request ID does not run on `test`. Its sample sends the request text directly.
 
 ## Keys on `test`
 
-`ai-app-test` reads its own test-only Groq key, named by `GROQ_PARAM_NAME`, and runs Groq-only because `GEMINI_PARAM_NAME` is empty. Its role can read that key and nothing else. Anyone can push to `test`, so never point the test function at a role that can read the live keys.
+The test function reads its own test-only Groq key, named by `GROQ_PARAM_NAME`, and runs Groq-only because `GEMINI_PARAM_NAME` is empty. Its role can read that key and nothing else. Anyone can push to `test`, so never point the test function at a role that can read the live keys.

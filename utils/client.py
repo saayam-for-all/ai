@@ -309,7 +309,8 @@ def create_chat_model(
 
     ``timeout`` and ``max_retries`` are forwarded into
     ``_create_chat_model_cached`` so they are part of the cache key next to
-    the API key (#223 / #263).
+    the API key (#223 / #263). Callers that need a tighter budget do not
+    receive a client built with different limits.
     """
     groq_key, gemini_key = _load_keys()
     if target.provider == "groq":
