@@ -69,9 +69,29 @@ def fold(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", "".join(out)).split())
 
 
+# The ideograph ranges has_cjk checks, as runs: Chinese, or anything else.
+_CJK_RUNS = re.compile("[\u3400-\u4dbf\u4e00-\u9fff]+|[^\u3400-\u4dbf\u4e00-\u9fff]+")
+
+
 def has_cjk(text: str) -> bool:
     """True if `text` has a CJK ideograph, so it can't be split into words."""
     return any("一" <= ch <= "鿿" or "㐀" <= ch <= "䶿" for ch in text)
+
+
+def word_pieces(word: str) -> list[str]:
+    """The pieces a folded word is matched by: the word itself, or, for
+    Chinese, which has no spaces, its overlapping two-character pieces
+    ("数学辅导" gives 数学, 学辅, 辅导), so a phrase matches wherever its
+    characters appear together. Other text in the word stays whole."""
+    if not has_cjk(word):
+        return [word]
+    pieces = []
+    for run in _CJK_RUNS.findall(word):
+        if has_cjk(run) and len(run) > 1:
+            pieces.extend(run[i:i + 2] for i in range(len(run) - 1))
+        else:
+            pieces.append(run)
+    return pieces
 
 
 def is_latin_word(word: str) -> bool:

@@ -321,3 +321,32 @@ class TestReasonText:
 
     def test_unknown_codes_are_ignored(self):
         assert reason_text([{"code": "something_new"}]) == ""
+
+
+# --- the same folding as step 5 (services/search_text.py) -------------------
+
+
+class TestFolding:
+    """Words are split the way step 5 splits them, so a match doesn't depend
+    on accents, letter forms, apostrophes or vowel signs, and Chinese, which
+    has no spaces, still matches."""
+
+    @pytest.mark.parametrize("query, subject", [
+        ("fontaneria urgente", "Fontanería urgente en casa"),
+        ("moebel abholen", "Möbel abholen und spenden"),
+        ("dont have food", "Don't have food for tonight"),
+        ("أريد طعام", "اريد طعام للعائلة"),
+        ("数学辅导", "需要数学辅导老师"),
+    ])
+    def test_an_exact_phrase_in_any_spelling_or_script(self, query, subject):
+        assert points_of(query, subject) == EXACT_PHRASE
+
+    def test_chinese_words_in_any_order(self):
+        assert points_of("辅导 数学", "需要数学辅导老师") == ALL_WORDS
+
+    def test_a_shared_letter_is_not_a_shared_word(self):
+        # "पानी" (water) and "पैसे" (money) share only the letter प.
+        assert points_of("पानी", "पैसे नहीं हैं") == CLOSE_SPELLING
+
+    def test_text_that_folds_to_nothing_is_not_a_prefix_of_everything(self):
+        assert points_of("!!", "Anything at all") == CLOSE_SPELLING

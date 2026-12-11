@@ -59,6 +59,15 @@ team works and reviews in.
   don't matter.
 - The search text is never stored or logged.
 
+**Changed**
+
+- **Ranking (#338) splits words the way the help-category step does**, with
+  `services/search_text.py`. "fontaneria" now matches "Fontanería" and "dont"
+  matches "Don't" as an exact phrase, Arabic and Urdu letter forms match, a
+  Hindi word with vowel signs stays one word, so "पानी" (water) no longer
+  counts as a word match for "पैसे" (money), and Chinese, which has no spaces,
+  is matched by its two-character pieces.
+
 **Waiting on other teams**
 
 - DevSecOps: a route for `navbar_search` with PROXY integration, so the
@@ -80,6 +89,8 @@ A tester can observe:
   The 2 misses need synonyms (cooking for Diwali, diabetic meals);
 - all 27 crisis queries in the eval set show the card, and none of the others
   do;
+- "fontaneria urgente" ranks "Fontanería urgente en casa" as an exact phrase
+  (90 points);
 - the smoke test calls `navbar_search` without a login and gets 401, and a
   forged `requestContext` naming Super Admin gets 401 too.
 
