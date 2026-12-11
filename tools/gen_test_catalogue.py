@@ -57,6 +57,7 @@ FILE_META = {
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
+    "test_prompt_prefix.py": ("#277", "stable prompt prefix for Groq prompt caching"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_provider_key_settings.py": ("#252", "utils/client.py key names"),
     "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
