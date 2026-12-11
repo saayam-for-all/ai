@@ -30,9 +30,10 @@ reasons in English.
 from __future__ import annotations
 
 import logging
-import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
+
+from services.search_text import fold, word_pieces
 
 logger = logging.getLogger(__name__)
 
@@ -83,14 +84,14 @@ _FIELDS = {
 # Used only to break a tie between two sections with the same best points.
 _SECTION_ORDER = (HELP_REQUESTS, PEOPLE, ORGANIZATIONS)
 
-_TOKEN_RE = re.compile(r"[^\W_]+(?:'[^\W_]+)?", re.UNICODE)
-
-
 def _tokens(text: Any) -> list[str]:
-    """Lowercased word tokens, punctuation dropped. Works for any script."""
+    """Word tokens after the same folding step 5 uses (services/search_text.py),
+    so accents, letter variants and apostrophes match either way ("fontaneria"
+    and "Fontanería", "dont" and "Don't"), a word with vowel signs stays one
+    word, and Chinese is matched by its two-character pieces."""
     if not isinstance(text, str):
         return []
-    return _TOKEN_RE.findall(text.lower())
+    return [piece for word in fold(text).split() for piece in word_pieces(word)]
 
 
 def _content(words: Iterable[str]) -> list[str]:
@@ -181,7 +182,8 @@ def _match(row_text: Any, query: str, match_words: Sequence[str],
         return EXACT_PHRASE, "exact_phrase"
     if match_words and all(w in token_set for w in match_words):
         return ALL_WORDS, "all_words"
-    if isinstance(row_text, str) and query and row_text.lower().startswith(query):
+    folded_query = fold(query) if isinstance(query, str) else ""
+    if isinstance(row_text, str) and folded_query and fold(row_text).startswith(folded_query):
         return STARTS_WITH, "starts_with"
     if token_set & any_words:
         return SOME_WORDS, "some_words"

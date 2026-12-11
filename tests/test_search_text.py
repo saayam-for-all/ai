@@ -1,10 +1,11 @@
 """Text folding shared by the navbar search's category and crisis checks (#273)."""
 import pytest
 
-from services.search_text import contains_phrase, fold, has_cjk, is_latin_word
+from services.search_text import contains_phrase, fold, has_cjk, is_latin_word, word_pieces
 
 
 pytestmark = pytest.mark.unit
+
 
 @pytest.mark.parametrize("text, folded", [
     ("Fontanería", "fontaneria"),
@@ -67,3 +68,14 @@ def test_phrases_match_whole_words_only():
 
 def test_chinese_phrases_match_anywhere():
     assert contains_phrase(fold("我真的不想活了"), fold("不想活"))
+
+
+@pytest.mark.parametrize("word, pieces", [
+    ("food", ["food"]),
+    ("मदद", ["मदद"]),
+    ("数学辅导", ["数学", "学辅", "辅导"]),
+    ("药", ["药"]),
+    ("iphone维修", ["iphone", "维修"]),
+])
+def test_word_pieces(word, pieces):
+    assert word_pieces(word) == pieces

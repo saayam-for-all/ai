@@ -65,10 +65,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
 | [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 50 |
-| [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 46 |
+| [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 54 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_search_store.py`](../../tests/test_search_store.py) | Unit | #273 | `services/search_store.py` | 22 |
-| [`tests/test_search_text.py`](../../tests/test_search_text.py) | Unit | #273 | `services/search_text.py` | 19 |
+| [`tests/test_search_text.py`](../../tests/test_search_text.py) | Unit | #273 | `services/search_text.py` | 24 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
@@ -82,7 +82,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1739** |
+| | | | **Total** | **1752** |
 
 ## Every test
 
@@ -1232,7 +1232,7 @@ Help categories from navbar search text (#273, design step 5), scored against Ka
 
 ### `test_search_ranking.py`
 
-*Unit · issue #273 · 46 tests*
+*Unit · issue #273 · 54 tests*
 
 Ranking and the reason on each navbar search result (issue #273, step 7).
 
@@ -1240,7 +1240,7 @@ Ranking and the reason on each navbar search result (issue #273, step 7).
 | --- | --- |
 | `test_design_worked_example` | A Volunteer types "donat winter cloths" (Saayam Search Design). |
 
-> 1 test functions expand to 46 cases through parametrisation.
+> 1 test functions expand to 54 cases through parametrisation.
 
 ### `test_search_service.py`
 
@@ -1281,7 +1281,7 @@ The navbar search's database reads (#273), against a fake connection.
 
 ### `test_search_text.py`
 
-*Unit · issue #273 · 19 tests*
+*Unit · issue #273 · 24 tests*
 
 Text folding shared by the navbar search's category and crisis checks (#273).
 
@@ -1296,8 +1296,9 @@ Text folding shared by the navbar search's category and crisis checks (#273).
 | `test_latin_word_detection` | Latin word detection. |
 | `test_phrases_match_whole_words_only` | Phrases match whole words only. |
 | `test_chinese_phrases_match_anywhere` | Chinese phrases match anywhere. |
+| `test_word_pieces` | Word pieces. |
 
-> 9 test functions expand to 19 cases through parametrisation.
+> 10 test functions expand to 24 cases through parametrisation.
 
 ### `test_session_memory_corrections.py`
 
