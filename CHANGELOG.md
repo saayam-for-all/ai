@@ -10,6 +10,37 @@ team works and reviews in.
 
 ## Unreleased
 
+### Put fixed prompt text first so Groq can cache it — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+Groq caches the matching start of a prompt on `gpt-oss-20b` and `gpt-oss-120b`,
+and cached tokens don't count toward the rate limit. That only helps when the
+fixed text comes first and the user's text comes last.
+
+**Changed**
+
+- **Predict Category** now puts `Description: ...` after the return format in
+  both the single and ranked prompts, so the fixed part (about 440 to 590
+  tokens per level) is the same for every request.
+- **More Organizations** no longer puts `{location}` in the system message,
+  and the Subject, Description and Location lines moved from the top of the
+  user message to the end. About 1,100 tokens of fixed text now come first.
+  The wording is unchanged.
+
+**Added**
+
+- **Cached tokens in `TOKEN_USAGE` logs.** `token_usage.extract_cached_tokens()`
+  reads them from both `ChatGroq` and the raw Groq client. Every log line has
+  `total_cached_tokens` (0 when nothing was cached). `cached_tokens` and
+  `total_cached_tokens` are added to `body.token_usage` only on a cache hit,
+  so a response without one looks exactly as before.
+
+A tester can observe:
+
+- send the same Predict Category or More Organizations request twice within a
+  few minutes; the second `TOKEN_USAGE` line shows `total_cached_tokens` above 0
+- two different requests at the same category level also show cached tokens,
+  because they now share the same prompt start
+
 ### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Added**
