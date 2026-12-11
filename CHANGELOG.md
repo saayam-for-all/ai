@@ -10,6 +10,38 @@ team works and reviews in.
 
 ## Unreleased
 
+### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **Groq's per-minute token budget is now recorded per model.** Both Groq
+  clients (`ChatGroq` and the raw `Groq` client) send through one shared
+  `httpx` client, `utils.client.groq_http_client()`, whose response hook reads
+  `x-ratelimit-remaining-tokens` and `x-ratelimit-reset-tokens` from every
+  response, `429`s included. `ChatGroq` drops those headers itself. A reading
+  is trusted only until its refill time (at most 60 seconds), and an unreadable
+  header is ignored without affecting the call. #263's timeout and no-retry
+  limits are unchanged.
+- **`run_model_chain(..., estimated_tokens=...)`** skips a model whose known
+  remaining budget is below the estimate, the same way it skips a model that
+  is cooling down after a `429`. The skip counts as rate limited, so when no
+  model can fit the request it returns `AI_BUSY` at once, with the time until
+  the first refill as `retry_after_seconds`. Without an estimate, or with an
+  unknown budget, every model is tried as before.
+- **`estimate_prompt_tokens()`**, about four characters per token and the
+  prompt only, so the estimate stays low and a model is skipped only when it
+  is clearly short. Predict Category, volunteer skills and Generate Answer
+  pass it. Generate Subject and More Organizations pick it up once they move
+  onto the shared chain.
+
+A tester can observe:
+
+- after a response shows a model nearly out of tokens, the next request logs
+  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_no_tokens remaining=N estimate=M`
+  for that model instead of calling it;
+- when every model is short, the request returns `503 AI_BUSY` with no model
+  call until the soonest refill.
+
 ### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**

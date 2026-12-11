@@ -3,8 +3,10 @@
 Keys and provider SDKs are loaded on first use, not at import; call the accessors where used."""
 from functools import lru_cache
 import importlib
+import json
 import logging
 import os
+import re
 import sys
 import time
 
@@ -12,7 +14,11 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from utils.model_fallback import ModelNotConfiguredError, ModelTarget
+from utils.model_fallback import (
+    ModelNotConfiguredError,
+    ModelTarget,
+    record_token_budget,
+)
 
 logger = logging.getLogger(__name__)
 _THIS_MODULE = sys.modules[__name__]
@@ -174,6 +180,76 @@ def _load_ssm_keys() -> tuple[str | None, str | None]:
     return None, None
 
 
+# --- Groq rate-limit headers (#277) -----------------------------------------
+#
+# Every Groq response, 429s included, says how many tokens the model has left
+# this minute and when that refills. ChatGroq drops the headers, so both Groq
+# clients share one httpx client whose response hook records them in
+# utils.model_fallback. The hook must never break a request: any problem
+# reading a header is ignored.
+
+_GROQ_DURATION = re.compile(
+    r"^(?:(?P<h>\d+(?:\.\d+)?)h)?"
+    r"(?:(?P<m>\d+(?:\.\d+)?)m(?!s))?"
+    r"(?:(?P<s>\d+(?:\.\d+)?)s)?"
+    r"(?:(?P<ms>\d+(?:\.\d+)?)ms)?$"
+)
+
+
+def _parse_groq_duration(value: str | None) -> float | None:
+    """Turn Groq's reset value ("7.66s", "2m59.56s", "500ms") into seconds."""
+    if not value:
+        return None
+    match = _GROQ_DURATION.match(value.strip())
+    if not match or not any(match.groupdict().values()):
+        return None
+    parts = {k: float(v) for k, v in match.groupdict().items() if v}
+    return (
+        parts.get("h", 0.0) * 3600
+        + parts.get("m", 0.0) * 60
+        + parts.get("s", 0.0)
+        + parts.get("ms", 0.0) / 1000
+    )
+
+
+def _record_groq_rate_limit(response) -> None:
+    """httpx response hook: record this model's remaining tokens, if reported."""
+    try:
+        remaining = response.headers.get("x-ratelimit-remaining-tokens")
+        if remaining is None:
+            return
+        body = json.loads(response.request.content or b"{}")
+        model = body.get("model") if isinstance(body, dict) else None
+        if not model:
+            return
+        record_token_budget(
+            ("groq", str(model)),
+            int(float(remaining)),
+            _parse_groq_duration(response.headers.get("x-ratelimit-reset-tokens")),
+        )
+    except Exception:  # noqa: BLE001 - a bad header must never fail a call
+        logger.debug("Ignoring unreadable Groq rate-limit headers", exc_info=True)
+
+
+_groq_http_client = None
+
+
+def groq_http_client():
+    """The httpx client both Groq clients send through, built on first use.
+
+    The SDKs still apply their own per-request timeout and retry settings, so
+    #263's limits are unchanged.
+    """
+    global _groq_http_client
+    if _groq_http_client is None:
+        import httpx
+
+        _groq_http_client = httpx.Client(
+            event_hooks={"response": [_record_groq_rate_limit]}
+        )
+    return _groq_http_client
+
+
 @lru_cache(maxsize=32)
 def _create_chat_model_cached(
     provider: str,
@@ -192,6 +268,7 @@ def _create_chat_model_cached(
             "temperature": temperature,
             "request_timeout": timeout,
             "max_retries": max_retries,
+            "http_client": groq_http_client(),
         }
         if reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
@@ -254,6 +331,7 @@ def _build_groq_client(api_key: str):
         api_key=api_key,
         timeout=DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
         max_retries=DEFAULT_MODEL_MAX_RETRIES,
+        http_client=groq_http_client(),
     )
     print("INIT LOG: Groq raw client initialized.")
     return client
