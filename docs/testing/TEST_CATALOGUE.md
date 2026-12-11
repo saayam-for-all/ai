@@ -45,6 +45,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
+| [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 19 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
@@ -56,9 +57,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 14 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **960** |
+| | | | **Total** | **991** |
 
 ## Every test
 
@@ -649,6 +650,24 @@ No answer prompt may name an emergency number - issue #258, Task A.
 
 > 9 test functions expand to 17 cases through parametrisation.
 
+### `test_prompt_prefix.py`
+
+*Unit · issue #277 · 19 tests*
+
+Issue #277 (prompt caching): Groq caches the matching start of a prompt, and cached tokens don't count toward the rate limit. That only helps if the fixed text comes first and the user's text comes last, so two requests share the longest possible prefix. These tests pin that order for Predict Category.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_description_is_the_last_line` | Description is the last line. |
+| `test_different_requests_share_everything_before_the_description` | Different requests share everything before the description. |
+| `test_return_format_comes_before_the_description` | Return format comes before the description. |
+| `test_a_description_that_looks_like_a_label_stays_at_the_end` | A description that looks like a label stays at the end. |
+| `test_org_system_message_is_the_same_for_every_location` | Org system message is the same for every location. |
+| `test_org_request_is_at_the_end_of_the_user_message` | Org request is at the end of the user message. |
+| `test_org_requests_share_everything_before_the_subject` | Org requests share everything before the subject. |
+
+> 7 test functions expand to 19 cases through parametrisation.
+
 ### `test_provider_key_settings.py`
 
 *Unit · issue #252 · 3 tests*
@@ -996,7 +1015,7 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 56 tests*
+*- · issue #159 · 68 tests*
 
 The shared token counter (issue #159).
 
@@ -1047,8 +1066,15 @@ The shared token counter (issue #159).
 | `test_an_unrecognised_response_warns` | A provider that stops reporting usage bills us exactly the same. |
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
+| `test_cached_tokens_from_the_raw_groq_sdk` | Cached tokens from the raw groq sdk. |
+| `test_cached_tokens_from_the_raw_groq_sdk_as_a_dict` | Cached tokens from the raw groq sdk as a dict. |
+| `test_cached_tokens_from_langchain` | Cached tokens from langchain. |
+| `test_no_cache_information_means_zero` | No cache information means zero. |
+| `test_record_adds_cached_tokens_to_the_call_and_the_total` | Record adds cached tokens to the call and the total. |
+| `test_record_without_a_cache_hit_keeps_the_exact_old_shape` | Record without a cache hit keeps the exact old shape. |
+| `test_log_usage_always_reports_cached_tokens` | Log usage always reports cached tokens. |
 
-> 45 test functions expand to 56 cases through parametrisation.
+> 52 test functions expand to 68 cases through parametrisation.
 
 ### `test_webapp_chat_contract.py`
 
