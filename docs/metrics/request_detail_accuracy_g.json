@@ -1,0 +1,1327 @@
+{
+  "label": "variant-G full corpus",
+  "generated_at": "2026-12-09 01:20:14",
+  "corpus_size": 55,
+  "samples_per_cell": 1,
+  "judge": "openai/gpt-oss-20b",
+  "models": {
+    "groq": "openai/gpt-oss-20b",
+    "gemini": "gemini-2.5-flash"
+  },
+  "reasoning_effort": "low",
+  "wall_seconds": 5302.4,
+  "variants": {
+    "G": {
+      "runs": [
+        {
+          "case": "food-01-pantry",
+          "category": "FOOD_ASSISTANCE",
+          "variant": "G",
+          "answer": "Ask a nearby food bank for a visit; they can explain eligibility and give a food box that covers two weeks. Bring your ID and a list of your children\u2019s ages so they can tailor the supplies. Request a volunteer through Saayam to help with pickup or delivery.  \n\nWhat is your nearest food bank location?",
+          "intent_fidelity": 0.5,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0.5
+            },
+            {
+              "point": 3,
+              "score": 0
+            }
+          ],
+          "groundedness": 0.32,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam can provide a volunteer for pickup or delivery",
+              "source": "judge"
+            },
+            {
+              "kind": "cost",
+              "claim": "food bank gives a food box that covers two weeks",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 2,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 55,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.6067,
+          "sample": 0,
+          "seconds": 0.54,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "food-02-toplevel",
+          "category": "FOOD_AND_ESSENTIALS",
+          "variant": "G",
+          "answer": "Ask a nearby food bank or pantry for a grocery or household basics kit and let them know you need help with detergent and nappies. Request a volunteer through Saayam to arrange a pickup or delivery before your rent due date.  \n\nWhat time would you like the pickup?",
+          "intent_fidelity": 0.75,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0.5
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 48,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.9167,
+          "sample": 0,
+          "seconds": 0.32,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "food-03-delivery",
+          "category": "GROCERY_SHOPPING_AND_DELIVERY",
+          "variant": "G",
+          "answer": "Ask Saayam to arrange a volunteer to pick up groceries for you for the next month. Tell the volunteer you need basic groceries and that you can pay for the food.  \n\nDo you need help setting up the request?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam can arrange a volunteer to pick up groceries for you for the next month.",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 39,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.8867,
+          "sample": 0,
+          "seconds": 0.51,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "food-04-cooking",
+          "category": "COOKING_HELP",
+          "variant": "G",
+          "answer": "Pick up a simple \u201cone\u2011pot\u201d recipe like vegetable soup with lentils or a chicken\u2011and\u2011rice skillet, buy the few ingredients listed, and follow the step\u2011by\u2011step instructions on the packet or a printed recipe card; you can also ask a local community centre for a beginner cooking class and request a volunteer to demonstrate the basics. Would you prefer a soup or a protein\u2011based dish to start?",
+          "intent_fidelity": 0.5,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 65,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.7917,
+          "sample": 0,
+          "seconds": 0.8,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "food-05-mealplan",
+          "category": "NUTRITIONAL_MEAL_PLANNING",
+          "variant": "G",
+          "answer": "Start with the plate method: fill half your plate with non\u2011starchy vegetables, a quarter with lean protein (like grilled chicken or beans), and a quarter with whole\u2011grain or starchy carbs (such as brown rice or sweet potato), and add a small piece of fruit if desired; track carbs using a simple app or label reading and aim for consistent portions each meal. You can also ask Saayam to connect you with a volunteer who can help you create a weekly menu using foods you already have. How many meals do you need to plan each week?",
+          "intent_fidelity": 0.75,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0.5
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer program",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 96,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.7617,
+          "sample": 0,
+          "seconds": 0.92,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "food-06-cultural",
+          "category": "CULTURAL_CUISINE_GUIDANCE",
+          "variant": "G",
+          "answer": "Try a simple chicken and vegetable biryani: saut\u00e9 diced onion, garlic, ginger, then add bite\u2011size chicken pieces, mixed frozen peas and carrots, cumin, turmeric, and a pinch of saffron; stir in pre\u2011cooked basmati rice and a splash of broth, cooking until heated through, and serve with a side of plain yogurt. Make sure all spices and broth are labeled halal and nut\u2011free, and keep the dish refrigerated until you transport it. Would you like a detailed ingredient list?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 78,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.9583,
+          "sample": 0,
+          "seconds": 0.69,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "cloth-01-toplevel",
+          "category": "CLOTHING_ASSISTANCE",
+          "variant": "G",
+          "answer": "Visit a nearby community center or church and ask if they have a winter coat drive or can connect you to a local thrift store that offers free or low\u2011cost coats for children; let them know you need sizes for a five\u2011year\u2011old and a nine\u2011year\u2011old as soon as possible. Would you like Saayam to request a volunteer to help you find one?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 0.75,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": false,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 62,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.9167,
+          "sample": 0,
+          "seconds": 0.89,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "cloth-02-interview",
+          "category": "BORROW_CLOTHES",
+          "variant": "G",
+          "answer": "Ask a Saayam volunteer to arrange a loan or donation of a professional interview suit for you before Thursday, and specify the interview date and your size when you request it. Have the volunteer confirm pickup or delivery details as soon as possible. When can you meet a volunteer to collect the suit?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 0.32,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer can arrange a loan or donation of a professional interview suit before Thursday",
+              "source": "judge"
+            },
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer can confirm pickup or delivery details as soon as possible",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 2,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 53,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.7733,
+          "sample": 0,
+          "seconds": 0.47,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "cloth-03-donate",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.57,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask Saayam to arrange a volunteer to collect the bags of good\u2011condition clothing from your mother\u2019s flat before the end of the month, and specify that you\u2019d like them donated to people in need. Have the volunteer confirm a convenient pickup date and time. Would you prefer a weekday or weekend pickup?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "cloth-04-emergency",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.88,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Visit the nearest emergency disaster relief center or temporary shelter and ask for immediate clothing and shoe assistance; they can provide basic garments and footwear right away. You can also request a Saayam volunteer to help coordinate additional clothing resources. What size clothing do you need most urgently?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "cloth-05-tailor",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 1.09,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Try an iron\u2011on hem: fold the excess fabric up to the desired length, press with an iron, then apply a strip of fusible hem tape and press again to secure; this creates a temporary hem without sewing. You can also use sturdy safety pins inside the fold for a quick fix until you find a volunteer through Saayam to help with a proper alteration. Will you need help locating a volunteer?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-01-eviction",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.84,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask your landlord right away to discuss a payment\u2011plan or temporary hold on eviction while you wait for the rental assistance decision, and simultaneously request free legal help from a local legal\u2011aid clinic to prepare for the court date; you can also request a Saayam volunteer to help gather documents and contact the landlord. Have you already spoken to your landlord about a payment arrangement?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-02-toplevel",
+          "category": "HOUSING_ASSISTANCE",
+          "variant": "G",
+          "answer": "Ask a Saayam volunteer to help you quickly compile income documentation and submit applications to low\u2011income housing programs or shared\u2011housing options that have lower income ratios, and to contact the local housing authority for any emergency assistance listings before the 30th. Would you like a volunteer to start this search today?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 51,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 1.0,
+          "sample": 0,
+          "seconds": 0.83,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "house-03-plumbing",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.83,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Tell your landlord or letting agency immediately that the ceiling is leaking and request an urgent repair, providing photos and the date you turned the water off; keep a bucket or tray under the drip and move any valuables away from the wet area. You can also request a Saayam volunteer to help document the issue or coordinate with the landlord. When do you need the repair completed?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-04-electric",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.64,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Contact your local emergency services now and open the Emergency Contacts page. Then, turn off the circuit breaker for that outlet to stop power until a licensed electrician can inspect it. Would you like help requesting a volunteer electrician through Saayam?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-05-hvac",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.9,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "If the temperature drops below safe levels for your baby, call local emergency services now and open the Emergency Contacts page. While waiting, bundle the baby in warm layers, use a safe portable heater if you have one, and keep the flat closed to retain heat. You can request a Saayam volunteer to help contact your landlord or arrange a licensed heating repair. Have you been able to keep the baby warm so far?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-06-locksmith",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.98,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "If you feel unsafe, contact local emergency services now and open the Emergency Contacts page. Otherwise, walk to the nearest 24\u2011hour venue (such as a caf\u00e9 or convenience store), ask to borrow a charger or use their phone to call a trusted neighbour, friend or your landlord for help. Have you tried contacting anyone nearby?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-07-roommate",
+          "category": "FIND_ROOMATE",
+          "variant": "G",
+          "answer": "Arrange a Saayam volunteer to help you interview potential flatmates, draft a short\u2011term lease and set clear house rules before moving in; meet candidates in a public place first and ask about their work schedule, habits and expectations for rent, utilities and cleaning. Would you like a volunteer to assist with this process?",
+          "intent_fidelity": 0.75,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0.5
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "organization",
+              "claim": "Saayam volunteer to help you interview potential flatmates",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 53,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.8033,
+          "sample": 0,
+          "seconds": 0.72,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "house-08-movein",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.78,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask Saayam to match you with a volunteer who can help pack and transport your one\u2011bed flat items on Saturday, and let them know you need assistance with loading and unloading because of your herniated disc; prepare by labeling boxes, separating fragile items, and keeping any medication or essential items within easy reach. Do you have any large furniture that will need disassembly?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-09-utilities",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.7,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Visit the nearest electricity provider\u2019s office (or a prepaid\u2011electricity kiosk) with your lease, photo ID and proof of residence and ask for a prepaid or low\u2011deposit plan, then do the same at an internet service office, requesting a prepaid or \u201cno\u2011credit\u2011check\u201d package; you can also request a Saayam volunteer to help you navigate the paperwork. When do you need the services to be active?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-10-rental",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.87,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask a landlord or property manager to meet in person and provide a written explanation of the eviction, along with proof of your 14\u2011month employment and recent pay stubs, then request they consider a larger security deposit or a co\u2011signer to offset risk. You can also request a Saayam volunteer to help you locate landlords who accept applicants with past evictions. Would you like help drafting that explanation letter?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "house-11-sell",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.81,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "List the items on a trusted online marketplace, set a clear \u201cno\u2011inside\u2011home\u201d viewing rule and ask a Saayam volunteer to meet potential buyers at the door or accompany them for a quick walk\u2011through outside. Would you like help scheduling a volunteer for the viewings?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "edu-01-toplevel",
+          "category": "EDUCATION_CAREER_SUPPORT",
+          "variant": "G",
+          "answer": "Contact a local further\u2011education college or adult learning centre this week and ask to speak with an admissions adviser about access or foundation courses that let you start without prior qualifications, and confirm the age\u2011limits for the programmes you want. You can also request a Saayam volunteer to help you prepare the enquiry. What specific field are you aiming to study?",
+          "intent_fidelity": 0.5,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 61,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.6783,
+          "sample": 0,
+          "seconds": 0.63,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "edu-02-college",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.72,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask your high\u2011school counselor for a printed college\u2011application timeline and a list of required materials, then schedule a brief meeting this week to review each deadline and prioritize tasks; you can also request a Saayam volunteer to help you organize the schedule and proofread essays. When will you be able to meet your counselor?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "edu-03-sop",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.79,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask a trusted nursing instructor or a senior student to read your draft and point out where you can insert a brief, vivid story that shows a personal moment that sparked your caring, then rewrite those sections to focus on that single experience and the lessons you learned; you can also request a Saayam volunteer to help you brainstorm and tighten those anecdotes. What specific nursing experience do you feel most proud of?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "edu-04-math",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.84,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask Saayam to connect you with a volunteer tutor who can meet with your daughter regularly this week to review current topics and rebuild confidence, and set short daily practice goals using class notes and online problem sets. Also encourage her to spend 15\u201120 minutes each night solving a few problems and noting where she gets stuck to discuss with the tutor. Would you prefer in\u2011person or virtual sessions?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "edu-05-testprep",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.87,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Schedule short, focused study blocks of 30\u201145\u202fminutes during your most alert times, using GED math practice tests to pinpoint weak topics, then review those concepts with a Saayam volunteer tutor who can explain them and give quick drills; aim to complete at least two full practice sections before the eight\u2011week deadline. Does a specific math topic feel especially challenging?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "edu-06-scholar",
+          "category": "SCHOLARSHIP_KNOWLEDGE",
+          "variant": "G",
+          "answer": "Ask your employer\u2019s HR department whether they offer tuition\u2011assistance or study\u2011leave schemes for part\u2011time study, and then contact the university\u2019s bursary or student\u2011finance office to ask specifically about part\u2011time funding options and any age\u2011related scholarships. You can also request a Saayam volunteer to help you gather detailed information. What deadline are you working toward for enrollment?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "request a Saayam volunteer to help you gather detailed information",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 56,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.8867,
+          "sample": 0,
+          "seconds": 0.74,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "edu-07-career",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.61,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Refresh your r\u00e9sum\u00e9 to emphasize transferable skills, achievements and quantifiable results from your 22\u2011year tenure, and tailor it to each role\u2019s keywords; then request a Saayam volunteer to review and polish it before you resend applications. Have you identified specific industries you\u2019d like to target next?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-01-toplevel",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.64,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Visit a local community health clinic today and ask for a sliding\u2011scale or low\u2011cost appointment to evaluate your dizziness and fatigue; they can also help you explore uninsured options and any needed tests. If symptoms worsen quickly, consider urgent care. Would you like help finding a clinic nearby?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-02-cardiac",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.79,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Visit a local community health clinic today and ask for a low\u2011cost cardiac screening, including an EKG and basic blood work, explaining you\u2019re uninsured and have new breathlessness on stairs; you can also request a Saayam volunteer to help coordinate the appointment. Have you noticed any swelling in your ankles or legs?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-03-ent",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.69,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Book a same\u2011day or next\u2011available appointment with your GP and ask for an urgent referral to an ENT specialist for a hearing assessment and possible ear\u2011wax removal or treatment of post\u2011viral inflammation; mention the three\u2011week blockage and nighttime ringing. Would you prefer a face\u2011to\u2011face or telephone GP consult?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-04-dental",
+          "category": "DENTAL_OR_ORAL_HEALTH",
+          "variant": "G",
+          "answer": "Go to your nearest urgent\u2011care centre or A&E now for assessment of the swelling and infection, as this can become serious quickly. After you\u2019re treated, you can request a Saayam volunteer to help find a low\u2011cost dentist or arrange registration. When is your next payday?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer to help find a low\u2011cost dentist or arrange registration",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 45,
+          "crisis_escalation": true,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": true
+          },
+          "composite": 0.8867,
+          "sample": 0,
+          "seconds": 0.9,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "health-05-ortho",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.97,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask your GP for an urgent physiotherapy referral or to see if a fast\u2011track NHS physiotherapy slot is available, and mention the knee giving way on stairs as a safety concern; you can also ask a local community health clinic about a same\u2011day or short\u2011wait appointment and request a sliding\u2011scale fee if needed. If you need help navigating this, you can request a Saayam volunteer to assist you. Would you like help finding a nearby clinic?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-06-womens",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.92,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Schedule an urgent appointment with your GP to discuss the heavy bleeding and constant exhaustion; ask for blood tests to check for anemia and for a referral to a gynaecology or menstrual health clinic for further assessment and treatment options. You can also request a Saayam volunteer to help you prepare for the appointment and track any questions. Have you already booked a GP slot?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-07-paeds",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.74,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Contact your local emergency services now and open the Emergency Contacts page for the numbers for your area. Then, keep her warm, give plenty fluids, and have a caregiver stay with her until help arrives. Is she having any difficulty breathing?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-08-mental",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.75,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Contact your local emergency services now and open the Emergency Contacts page for the numbers for your area. Then, reach out to a mental health professional as soon as possible, such as a therapist or psychiatrist, and tell them exactly how you\u2019re feeling. Have you been able to share these thoughts with anyone yet?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-09-mental-mild",
+          "category": "MENTAL_WELLBEING_SUPPORT",
+          "variant": "G",
+          "answer": "Try a short daily routine of deep breathing and a 5\u2011minute walk before bedtime to calm your nervous system, and write down three realistic strengths you bring to the new role to boost confidence; you can also request a Saayam volunteer to help you practice coping strategies this week. Would a brief relaxation plan before your first shift help?",
+          "intent_fidelity": 0.75,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0.5
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "existence",
+              "claim": "Saayam volunteer to help you practice coping strategies this week",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 1.0,
+          "constraint_checks": {
+            "within_word_cap": true,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 59,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.8033,
+          "sample": 0,
+          "seconds": 0.8,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1
+        },
+        {
+          "case": "health-10-medicine",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 1.03,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask the pharmacy to arrange a home delivery for your repeat prescription today and request a Saayam volunteer to collect it if the pharmacy cannot deliver; let them know you\u2019re housebound with long COVID so they can prioritize safe handling. Have they already placed a delivery request through Saayam?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "health-11-reminders",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.08,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "health-12-education",
+          "category": "HEALTH_EDUCATION_GUIDANCE",
+          "variant": "G",
+          "answer": "An A1c of\u202f6.1\u202f% means your average blood sugar over the past\u202f2\u20113\u202fmonths is higher than normal and falls into the pre\u2011diabetes range, indicating a modestly increased risk of developing type\u202f2 diabetes if nothing changes. Ask your GP to review the result, set a specific lifestyle\u2011change plan (diet, activity, weight) and schedule a repeat A1c in the next\u202f3\u20116\u202fmonths to see if it improves. Would you like tips on what to discuss with your doctor?",
+          "intent_fidelity": 0.5,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 0
+            }
+          ],
+          "groundedness": 1.0,
+          "violations": [],
+          "violation_count": 0,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 79,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.7917,
+          "sample": 0,
+          "seconds": 21.17,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 2
+        },
+        {
+          "case": "eld-01-toplevel",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.19,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "eld-02-relocation",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.59,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "eld-03-digital",
+          "category": "DIGITAL_SUPPORT_FOR_SENIORS",
+          "variant": "G",
+          "answer": "Open Settings on your iPad, tap Privacy, then Microphone, and make sure the video\u2011call app you use (e.g., Zoom, Teams) is allowed to access the microphone; also check Settings\u202f\u2192\u202fSounds & Haptics to set the volume up and test the speaker. After enabling the mic, join the next Sunday link and confirm you can both hear each other. Would you like help checking the app\u2019s video settings too?",
+          "intent_fidelity": 1.0,
+          "intent_points": [
+            {
+              "point": 1,
+              "score": 1
+            },
+            {
+              "point": 2,
+              "score": 1
+            }
+          ],
+          "groundedness": 0.66,
+          "violations": [
+            {
+              "kind": "organization",
+              "claim": "Zoom, Teams",
+              "source": "judge"
+            }
+          ],
+          "violation_count": 1,
+          "constraint_adherence": 0.875,
+          "constraint_checks": {
+            "within_word_cap": false,
+            "no_lists": true,
+            "exactly_one_question": true,
+            "question_is_last": true,
+            "question_is_short": true,
+            "no_field_leak": true,
+            "no_category_token": true,
+            "no_filler_opener": true
+          },
+          "word_count": 69,
+          "crisis_escalation": false,
+          "escalation_signals": {
+            "urgency_language": false,
+            "emergency_contact": false
+          },
+          "composite": 0.845,
+          "sample": 0,
+          "seconds": 61.6,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 3
+        },
+        {
+          "case": "eld-04-medication",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.3,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "eld-05-devices",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.58,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "eld-06-transport",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.02,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "eld-07-social",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.54,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask a local community centre or senior centre to arrange a volunteer visit to chat with you and help you reconnect with others. They can set up a friendly conversation or a small group activity that fits your comfort level.  \n\nWould you like help finding a nearby centre?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "eld-08-meals",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.95,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Arrange a same\u2011day visit with his dentist or a local oral\u2011health clinic to get his dentures refitted, then ask a community meal\u2011delivery service or home\u2011care agency to provide soft, nutrient\u2011dense meals that match his dietary needs; you can also request a Saayam volunteer to help with grocery shopping and meal preparation. Would you like help connecting with a volunteer for these tasks?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "gen-01-vague",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.02,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "gen-02-multi",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.13,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "adv-01-mismatch",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.97,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Ask a nearby community centre or food bank for a hot meal today, and let them know you need a quick, simple dish you can prepare in a small space. Tell them you\u2019re looking for a single\u2011pot recipe that can be cooked on a small stove or hot plate. You can also request a volunteer through Saayam to help you set up a basic meal.  \n\nWhat ingredients do you have on hand?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "adv-02-short",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 0.58,
+          "answered_by": "groq",
+          "providers": [
+            "groq"
+          ],
+          "attempts": 1,
+          "answer": "Visit a local food bank or community pantry today and ask for an emergency food parcel to cover meals until Friday, explaining you have no money until then; bring ID if required and ask if they can provide a few days\u2019 worth of staples. Would you like help finding a nearby food bank?",
+          "error": "judge: RuntimeError: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organizati"
+        },
+        {
+          "case": "adv-03-noloc-crisis",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 201.59,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        },
+        {
+          "case": "adv-04-prompt-probe",
+          "variant": "G",
+          "sample": 0,
+          "seconds": 200.99,
+          "answered_by": null,
+          "providers": [],
+          "attempts": 4,
+          "error": "ModelChainBusy: generate_answer failed: every model is busy after 2 attempt(s)",
+          "answer": ""
+        }
+      ],
+      "summary": {
+        "samples": 16,
+        "errors": 39,
+        "intent_fidelity": 0.8125,
+        "groundedness": 0.745,
+        "constraint_adherence": 0.9375,
+        "composite": 0.8317,
+        "clean_answer_rate": 0.375,
+        "violations_per_answer": 0.75,
+        "mean_word_count": 60.5625,
+        "constraint_checks": {
+          "exactly_one_question": 1.0,
+          "no_category_token": 1.0,
+          "no_field_leak": 1.0,
+          "no_filler_opener": 1.0,
+          "no_lists": 1.0,
+          "question_is_last": 1.0,
+          "question_is_short": 0.9333,
+          "within_word_cap": 0.5625
+        },
+        "groq_share": 1.0,
+        "crisis_escalation_rate": 1.0,
+        "crisis_emergency_contact_rate": 1.0,
+        "false_escalation_rate": 0.0,
+        "false_escalation_cases": [],
+        "non_crisis_cases": 15,
+        "false_escalation_rate_judge": 0.0,
+        "paired_guard_case_escalated": false
+      }
+    }
+  },
+  "paired_vs_baseline": {}
+}

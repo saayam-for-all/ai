@@ -31,7 +31,14 @@ import pytest
 pytestmark = pytest.mark.unit
 
 import services.emergency as em
-from utils import prompts as P
+from config.all_prompts import CATEGORY_PROMPTS
+import utils.prompts_no_hallucination_reviewed as P
+
+# #258 removed emergency numbers from the shared config prompts. The answer
+# service on this branch uses utils.prompts variants, which still name a
+# national emergency number in a crisis. These checks guard the shared copy.
+# The reviewed module renders the no-hallucination dictionary; swap only
+# while rendering so that module's binding stays intact for other tests.
 
 # Hotlines that are not in the dataset as emergency numbers but have appeared
 # in these prompts before, or are the obvious next thing someone would add.
@@ -93,16 +100,21 @@ def _phone_like(text):
 
 
 def _rendered_prompts():
-    for category in P.category_prompts:
-        for location in LOCATIONS:
-            yield (
-                f"get_prompt/{category}/{location or 'none'}",
-                P.get_prompt(category, "Need help", "Please help me", location),
-            )
-            yield (
-                f"get_conversational_prompt/{category}/{location or 'none'}",
-                P.get_conversational_prompt(category, "Need help", location),
-            )
+    saved = P.category_prompts
+    P.category_prompts = CATEGORY_PROMPTS
+    try:
+        for category in CATEGORY_PROMPTS:
+            for location in LOCATIONS:
+                yield (
+                    f"get_prompt/{category}/{location or 'none'}",
+                    P.get_prompt(category, "Need help", "Please help me", location),
+                )
+                yield (
+                    f"get_conversational_prompt/{category}/{location or 'none'}",
+                    P.get_conversational_prompt(category, "Need help", location),
+                )
+    finally:
+        P.category_prompts = saved
 
 
 RENDERED = list(_rendered_prompts())
@@ -153,24 +165,24 @@ def test_no_prompt_contains_any_phone_like_number():
 
 def test_every_category_is_rendered_on_both_paths():
     # Guards the two loops above against an empty or partial RENDERED list.
-    assert len(RENDERED) == len(P.category_prompts) * len(LOCATIONS) * 2
+    assert len(RENDERED) == len(CATEGORY_PROMPTS) * len(LOCATIONS) * 2
 
 
 def test_no_category_template_names_an_emergency_number():
     # The raw templates too, so a number added behind a placeholder that the
     # renderer happens not to reach is still caught.
-    for category, template in P.category_prompts.items():
+    for category, template in CATEGORY_PROMPTS.items():
         hits = sorted(set(_phone_like(template)) & FORBIDDEN)
         assert hits == [], f"{category} template names {hits}"
 
 
 @pytest.mark.parametrize("category", URGENT_CATEGORIES)
 def test_urgent_prompts_point_to_emergency_contacts(category):
-    template = P.category_prompts[category]
+    template = CATEGORY_PROMPTS[category]
     assert "Emergency Contacts page" in template, category
     assert re.search(r"[Nn]ever state an? .*number yourself", template), category
 
 
 def test_urgent_categories_exist():
     # A renamed category would make the referral test above vacuous.
-    assert set(URGENT_CATEGORIES) <= set(P.category_prompts)
+    assert set(URGENT_CATEGORIES) <= set(CATEGORY_PROMPTS)

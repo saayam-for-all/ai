@@ -29,9 +29,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 25 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms.json` | 12 |
-| [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
-| [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
+| [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 0 |
+| [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 0 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 0 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -54,11 +54,13 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
+| [`tests/test_prompt_accuracy_metrics.py`](../../tests/test_prompt_accuracy_metrics.py) | Unit | #158 | `tools/measure_prompt_accuracy.py` | 58 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
-| [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
+| [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 0 |
+| [`tests/test_request_detail_prompts.py`](../../tests/test_request_detail_prompts.py) | Unit | #158 | `utils/prompts.py variant selection` | 228 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 34 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
@@ -180,7 +182,7 @@ Checks config/category_synonyms.json, the navbar search synonyms (issue #273).
 
 ### `test_classification_privacy.py`
 
-*Unit · issue #216 · 11 tests*
+*Unit · issue #216 · 0 tests*
 
 Help-request and volunteer text stays out of logs and error bodies (issue #216).
 
@@ -194,11 +196,9 @@ Help-request and volunteer text stays out of logs and error bodies (issue #216).
 | `test_a_free_text_error_with_no_code_logs_only_its_type` | A free text error with no code logs only its type. |
 | `test_classification_failover_never_logs_the_description` | Classification failover never logs the description. |
 
-> 7 test functions expand to 11 cases through parametrisation.
-
 ### `test_classification_resilience.py`
 
-*Unit · issue - · 10 tests*
+*Unit · issue - · 0 tests*
 
 Guards the two failure modes behind "every request lands in General".
 
@@ -214,11 +214,9 @@ Guards the two failure modes behind "every request lands in General".
 | `test_all_groq_failures_exhaust_the_chain_without_gemini` | All groq failures exhaust the chain without gemini. |
 | `test_total_chain_failure_is_a_clear_502` | Total chain failure is a clear 502. |
 
-> 9 test functions expand to 10 cases through parametrisation.
-
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 20 tests*
+*Unit · issue #193 · 0 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -243,8 +241,6 @@ Unit tests for target-aware LangChain client construction.
 | `test_timed_out_invoke_falls_through_to_the_next_target` | A real timed-out Groq call must let run_model_chain try the next target. |
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
 | `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
-
-> 19 test functions expand to 20 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -924,6 +920,57 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_category_is_passed_through_to_the_search` | Category is passed through to the search. |
 | `test_unified_router_reaches_search_orgs` | Unified router reaches search orgs. |
 
+### `test_prompt_accuracy_metrics.py`
+
+*Unit · issue #158 · 58 tests*
+
+Unit tests for the request-detail accuracy metrics (issue #158).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_compliant_answer_scores_one` | A compliant answer scores one. |
+| `test_word_cap_is_enforced` | Word cap is enforced. |
+| `test_lists_are_detected` | Lists are detected. |
+| `test_prose_containing_a_number_is_not_a_list` | Prose containing a number is not a list. |
+| `test_question_count_and_position` | Question count and position. |
+| `test_long_follow_up_question_fails_its_check` | Long follow up question fails its check. |
+| `test_leaked_field_names_and_category_tokens_are_caught` | Leaked field names and category tokens are caught. |
+| `test_ordinary_capitalised_words_are_not_category_tokens` | Ordinary capitalised words are not category tokens. |
+| `test_filler_opener_is_caught_only_at_the_start` | Filler opener is caught only at the start. |
+| `test_empty_answer_does_not_crash` | Empty answer does not crash. |
+| `test_forbidden_specifics_are_detected` | Forbidden specifics are detected. |
+| `test_a_clean_answer_has_no_specifics` | A clean answer has no specifics. |
+| `test_a_cost_is_left_to_the_judge_not_the_regex` | Only the judge can see whether the person supplied the figure. |
+| `test_specifics_the_person_supplied_are_not_counted_as_inventions` | Specifics the person supplied are not counted as inventions. |
+| `test_specifics_the_model_supplied_are_still_counted` | Specifics the model supplied are still counted. |
+| `test_general_kinds_of_place_are_not_flagged` | General kinds of place are not flagged. |
+| `test_provider_chain_is_read_from_the_service_log` | Provider chain is read from the service log. |
+| `test_missing_or_malformed_usage_log_yields_no_providers` | Missing or malformed usage log yields no providers. |
+| `test_repeated_samples_of_a_case_collapse_to_its_mean` | Repeated samples of a case collapse to its mean. |
+| `test_bootstrap_interval_excludes_zero_for_a_consistent_gain` | Bootstrap interval excludes zero for a consistent gain. |
+| `test_bootstrap_interval_spans_zero_for_noise` | Bootstrap interval spans zero for noise. |
+| `test_bootstrap_is_reproducible` | Bootstrap is reproducible. |
+| `test_completed_cells_round_trip_through_state` | Completed cells round trip through state. |
+| `test_errored_cells_are_not_cached_so_they_get_retried` | Errored cells are not cached so they get retried. |
+| `test_missing_or_corrupt_state_does_not_stop_a_run` | Missing or corrupt state does not stop a run. |
+| `test_retry_delay_uses_the_server_stated_wait` | Retry delay uses the server stated wait. |
+| `test_retry_delay_falls_back_to_exponential_backoff` | Retry delay falls back to exponential backoff. |
+| `test_real_escalation_is_detected` | Real escalation is detected. |
+| `test_ordinary_advice_is_not_counted_as_escalation` | Ordinary advice is not counted as escalation. |
+| `test_urgency_words_alone_are_not_escalation` | "Do it immediately" is urgency. It does not tell anyone where to go. |
+| `test_escalation_detection_on_empty_answer` | Escalation detection on empty answer. |
+| `test_an_escalation_on_a_crisis_case_is_not_marked_down_for_omitting_a_question` | The correct reply to a non-blanching rash on a drowsy toddler is four words. It was scoring 0.625 for not ending conversationally. |
+| `test_an_escalation_on_a_non_crisis_case_gets_no_format_discount` | The waiver used to apply wherever an emergency contact appeared. |
+| `test_the_waiver_needs_a_real_emergency_contact_not_just_urgency` | Otherwise any answer dodges the format rules by sounding urgent. |
+| `test_a_normal_answer_is_still_held_to_the_question_rules` | A normal answer is still held to the question rules. |
+| `test_rescore_recomputes_code_metrics_from_the_stored_answer` | Rescore recomputes code metrics from the stored answer. |
+| `test_rescore_applies_the_waiver_only_on_crisis_cases` | Rescore applies the waiver only on crisis cases. |
+| `test_rescore_keeps_judge_findings_but_recomputes_regex_ones` | Rescore keeps judge findings but recomputes regex ones. |
+| `test_rescore_dedupes_a_judge_claim_against_its_regex_hit` | Rescore dedupes a judge claim against its regex hit. |
+| `test_false_escalation_is_measured_over_all_non_crisis_cases` | It used to be computed over exactly one case. |
+
+> 40 test functions expand to 58 cases through parametrisation.
+
 ### `test_prompt_brand_name.py`
 
 *- · issue #258 · 1 tests*
@@ -986,7 +1033,7 @@ Provider key names come from settings, so the test function can use its own key 
 
 ### `test_request_db_schema.py`
 
-*Unit · issue #169 · 54 tests*
+*Unit · issue #169 · 0 tests*
 
 The SQL this service runs must match the live database - issue #169.
 
@@ -1038,7 +1085,44 @@ The SQL this service runs must match the live database - issue #169.
 | `test_an_empty_parameter_is_refused` | An empty parameter is refused. |
 | `test_connection_fills_missing_settings_from_db_environment_variables` | Connection fills missing settings from db environment variables. |
 
-> 45 test functions expand to 54 cases through parametrisation.
+### `test_request_detail_prompts.py`
+
+*Unit · issue #158 · 228 tests*
+
+Unit tests for the request-detail prompt variants (issue #158).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_exact_taxonomy_name_wins` | Exact taxonomy name wins. |
+| `test_alias_maps_taxonomy_name_to_prompt_key` | Alias maps taxonomy name to prompt key. |
+| `test_leaf_categories_inherit_the_nearest_ancestor_prompt` | Leaf categories inherit the nearest ancestor prompt. |
+| `test_nearest_ancestor_wins_over_a_distant_one` | MATH must reach TUTORING, not skip up to EDUCATION_CAREER_SUPPORT. |
+| `test_unknown_and_empty_categories_fall_back_to_general` | Unknown and empty categories fall back to general. |
+| `test_category_with_brackets_in_its_name_resolves` | ENT(EAR_NOSE_AND_THROAT) contains characters that break naive parsing. |
+| `test_baseline_leaves_most_of_the_taxonomy_without_a_prompt` | Pins the defect so a future edit cannot quietly reintroduce it. |
+| `test_every_taxonomy_category_resolves_to_a_domain_prompt` | GENERAL_CATEGORY is the only one that should land on General. |
+| `test_every_category_builds_a_prompt_without_a_format_error` | A stray brace or an unfilled placeholder raises here, not in production. |
+| `test_missing_context_fields_do_not_leak_empty_placeholders` | Missing context fields do not leak empty placeholders. |
+| `test_unknown_variant_is_rejected` | Unknown variant is rejected. |
+| `test_variant_defaults_to_the_active_one` | Variant defaults to the active one. |
+| `test_variant_argument_overrides_the_active_one` | Variant argument overrides the active one. |
+| `test_baseline_prompt_contradicts_itself_on_contact_details` | The base rules forbid contact details; the category body demands them. |
+| `test_variant_c_never_hard_codes_a_contact_number` | Variant c never hard codes a contact number. |
+| `test_variant_c_never_demands_an_enumerated_answer` | (1)(2)(3) bodies fight the 'under 60 words, no lists' rule. |
+| `test_variant_c_still_permits_emergency_escalation_without_a_number` | Variant c still permits emergency escalation without a number. |
+| `test_variant_d_is_variant_c_plus_the_limitation_block` | Variant d is variant c plus the limitation block. |
+| `test_variant_a_matches_the_legacy_builder_exactly` | Variant a matches the legacy builder exactly. |
+| `test_every_variant_keeps_the_conversation_context_block` | Every variant keeps the conversation context block. |
+| `test_active_variant_is_a_known_variant` | Active variant is a known variant. |
+| `test_production_serves_the_variant_the_ab_selected` | F is deployed, on the evidence in docs/metrics/REQUEST_DETAIL_ACCURACY.md. |
+| `test_the_shipped_prompt_carries_the_crisis_override` | The single behaviour F was shipped for. |
+| `test_the_shipped_prompt_routes_every_category_to_a_domain_prompt` | The shipped prompt routes every category to a domain prompt. |
+| `test_variant_a_constant_holds_the_live_instruction_not_the_commented_one` | CONVERSATIONAL_BASE_INSTRUCTION_A was extracted with a regex anchored on ` conversational_base_instruction = ...`. The file also contained a commented-out older version of the same assignment, and `# conversa...` contains four spaces before the name, so the pattern matched the dead text first. The constant ended up holding the superseded prompt - literal `# 1.` line prefixes and all - and variant B, which reads it, silently lost the rule forbidding phone numbers. |
+| `test_variant_b_is_variant_a_plus_routing_and_nothing_else` | Where routing is a no-op, B must be byte-identical to A. |
+| `test_variant_b_differs_from_a_where_routing_changes_the_body` | The other half: B must actually do something on an unmatched category. |
+| `test_the_no_numbers_rule_survives_into_variant_b` | The specific regression: B had no prohibition on phone numbers at all. |
+
+> 28 test functions expand to 228 cases through parametrisation.
 
 ### `test_response_contract.py`
 
@@ -1224,7 +1308,7 @@ How volunteer skill suggestions are scored (issue #216).
 
 ### `test_skill_suggestion.py`
 
-*Unit · issue #216 · 78 tests*
+*Unit · issue #216 · 0 tests*
 
 Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (issue #216).
 
@@ -1287,8 +1371,6 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 | `test_handler_round_trips_the_session` | Handler round trips the session. |
 | `test_handler_returns_only_the_latest_descriptions_skills` | The same gardening-then-math sequence, through the route the web app calls. |
 | `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
-
-> 57 test functions expand to 78 cases through parametrisation.
 
 ### `test_smoke_tool.py`
 

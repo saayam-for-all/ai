@@ -57,8 +57,13 @@ def test_category_prompt_indentation(category_prompts):
 
 
 def test_standard_prompt_import_consistency():
-    """Ensure the standard prompt module uses the config."""
-    assert prompts.category_prompts is CATEGORY_PROMPTS
+    """utils.prompts keeps the measured #158 baseline as its own dictionary.
+
+    config.all_prompts.CATEGORY_PROMPTS is the shared copy (brand wording and
+    the #258 emergency-number policy). Same categories, different object.
+    """
+    assert set(prompts.category_prompts) == set(CATEGORY_PROMPTS)
+    assert prompts.category_prompts is not CATEGORY_PROMPTS
 
 
 def test_no_hallucination_prompt_import_consistency():

@@ -60,6 +60,8 @@ FILE_META = {
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
+    "test_request_detail_prompts.py": ("#158", "utils/prompts.py variant selection"),
+    "test_prompt_accuracy_metrics.py": ("#158", "tools/measure_prompt_accuracy.py"),
     "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
     "test_lambda_session_memory.py": ("#197", "generate_answer_handler session memory"),
@@ -81,9 +83,8 @@ FILE_META = {
     "test_category_synonyms.py": ("#273", "config/category_synonyms.json"),
     "test_navbar_search_eval_set.py": ("#273", "docs/metrics/navbar_search_eval/"),
     "test_grounded_orgs.py": ("#197", "utils/grounded_orgs.py"),
-    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
-    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
-
+    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py"),
+    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py"),
 }
 
 HEADER = """# Test catalogue
