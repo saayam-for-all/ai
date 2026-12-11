@@ -12,16 +12,17 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 
 from utils import token_usage
 from utils.client import (
-    GEMINI_MODEL,
     GEMINI_TEMPERATURE,
-    GROQ_MODEL,
     GROQ_TEMPERATURE,
     create_chat_model,
-    gemini_llm,
-    groq_llm,
 )
 from utils.prompts import get_conversational_prompt
-from utils.model_fallback import ModelTarget, run_model_chain
+from utils.model_fallback import (
+    ModelResponseError,
+    ModelTarget,
+    estimate_prompt_tokens,
+    run_model_chain,
+)
 
 
 class ChatMessage(TypedDict):
@@ -71,18 +72,12 @@ class AnswerGenerationServiceInterface(ABC):
         """Generate an answer string."""
         raise NotImplementedError
 
+
 class GroqAnswerGenerationService(AnswerGenerationServiceInterface):
     """Groq implementation of answer generation service with Gemini fallback."""
 
-    def __init__(
-        self,
-        model: str = GROQ_MODEL,
-        temperature: float = GROQ_TEMPERATURE,
-        gemini_model: str = GEMINI_MODEL,
-    ):
-        self.model = model
+    def __init__(self, temperature: float = GROQ_TEMPERATURE):
         self.temperature = temperature
-        self.gemini_model = gemini_model
         self.gemini_temperature = GEMINI_TEMPERATURE
 
     @staticmethod
@@ -138,11 +133,12 @@ class GroqAnswerGenerationService(AnswerGenerationServiceInterface):
         if messages and isinstance(messages[-1], HumanMessage):
             return messages[:-1], messages[-1]
         return messages, None
+
     def _invoke_answer_target(
-            self,
-            target: ModelTarget,
-            messages: list[BaseMessage],
-            accumulator: dict,
+        self,
+        target: ModelTarget,
+        messages: list[BaseMessage],
+        accumulator: dict,
     ) -> str:
         """Invoke one configured answer model and record its token usage."""
         temperature = (
@@ -162,8 +158,9 @@ class GroqAnswerGenerationService(AnswerGenerationServiceInterface):
         content = response.content if hasattr(response, "content") else str(response)
         answer = (content or "").strip()
         if not answer:
-            raise ValueError(f"{target.provider} response content is empty")
+            raise ModelResponseError(f"{target.provider} response content is empty")
         return answer
+
     def generate_answer(
         self,
         category: str,
@@ -222,6 +219,9 @@ class GroqAnswerGenerationService(AnswerGenerationServiceInterface):
                 ),
                 is_valid=lambda answer: bool(answer and answer.strip()),
                 operation="generate_answer",
+                estimated_tokens=estimate_prompt_tokens(
+                    *(m.content for m in messages if isinstance(m.content, str))
+                ),
             )
         finally:
             token_usage.log_usage(

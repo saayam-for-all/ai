@@ -34,6 +34,7 @@ KIND = {
 # cannot silently rot.
 FILE_META = {
     "test_router.py": ("#171", "lambda_function.lambda_handler"),
+    "test_prompt_brand_name.py": ("#258", "config/all_prompts.py"),
     "test_response_contract.py": ("#146, #169, #170", "response envelopes"),
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
@@ -44,13 +45,27 @@ FILE_META = {
     "test_org_search_contract.py": ("#170", "utils/search_orgs.py"),
     "test_client_imports.py": ("#154", "utils/client.py"),
     "test_classification_resilience.py": ("-", "services/classification_service.py"),
+    "test_skill_suggestion.py": ("#216", "services/skill_suggestion_service.py"),
+    "test_skill_eval_scoring.py": ("#216", "tools/skill_eval_scoring.py"),
+    "test_skill_eval_dataset.py": ("#216", "docs/metrics/volunteer_skills_eval_set.json"),
+    "test_classification_privacy.py": ("#216", "utils/model_fallback.py failover reasons, predict_category 500"),
     "test_subject_generator.py": ("-", "utils/subject_generator.py"),
     "test_emergency_s3_reader.py": ("#334", "services/emergency.py S3 reader"),
     "test_emergency_logging.py": ("#146", "services/emergency.py logging"),
     "test_emergency_location_fields.py": ("#146, webapp#1959", "location_source, display_location"),
     "test_token_usage.py": ("#159", "utils/token_usage.py"),
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
+    "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
+    "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
+    "test_provider_key_settings.py": ("#252", "utils/client.py key names"),
+    "test_smoke_tool.py": ("#252", "tools/smoke_check.py, tests/smoke/"),
+    "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
+    "test_gardening_category.py": ("#217", "services/classification_service.py"),
+    "test_webapp_chat_contract.py": ("#219", "generate_answer_handler webapp payloads"),
+    "test_lazy_provider_keys.py": ("#237", "utils/client.py key loading"),
+    "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
+    "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
 }
 
 HEADER = """# Test catalogue

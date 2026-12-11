@@ -1,9 +1,15 @@
 import json
-from utils.categories_with_description import TAXONOMY
-from utils.client import client, _use_groq, _gemini_client
-from utils.model_fallback import ModelTarget, run_model_chain
+from utils.client import get_gemini_client, get_groq_client
+from utils.model_fallback import (
+    ModelNotConfiguredError,
+    ModelResponseError,
+    ModelTarget,
+    estimate_prompt_tokens,
+    run_model_chain,
+)
 from utils.predict_category_list import (
     help_categories,
+    TAXONOMY,
     category_name_to_number,
     get_top_level_categories,
     get_direct_children,
@@ -11,6 +17,17 @@ from utils.predict_category_list import (
 )
 from utils.routing_for_categories import is_elderly_context
 from utils import token_usage
+from config.all_prompts import (
+    SINGLE_CLASSIFICATION_INSTRUCTIONS,
+    RANKED_CLASSIFICATION_INSTRUCTIONS,
+    CLASSIFICATION_ROUTING_HINT,
+    SINGLE_CLASSIFICATION_OUTPUT,
+    RANKED_CLASSIFICATION_OUTPUT,
+)
+
+# Minimum confidence for a lower-ranked specific category to beat a General top pick.
+# A specific category ranked first is accepted regardless of this threshold.
+MIN_SPECIFIC_CONFIDENCE = 0.9
 
 
 class GroqClassificationService:
@@ -24,6 +41,35 @@ class GroqClassificationService:
         if target.reasoning_effort:
             return {"reasoning_effort": target.reasoning_effort}
         return {}
+
+    @staticmethod
+    def _gardening_routing_hint(candidates: list[str]) -> str | None:
+        """Guide gardening requests toward the Garden category."""
+        garden_id = category_name_to_number.get("GARDEN")
+        if not garden_id:
+            return None
+
+        ancestors = [
+            category_id
+            for category_id in candidates
+            if garden_id == category_id
+            or garden_id.startswith(f"{category_id}.")
+        ]
+        # Only hint when the Garden path is actually selectable at this level.
+        if not ancestors:
+            return None
+
+        garden_name = help_categories.get(garden_id, "GARDEN")
+        target_id = max(ancestors, key=len)
+        target_name = help_categories.get(target_id, target_id)
+
+        return (
+            "Gardening routing rule: For gardening, garden maintenance, "
+            "landscaping, lawn care, or outdoor upkeep, prefer the Garden path. "
+            f"Garden category: {garden_id} ({garden_name}). "
+            f"Current applicable path: {target_id} ({target_name}). "
+            "Do not choose GENERAL_CATEGORY for a clear gardening request."
+        )
 
     def _build_prompt_for_candidates(
         self, description: str, candidates: list[str]
@@ -40,25 +86,19 @@ class GroqClassificationService:
                 candidate_lines.append(f"{category_id}: {category_name}")
         candidates_text = "\n".join(candidate_lines)
 
-        prompt_lines = [
-            "You are a classifier. For each category, rate how well the request matches from 0 to 1, then select the best category ID from the list.",
-            "Return JSON only with keys category and confidence (0.0 to 1.0).",
-            "Confidence bands: 0.9-1.0 explicit match; 0.6-0.8 strong match; 0.3-0.5 weak/ambiguous; <0.3 unsure.",
-        ]
+        prompt_lines = list(SINGLE_CLASSIFICATION_INSTRUCTIONS)
+        gardening_hint = self._gardening_routing_hint(candidates)
+        if gardening_hint:
+            prompt_lines.append(gardening_hint)
+
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(
-                "Routing hint: choose HOUSING_ASSISTANCE for repairs/maintenance (plumber, leak, electrician, handyman); "
-                "choose FOOD_AND_ESSENTIALS for food access or groceries; choose CLOTHING_ASSISTANCE for clothes; "
-                "choose EDUCATION_CAREER_SUPPORT for tutoring, exams, or school; "
-                "choose HEALTHCARE_AND_WELLNESS for medical or health needs; "
-                "choose ELDERLY_COMMUNITY_ASSISTANCE for seniors or caregiving; "
-                "choose GENERAL_CATEGORY for unclear or uncategorized requests."
-            )
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
+
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
                 f"Description: {description}",
-                'Return format: {"category": "CATEGORY_ID", "confidence": <0.0-1.0>}',
+                *SINGLE_CLASSIFICATION_OUTPUT,
             ]
         )
 
@@ -79,34 +119,18 @@ class GroqClassificationService:
                 candidate_lines.append(f"{category_id}: {category_name}")
         candidates_text = "\n".join(candidate_lines)
 
-        prompt_lines = [
-            "You are a zero-shot classifier.",
-            "Return JSON only with a key 'categories' containing a list of ranked categories.",
-            "For each item include the category ID and a confidence score (0.0 to 1.0).",
-            "Return at least the top 3 most relevant categories.",
-            "Choose only from the category IDs listed below; do not invent IDs or use names.",
-        ]
+        prompt_lines = list(RANKED_CLASSIFICATION_INSTRUCTIONS)
+        gardening_hint = self._gardening_routing_hint(candidates)
+        if gardening_hint:
+            prompt_lines.append(gardening_hint)
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(
-                "Routing hint: choose HOUSING_ASSISTANCE for repairs/maintenance (plumber, leak, electrician, handyman); "
-                "choose FOOD_AND_ESSENTIALS for food access or groceries; choose CLOTHING_ASSISTANCE for clothes; "
-                "choose EDUCATION_CAREER_SUPPORT for tutoring, exams, or school; "
-                "choose HEALTHCARE_AND_WELLNESS for medical or health needs; "
-                "choose ELDERLY_COMMUNITY_ASSISTANCE for seniors or caregiving; "
-                "choose GENERAL_CATEGORY for unclear or uncategorized requests."
-            )
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
+
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
                 f"Description: {description}",
-                "Return format:",
-                "{",
-                '  "categories": [',
-                '    {"category": "CATEGORY_ID", "confidence": 0.95},',
-                '    {"category": "CATEGORY_ID", "confidence": 0.80},',
-                '    {"category": "CATEGORY_ID", "confidence": 0.65}',
-                "  ]",
-                "}",
+                *RANKED_CLASSIFICATION_OUTPUT,
             ]
         )
 
@@ -144,8 +168,9 @@ class GroqClassificationService:
     ) -> dict:
         """Call one configured model and decode its classification JSON."""
         if target.provider == "groq":
-            if not (_use_groq and client):
-                raise ValueError("Groq client not initialized")
+            client = get_groq_client()
+            if client is None:
+                raise ModelNotConfiguredError("Groq client not initialized")
 
             response = client.chat.completions.create(
                 model=target.model,
@@ -164,10 +189,11 @@ class GroqClassificationService:
             )
             content = response.choices[0].message.content
         elif target.provider == "gemini":
-            if not _gemini_client:
-                raise ValueError("Gemini client not initialized")
+            gemini_client = get_gemini_client()
+            if gemini_client is None:
+                raise ModelNotConfiguredError("Gemini client not initialized")
 
-            response = _gemini_client.models.generate_content(
+            response = gemini_client.models.generate_content(
                 model=target.model,
                 contents=prompt,
                 config={"response_mime_type": "application/json"},
@@ -181,14 +207,14 @@ class GroqClassificationService:
             )
             content = response.text
         else:
-            raise ValueError(f"Unsupported model provider: {target.provider}")
+            raise ModelResponseError(f"Unsupported model provider: {target.provider}")
 
         if not content or not str(content).strip():
-            raise ValueError(f"{target.provider} response content is empty")
+            raise ModelResponseError(f"{target.provider} response content is empty")
 
         decoded = json.loads(str(content).strip())
         if not isinstance(decoded, dict):
-            raise ValueError(f"{target.provider} response must be a JSON object")
+            raise ModelResponseError(f"{target.provider} response must be a JSON object")
         return decoded
 
     def _predict_single_target(
@@ -272,6 +298,7 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.single.depth_{depth}",
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def _predict_ranked_level(
@@ -292,6 +319,7 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.ranked.depth_{depth}",
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def predict_categories(self, description: str) -> tuple:
@@ -312,6 +340,83 @@ class GroqClassificationService:
                 description_chars=len(description or ""),
             )
 
+    @staticmethod
+    def _format_leaf_results(ranked_level: list[dict]) -> list[dict]:
+        """Return unique specific categories, using General only as a fallback."""
+        top_level_ids = set(get_top_level_categories())
+        seen: set[str] = set()
+        results = []
+        general_result = None
+
+        for item in ranked_level:
+            category_id = item.get("category")
+            if not category_id:
+                continue
+
+            if category_id == category_name_to_number.get("GENERAL_CATEGORY"):
+                if general_result is None:
+                    general_id = category_name_to_number.get("GENERAL_CATEGORY")
+                    general_name = help_categories.get(general_id)
+                    if general_name:
+                        general_result = {
+                            "category_number": general_id,
+                            "category_name": general_name,
+                            "confidence": item.get("confidence", 0.0),
+                            "hierarchy": get_category_hierarchy(general_id),
+                        }
+                continue
+
+            # Never expose top-level parent categories as suggestions.
+            if category_id in top_level_ids or category_id in seen:
+                continue
+
+            category_name = help_categories.get(category_id)
+            if not category_name:
+                continue
+
+            seen.add(category_id)
+            results.append(
+                {
+                    "category_number": category_id,
+                    "category_name": category_name,
+                    "confidence": item.get("confidence", 0.0),
+                    "hierarchy": get_category_hierarchy(category_id),
+                }
+            )
+
+            if len(results) == 3:
+                break
+
+        # General is permitted only when there is no specific result.
+        if results:
+            return results
+        if general_result is not None:
+            return [general_result]
+        return []
+
+    @staticmethod
+    def _choose_path(ranked_level: list[dict]) -> str | None:
+        """Pick the category to descend into, preferring specific over General.
+
+        General has no children, so ranking it first ends the walk. When the
+        model also offers a specific category with at least weak-match
+        confidence, follow that instead so General stays a true fallback.
+        """
+        top_choice = ranked_level[0].get("category")
+        general_id = category_name_to_number.get("GENERAL_CATEGORY")
+        if top_choice != general_id:
+            return top_choice
+
+        for item in ranked_level[1:]:
+            category_id = item.get("category")
+            if (
+                category_id
+                and category_id != general_id
+                and item.get("confidence", 0.0) >= MIN_SPECIFIC_CONFIDENCE
+            ):
+                return category_id
+        return top_choice
+
     def _walk_taxonomy(self, description: str, usage_accumulator: dict) -> tuple:
         candidates = get_top_level_categories()
         depth = 0
@@ -325,29 +430,13 @@ class GroqClassificationService:
             if not ranked_level:
                 return [], usage_accumulator
 
-            top_choice = ranked_level[0].get("category")
+            top_choice = self._choose_path(ranked_level)
             if not top_choice:
                 return [], usage_accumulator
 
             next_candidates = get_direct_children(top_choice)
             if not next_candidates:
-                results = []
-                for item in ranked_level:
-                    category_id = item.get("category")
-                    category_name = help_categories.get(category_id)
-                    if not category_name:
-                        continue
-                    results.append(
-                        {
-                            "category_number": category_id,
-                            "category_name": category_name,
-                            "confidence": item.get("confidence", 0.0),
-                            "hierarchy": get_category_hierarchy(category_id),
-                        }
-                    )
-                    if len(results) >= 3:
-                        break
-                return results, usage_accumulator
+                return self._format_leaf_results(ranked_level), usage_accumulator
 
             candidates = next_candidates
             depth += 1
