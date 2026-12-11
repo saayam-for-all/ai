@@ -45,7 +45,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
-| [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 16 |
+| [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 19 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
@@ -59,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **988** |
+| | | | **Total** | **991** |
 
 ## Every test
 
@@ -652,7 +652,7 @@ No answer prompt may name an emergency number - issue #258, Task A.
 
 ### `test_prompt_prefix.py`
 
-*Unit · issue #277 · 16 tests*
+*Unit · issue #277 · 19 tests*
 
 Issue #277 (prompt caching): Groq caches the matching start of a prompt, and cached tokens don't count toward the rate limit. That only helps if the fixed text comes first and the user's text comes last, so two requests share the longest possible prefix. These tests pin that order for Predict Category.
 
@@ -662,8 +662,11 @@ Issue #277 (prompt caching): Groq caches the matching start of a prompt, and cac
 | `test_different_requests_share_everything_before_the_description` | Different requests share everything before the description. |
 | `test_return_format_comes_before_the_description` | Return format comes before the description. |
 | `test_a_description_that_looks_like_a_label_stays_at_the_end` | A description that looks like a label stays at the end. |
+| `test_org_system_message_is_the_same_for_every_location` | Org system message is the same for every location. |
+| `test_org_request_is_at_the_end_of_the_user_message` | Org request is at the end of the user message. |
+| `test_org_requests_share_everything_before_the_subject` | Org requests share everything before the subject. |
 
-> 4 test functions expand to 16 cases through parametrisation.
+> 7 test functions expand to 19 cases through parametrisation.
 
 ### `test_provider_key_settings.py`
 
