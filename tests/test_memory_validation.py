@@ -7,8 +7,9 @@ from services.memory_validation import (
     MAX_INPUT_MESSAGES,
     normalize_memory_history,
 )
-from services.session_memory import update_session_memory
+from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore
+from utils import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.unit
 
@@ -80,11 +81,13 @@ def test_memory_and_prompt_normalizers_agree(history):
 
 
 def test_long_messages_are_truncated():
-    history = [{"role": "user", "content": "x" * 5000}]
+    from utils import MAX_MESSAGE_CHARS
+
+    history = [{"role": "user", "content": "x" * (MAX_MESSAGE_CHARS + 1000)}]
 
     result = normalize_memory_history(history)
 
-    assert len(result[0]["content"]) == 4000
+    assert len(result[0]["content"]) == MAX_MESSAGE_CHARS
 
 
 def test_old_messages_are_not_discarded():
@@ -124,7 +127,7 @@ def test_session_memory_processes_normalized_history(tmp_path):
                 else f"message {i}"
             ),
         }
-        for i in range(25)
+        for i in range(MAX_HISTORY_MESSAGES + BATCH_SIZE)
     ]
 
     # Insert a message that must not reach the summarizer.

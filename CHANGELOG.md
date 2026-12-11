@@ -227,6 +227,51 @@ A tester can observe:
 - an auth error, a model that answered with bad output, or an empty result is
   not busy: the service returns its existing `502` code as before.
 
+### Generate Answer — bound the conversation history (Task D) — [#244](https://github.com/saayam-for-all/ai/issues/244)
+
+**Changed**
+
+- **The history forwarded to the model now has a total budget,
+  `MAX_HISTORY_CHARS` (6,000 characters), on top of the existing caps.** The
+  caps were tightened to match what the More Information modal actually sends:
+  `MAX_HISTORY_MESSAGES` 20 → 12 and `MAX_MESSAGE_CHARS` 4,000 → 2,000. Before,
+  a single follow-up could forward 20 × 4,000 = 80,000 characters of history,
+  roughly 20,000 prompt tokens of English, against Groq's 8,000 tokens-per-minute
+  base limit for `gpt-oss-20b` and `gpt-oss-120b` (2,000 for
+  `gpt-oss-safeguard-20b`). Every Groq target would refuse that request and only
+  Gemini could answer it. The worst case is now about 1,500 tokens of English
+  history. A tester can observe:
+  - a full session from the modal (five 250-character questions and four
+    answers, under 4,000 characters) reaches the model whole;
+  - a longer transcript loses its **oldest** turns first, and what is kept is a
+    contiguous, most-recent run of the conversation;
+  - the newest message, the question being asked, is never dropped.
+- `tests/test_answer_conversation.py`: five tests for the budget, including the
+  previously untested case of a transcript made entirely of maximum-length
+  turns.
+### Session memory experiment — follow the Generate Answer history window (test only) — [#244](https://github.com/saayam-for-all/ai/issues/244), [#197](https://github.com/saayam-for-all/ai/issues/197)
+
+**Fixed**
+
+- **`services/session_memory.py` now takes the prompt window from the answer
+  service's own trimming.** It used to work the window out from
+  `MAX_HISTORY_MESSAGES` alone. With the new `MAX_HISTORY_CHARS` budget the
+  answer service can send fewer turns than that, and the turns it dropped were
+  then left out of the summary too, so the model saw them by neither route.
+  The window is now `GroqAnswerGenerationService._normalize_history` applied to
+  the same transcript, so the two cannot disagree when a limit changes.
+- **The memory tests are written against `MAX_HISTORY_MESSAGES`,
+  `MAX_MESSAGE_CHARS` and `BATCH_SIZE` instead of the literals 20, 25 and
+  4,000**, so the next change to a limit does not break them. A new test fills
+  the history with maximum-length turns and checks that every turn is in the
+  summary or the prompt; it fails against the old count-only window.
+- The correction test now replays the transcript until the backlog is caught
+  up, instead of assuming it takes exactly two requests; the bounded share per
+  request is still checked in `tests/test_session_sqlite.py`.
+
+This part exists only on `test`, where the #197 experiment lives; the #244 PR
+into `dev` does not carry it.
+
 ### Volunteer skill suggestions: only the latest description's skills · [#216](https://github.com/saayam-for-all/ai/issues/216)
 
 **Changed**
