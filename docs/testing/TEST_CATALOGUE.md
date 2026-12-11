@@ -73,9 +73,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 56 |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1380** |
+| | | | **Total** | **1392** |
 
 ## Every test
 
@@ -1400,7 +1400,7 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 56 tests*
+*- · issue #159 · 68 tests*
 
 The shared token counter (issue #159).
 
@@ -1451,8 +1451,15 @@ The shared token counter (issue #159).
 | `test_an_unrecognised_response_warns` | A provider that stops reporting usage bills us exactly the same. |
 | `test_recording_into_a_broken_accumulator_is_logged` | Recording into a broken accumulator is logged. |
 | `test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing` | Losing the labels is acceptable; losing the whole request is not. |
+| `test_cached_tokens_from_the_raw_groq_sdk` | Cached tokens from the raw groq sdk. |
+| `test_cached_tokens_from_the_raw_groq_sdk_as_a_dict` | Cached tokens from the raw groq sdk as a dict. |
+| `test_cached_tokens_from_langchain` | Cached tokens from langchain. |
+| `test_no_cache_information_means_zero` | No cache information means zero. |
+| `test_record_adds_cached_tokens_to_the_call_and_the_total` | Record adds cached tokens to the call and the total. |
+| `test_record_without_a_cache_hit_keeps_the_exact_old_shape` | Record without a cache hit keeps the exact old shape. |
+| `test_log_usage_always_reports_cached_tokens` | Log usage always reports cached tokens. |
 
-> 45 test functions expand to 56 cases through parametrisation.
+> 52 test functions expand to 68 cases through parametrisation.
 
 ### `test_webapp_chat_contract.py`
 
