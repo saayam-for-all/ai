@@ -8,6 +8,8 @@ These services run independently as separate Lambda functions or under a single 
 
 ## Architecture & Deployment Model
 
+For the system architecture (services, model fallback chain, data flows, security notes, open questions and risks), see [docs/GENAI_ARCHITECTURE.md](docs/GENAI_ARCHITECTURE.md).
+
 This codebase supports two hosting paradigms:
 1. **Unified Endpoint Routing**: Routing all service requests through a single entry point (`lambda_function.lambda_handler`) using a `"service"` selector parameter.
 2. **Independent Microservices (Recommended)**: Deploying five separate AWS Lambda functions sharing the same deployment package, each pointing to its own dedicated handler entry point.

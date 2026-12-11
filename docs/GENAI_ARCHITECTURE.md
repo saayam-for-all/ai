@@ -1,4 +1,4 @@
-Saayam GenAI Architecture
+# Saayam GenAI Architecture
 
 | **Item** | **Detail** |
 | --- | --- |
@@ -8,7 +8,7 @@ Saayam GenAI Architecture
 | **Tracking issue** | [#153 Documentation: GenAI Architecture](https://github.com/saayam-for-all/ai/issues/153) |
 | **Audience** | GenAI contributors, the webapp team that calls these APIs, the data team that calls Search Orgs directly, and reviewers |
 
-# How to read this document
+## How to read this document
 
 Every factual statement carries a tag that says how it is known. Code links are pinned to commit b0f99c1, so the line numbers stay correct even after the code moves on.
 
@@ -22,7 +22,7 @@ Every factual statement carries a tag that says how it is known. Code links are 
 
 If you only have five minutes, read §1, §9 and §14.
 
-## Contents
+### Contents
 
 1. The system on one page
 
@@ -56,7 +56,7 @@ If you only have five minutes, read §1, §9 and §14.
 
 16. Appendix: how to re-verify this document
 
-# 1. The system on one page
+## 1. The system on one page
 
 The GenAI backend is one Python code package deployed as five AWS Lambda functions behind AWS API Gateway. Four of the five call a large language model (LLM). The fifth, Emergency Contacts, deliberately does not.
 
@@ -65,7 +65,7 @@ The GenAI backend is one Python code package deployed as five AWS Lambda functio
 | **Predict Category** | Picks the help category for a request description | Yes, 4-model fallback chain | Non-proxy | Web client |
 | **Generate Subject** | Writes a subject line of at most 70 characters | Yes, Groq → Gemini | Non-proxy | Web client |
 | **Generate Answer** | Answers the "More Information" chat, optionally reading the request from Postgres | Yes, 4-model fallback chain | Non-proxy | Web client; data team's aggregator (single-shot) |
-| **Search Orgs** ("More Organizations") | Suggests 6 organizations (3 nonprofit, 3 for-profit) | Yes, Groq → Gemini | Non-proxy | Web client, **and** the data team's saayam-org-aggregator by direct lambda.invoke |
+| **Search Orgs** ("More Organizations") | Suggests 6 organizations (3 nonprofit, 3 for-profit) | Yes, Groq → Gemini | Non-proxy | Web client, **and** the data team's org aggregator by direct Lambda invocation |
 | **Emergency Contacts** | Returns dialable emergency numbers for the user's country | **No**, deterministic lookup | **Proxy** | Web client |
 
 Sources: handler list [code] [lambda_function.py:199-554](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L199-L554); integration types [code] [lambda_function.py:159-192](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L159-L192); org aggregator caller [code] [utils/search_orgs.py:1-13](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/search_orgs.py#L1-L13).
@@ -86,7 +86,7 @@ Sources: handler list [code] [lambda_function.py:199-554](https://github.com/saa
 
 5. **The Search Orgs response shape is a contract with another team.** body must stay a JSON object, and all 13 fields must stay present (§5.4).
 
-# 2. What changed since v3
+## 2. What changed since v3
 
 v3 was checked against dev at f567a48 (2026-09-11), per [the 2026-09-16 review comment](https://github.com/saayam-for-all/ai/issues/153#issuecomment-5705279534). Five pull requests have merged since then, and they change the architecture.
 
@@ -131,9 +131,9 @@ No LLM service, model-chain, S3-loading or bundled-data code changed in #229 [ra
 | ARCHITECTURE_MAP.md was created by issue-180 | It was merged into mustakim/docs/onboarding-revamp by [#181](https://github.com/saayam-for-all/ai/pull/181), **not into dev**. It is not on dev | gh pr view 181 (base branch) |
 | Status code table: 200/400/404/500/502/503 | Also CATEGORY_PREDICTION_UNAVAILABLE (502) and ANSWER_EMPTY (502). Full list in §9 | [code] [lambda_function.py:230-238](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L230-L238), [:491-496](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L491-L496) |
 
-# 3. Deployment and routing
+## 3. Deployment and routing
 
-## 3.1 One package, five functions
+### 3.1 One package, five functions
 
 CI builds one deployment.zip and deploys the **same zip** to five Lambda functions. Only the function ARN differs between them. [code] [.github/workflows/deploy_aws_lambda.yml:116-137](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/deploy_aws_lambda.yml#L116-L137)
 
@@ -141,7 +141,7 @@ The zip contains *.py, utils/, services/ and config/. boto3 and botocore are rem
 
 The deploy script refuses to deploy if the function's configured runtime is not python3.11. psycopg2 is a compiled extension, and a runtime mismatch has taken the deployment down before. [code] [.github/scripts/deploy_lambda.sh:30-48](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/scripts/deploy_lambda.sh#L30-L48)
 
-## 3.2 Functions: what the code declares vs what is reported deployed
+### 3.2 Functions: what the code declares vs what is reported deployed
 
 Each function points at a **handler**, the Python function Lambda calls. The code offers a dedicated handler per service and a generic router (lambda_handler, §3.3).
 
@@ -157,7 +157,7 @@ Memory, timeout and the Predict Category handler are [reported] by [MustakimFS f
 
 **Watch out:** the reported 3 s timeout on Predict Category conflicts with a repository document stating that "category prediction takes seven to thirteen seconds" [doc] [docs/emergency_numbers_provenance.md:22-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/emergency_numbers_provenance.md#L22-L24). Both cannot be true unless most requests time out. This is open question **Q1**.
 
-## 3.3 The unified router (lambda_handler)
+### 3.3 The unified router (lambda_handler)
 
 lambda_handler picks a service from ?service= in the query string, or from "service" in the body. [code] [lambda_function.py:593-633](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L593-L633)
 
@@ -170,7 +170,7 @@ lambda_handler picks a service from ?service= in the query string, or from "serv
 | service key collision | Emergency Contacts also reads service (police, fire...). The router strips its own selector before handing over, so {"service":"police"} still reaches the lookup | [:561-590](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L561-L590) |
 | Unexpected exception | Logged to CloudWatch; the caller gets a generic "Request failed" and no exception text | [:635-648](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L635-L648) |
 
-## 3.4 Proxy vs non-proxy, and why it matters
+### 3.4 Proxy vs non-proxy, and why it matters
 
 API Gateway can pass a Lambda's response through in two ways. [code] [lambda_function.py:159-192](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L159-L192)
 
@@ -185,34 +185,28 @@ The "always 200" row is [reported] from the dev API Gateway export. Each of the 
 
 **What this means for client code:** for the four non-proxy services, check body.code and the shape of body, not response.status. A check like if (res.status === 503) will never match for them.
 
-## 3.5 Things deployed that this package does not explain
+### 3.5 Things deployed that this package does not explain
 
 | **Item** | **What is known** | **Status** |
 | --- | --- | --- |
-| POST /generate_answer and POST /predict_categories | The dev API Gateway export has 8 methods across 6 paths. These two are proxy integrations pointing at a separate Lambda called **groqapi**, which is not one of the five functions | [reported] **Q2** |
-| A second deploy pipeline | .github/workflows/python-ci-cd.yml also runs on push to dev, test and main. It publishes a layer and creates or updates a function named **ai-app-\<env>** with handler lambda_function.lambda_handler (main maps to prod) | [code] [python-ci-cd.yml:7-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L7-L24), [:290-295](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L290-L295), [:357](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L357). Whether ai-app-* serves traffic is **Q3** |
+| POST /generate_answer and POST /predict_categories | The dev API Gateway export shows these two as proxy integrations pointing at a separate Lambda that is not one of the five functions | [reported] |
+| A second deploy pipeline | .github/workflows/python-ci-cd.yml also runs on push to dev, test and main. It publishes a layer and creates or updates one function per environment with handler lambda_function.lambda_handler (main maps to prod) | [code] [python-ci-cd.yml:7-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L7-L24), [:290-295](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L290-L295), [:357](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L357) |
 
-# 4. The LLM layer
+## 4. The LLM layer
 
-## 4.1 Credentials and start-up
+### 4.1 Credentials and start-up
 
-API keys are read once per container from AWS SSM Parameter Store, with decryption. [code] [utils/client.py:13-14](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L13-L14), [:63-88](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L63-L88)
-
-| **Secret** | **SSM path** |
-| --- | --- |
-| Groq API key | /dev/saayam/GenAI/groq/key |
-| Gemini API key | /dev/saayam/GenAI/gemini/key |
-| Postgres connection | /dev/saayam/db/{SAAYAM_REGION}/GenAI/{SAAYAM_ROLE} (defaults Virginia, user) [code] [utils/request_db.py:141-144](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/request_db.py#L141-L144) |
+Provider keys and database settings are read from Parameter Store at start-up, once per container, with decryption. [code] [utils/client.py:13-14](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L13-L14), [:63-88](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L63-L88), [utils/request_db.py:141-144](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/request_db.py#L141-L144)
 
 - **A missing key does not crash the function.** The provider is disabled and a log line says so: INIT LOG: Groq Key Found: False. Calls then fall through to the next provider. On the model chain, a target whose provider has no key fails with a ValueError ([utils/client.py:38-39](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L38-L39), [:51-52](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L51-L52); [classification_service.py:147-148](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/classification_service.py#L147-L148), [:167-168](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/classification_service.py#L167-L168)) and the chain moves to the next target. [code] [utils/client.py:85-140](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L85-L140)
 
-- All paths sit under /dev/. No prod path appears anywhere in the code. **Q4.**
+- The application code reads its development configuration and data by default, and no production-specific configuration appears in it. **Q4.**
 
 - The model chain file is loaded and validated **at import time**. A bad model_routing.json therefore fails the cold start loudly instead of failing individual requests later. [code] [utils/model_fallback.py:213-216](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/model_fallback.py#L213-L216)
 
-## 4.2 Two fallback mechanisms
+### 4.2 Two fallback mechanisms
 
-### A. The configurable model chain (Predict Category and Generate Answer)
+#### A. The configurable model chain (Predict Category and Generate Answer)
 
 [code] [config/model_routing.json](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/config/model_routing.json) defines the chain:
 
@@ -257,11 +251,11 @@ The chain runs **once per taxonomy level**. A request that walks three levels wh
 **Not on the chain.** Generate Subject and Search Orgs do not call run_model_chain. [ran] git grep -n run_model_chain -- '*.py' ':!tests' finds only [services/classification_service.py](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/classification_service.py) and [utils/__init__.py](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/__init__.py) as callers (plus the definition in utils/model_fallback.py).
 
 
-### B. The legacy Groq → Gemini pair (Subject and Search Orgs)
+#### B. The legacy Groq → Gemini pair (Subject and Search Orgs)
 
 These two services still call Groq gpt-oss-20b first and then Gemini gemini-2.5-flash from hard-wired code. Generate Subject uses the module-level LangChain clients groq_llm and gemini_llm, built from the legacy constants in [code] [utils/client.py:16-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L16-L24); Search Orgs builds its own Groq client and reuses gemini_llm (§4.3). A code comment says the legacy constants stay until the migration finishes: "Keep these until subject and answer generation finish migrating." Answer generation has since migrated (#213), so the comment is out of date: Generate Subject is the service it still applies to, and Search Orgs is not mentioned in it.
 
-## 4.3 Model settings per service
+### 4.3 Model settings per service
 
 | **Service** | **Mechanism** | **Temperature** | **Other settings** | **Output format** | **Evidence** |
 | --- | --- | --- | --- | --- | --- |
@@ -278,15 +272,15 @@ Two settings deserve a deliberate decision rather than drift. The first is still
 
 - **reasoning_effort is now pinned to low on Subject and Answer.** The token audit measured this as the largest saving available: subject −68% and answer −40% tokens with low [doc] [docs/metrics/TOKEN_BASELINE.md:100-132](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/metrics/TOKEN_BASELINE.md#L100-L132). It was applied after the audit (#212 and #213): Generate Subject through groq_llm, Generate Answer through the three Groq chain targets. The audit's figures are before/after measurements taken before the change, and this document has not re-measured them (§10.2). Gemini calls carry no reasoning setting.
 
-## 4.4 Timeouts and retries on provider calls
+### 4.4 Timeouts and retries on provider calls
 
 No provider call in utils/ or services/ sets an explicit timeout or retry count, so the SDK defaults apply. [ran] grep -n "timeout\|max_retries" over utils/client.py, utils/search_orgs.py, utils/__init__.py and services/classification_service.py returns nothing. The only explicit timeouts in the package are the HTTP calls in Emergency Contacts (§5.5). With a 3 s function timeout reported on Predict Category, the SDK default timeout is longer than the function's own timeout. **Q1.** Generate Answer now makes up to four sequential provider calls inside one request (§4.2A), each under those SDK defaults and all inside the same function timeout; the reported 120 s function timeout (§3.2) and API Gateway's integration limit (**Q9**) still bound the total.
 
-# 5. Services in detail
+## 5. Services in detail
 
 Each service below follows the same layout: **purpose → request → response → flow → failure behaviour**.
 
-## 5.1 Predict Category
+### 5.1 Predict Category
 
 **Purpose.** Map a free-text request description onto the help category taxonomy.
 
@@ -367,7 +361,7 @@ This is risk **R1**.
 
 **Failure behaviour:** every model failed or returned an invalid result → 502 CATEGORY_PREDICTION_UNAVAILABLE. Any other exception → 500 with the **raw exception text** in error (R5) [code] [lambda_function.py:230-240](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L230-L240).
 
-## 5.2 Generate Subject
+### 5.2 Generate Subject
 
 **Purpose.** Write a short subject line for a request.
 
@@ -385,7 +379,7 @@ This is risk **R1**.
 
 The service logs only the event's key names, never its content [code] [lambda_function.py:517-521](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L517-L521). Any exception → 500 with the raw exception text (R5) [code] [:553-554](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L553-L554).
 
-## 5.3 Generate Answer
+### 5.3 Generate Answer
 
 **Purpose.** Answer the "More Information" chat about a help request, one turn at a time. The service is **stateless**: the client sends the whole conversation each time.
 
@@ -463,7 +457,7 @@ flowchart TD
 
 Logging records the body's **key names only**, because descriptions carry health, housing and financial detail [code] [lambda_function.py:332-344](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L332-L344).
 
-## 5.4 Search Orgs ("More Organizations")
+### 5.4 Search Orgs ("More Organizations")
 
 **Purpose.** Suggest organizations that might help with a request.
 
@@ -474,7 +468,7 @@ Logging records the body's **key names only**, because descriptions carry health
 | **Caller** | **Path** | **Reads** |
 | --- | --- | --- |
 | Web client | API Gateway "More Organizations" (non-proxy) | body.organizations |
-| saayam-org-aggregator (data team) | lambda.invoke behind v1/ml/orgAggregatorList | payload["body"]["organizations"], then selects columns by name |
+| The data team's org aggregator | Direct Lambda invocation | payload["body"]["organizations"], then selects columns by name |
 
 **Hence two rules that must not be "tidied away":**
 
@@ -505,7 +499,7 @@ organization_name, org_type, size, rating, location, contact, email, source, web
 
 **Failure behaviour:** every provider failed → 502 ORG_SEARCH_UNAVAILABLE with organizations: []. Any other exception → 500 with organizations: []. No exception text is returned [code] [lambda_function.py:286-298](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L286-L298).
 
-## 5.5 Emergency Contacts
+### 5.5 Emergency Contacts
 
 **Purpose.** Return dialable emergency numbers for where the user is. There is no LLM anywhere in this path, by design: "a generated number looks authoritative and would be dialled" [doc] [emergency_numbers_provenance.md:20-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/emergency_numbers_provenance.md#L20-L24).
 
@@ -642,7 +636,7 @@ How long CloudWatch keeps these lines, and who can read them, is not set anywher
 
 **Where the data comes from** [code] [services/emergency.py:26-34](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/emergency.py#L26-L34), [:189-358](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/emergency.py#L189-L358)
 
-1. On a cold start it reads s3://saayam-virginia-public/emergency_contact.json. The bucket and key can be overridden with EMERGENCY_CONTACTS_S3_BUCKET and EMERGENCY_CONTACTS_S3_KEY. S3 is the source of truth; the data team owns the upload (saayam-for-all/data#334, via [#202](https://github.com/saayam-for-all/ai/pull/202)).
+1. On a cold start it reads the emergency dataset from S3, with the bundled copy as a fallback. The location can be overridden with environment variables. S3 is the source of truth; the data team owns the upload (saayam-for-all/data#334, via [#202](https://github.com/saayam-for-all/ai/pull/202)).
 
 2. S3 gets one attempt with 1 s connect and 1 s read timeouts, so an unreachable S3 costs about 1 s of the 3 s budget [code] [:184-193](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/emergency.py#L184-L193).
 
@@ -680,7 +674,7 @@ How long CloudWatch keeps these lines, and who can read them, is not set anywher
 
 **Rules for changing numbers:** official sources only; a person verifies every number; never generate numbers at request time [doc] [docs/emergency_numbers_provenance.md:9-28](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/emergency_numbers_provenance.md#L9-L28).
 
-# 6. Prompts and guardrails
+## 6. Prompts and guardrails
 
 Answer prompts are built in [code] [utils/prompts.py](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/prompts.py). Generate Answer always uses get_conversational_prompt, which combines three pieces [code] [:350-463](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/prompts.py#L350-L463):
 
@@ -698,7 +692,7 @@ category prompt body (looked up by category name, "General" if not found)
 
 - Personalise using location, gender, age and subject.
 
-## 6.1 The rules contradict each other
+### 6.1 The rules contradict each other
 
 The base rules say "Do NOT provide emergency numbers or contact information" [code] [:413-414](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/prompts.py#L413-L414). Several category bodies, which wrap those same rules in one prompt, say the opposite:
 
@@ -710,11 +704,11 @@ The base rules say "Do NOT provide emergency numbers or contact information" [co
 
 Open PR [#201](https://github.com/saayam-for-all/ai/pull/201) measured the effect. On one test case the model spent 1,453 output tokens trying to reconcile the two rules and returned nothing 3 times out of 6. An empty answer is treated as a failed attempt and moves the request on to the next model, and each switch can bill again. At 002826f the next step was a switch to Gemini; at 271a402 it is the next model in the chain, gpt-oss-120b first. This is risk **R3**.
 
-## 6.2 Most categories never reach their own prompt
+### 6.2 Most categories never reach their own prompt
 
 category_prompts has 37 keys, written in the naming of utils/categories.py (FOOD_AND_ESSENTIALS_SUPPORT). The classifier returns names from utils/predict_category_list.py (FOOD_AND_ESSENTIALS). Only **18 of the classifier's 80 category names** have a matching prompt; the other 62, including all five non-general top-level categories, silently use the General prompt. [ran] §16; independently measured in PR [#201](https://github.com/saayam-for-all/ai/pull/201). This is risk **R4**.
 
-## 6.3 Where user text enters the prompt
+### 6.3 Where user text enters the prompt
 
 | **User-controlled text** | **Where it lands** | **Protection** |
 | --- | --- | --- |
@@ -725,11 +719,11 @@ category_prompts has 37 keys, written in the naming of utils/categories.py (FOOD
 
 Blocking the system role in the history stops one injection route. Text placed inside the system prompt through subject or description is not covered by that defence.
 
-## 6.4 Unused prompt file
+### 6.4 Unused prompt file
 
 utils/prompts_no_hallucination_reviewed.py (753 lines) is not imported anywhere [ran] git grep -l prompts_no_hallucination_reviewed origin/dev -- '*.py' returns nothing. Either wire it in or delete it, so that nobody edits the wrong file. Risk **R10**.
 
-# 7. The category taxonomy
+## 7. The category taxonomy
 
 There are **two** category tables with the same numeric IDs but different names:
 
@@ -757,9 +751,9 @@ If the webapp stores the classifier's ID as req_cat_id, Generate Answer can read
 
 The classifier also reads category descriptions from [utils/categories_with_description.py](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/categories_with_description.py) (TAXONOMY) [code] [classification_service.py:33-40](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/classification_service.py#L33-L40).
 
-# 8. Data, privacy and security
+## 8. Data, privacy and security
 
-## 8.1 What leaves AWS
+### 8.1 What leaves AWS
 
 | **Data** | **Sent to** | **Services** |
 | --- | --- | --- |
@@ -771,7 +765,7 @@ The classifier also reads category descriptions from [utils/categories_with_desc
 
 The code does not say what each provider retains or how it may use this data. For a platform serving vulnerable people this needs a written decision (**Q7**).
 
-## 8.2 What is protected today
+### 8.2 What is protected today
 
 - **No user content in logs.** Generate Answer and Generate Subject log only key names [code] [lambda_function.py:332-344](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L332-L344), [:517-521](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L517-L521).
 
@@ -787,17 +781,15 @@ The code does not say what each provider retains or how it may use this data. Fo
 
 - **Static security scan.** CI runs Bandit over lambda_function.py, services and utils [code] [python-ci-cd.yml:121-126](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L121-L126).
 
-## 8.3 Gaps
+### 8.3 Gaps
 
 | **Gap** | **Evidence** | **Risk** |
 | --- | --- | --- |
-| Two paths return raw exception text: Predict Category 500 and Generate Subject 500. (A third, Emergency get_emergency_services 500, did until #229; the last evidence link shows its generic replacement.) The router's own comment says provider and driver messages can quote API keys and hosts | [code] [lambda_function.py:239-240](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L239-L240), [:553-554](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L553-L554), [services/emergency.py:925-931](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/emergency.py#L925-L931); compare [lambda_function.py:636-640](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L636-L640) | R5 |
 | Emergency response echoes client_ip and resolved_location | [code] [services/emergency.py:915-922](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/services/emergency.py#L915-L922) | R11 |
-| Authentication is not documented. All API Gateway methods are reported to have an authorizer; the aggregator's direct invoke relies on IAM | [reported] [comment](https://github.com/saayam-for-all/ai/issues/153#issuecomment-5705279534) | Q5 |
-| All responses send Access-Control-Allow-Origin: * | [code] [lambda_function.py:163-166](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L163-L166) | Q5 |
+| All responses send Access-Control-Allow-Origin: * | [code] [lambda_function.py:163-166](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L163-L166) | — |
 | Runtime dependencies are mostly unpinned (langchain, langchain-core, langchain-groq, langchain-google-genai, google-genai, boto3, aws-lambda-powertools), so each build can pick up new versions | [code] [requirements.txt](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/requirements.txt) | R9 |
 
-# 9. Error contract
+## 9. Error contract
 
 **Read this first:** for the four non-proxy services, the "status" below is statusCode **inside the response body**; the HTTP status is always 200 (§3.4). Only Emergency Contacts uses real HTTP statuses.
 
@@ -837,9 +829,9 @@ lambda_function.py line links point to [lambda_function.py](https://github.com/s
 
 - message on store failures is safe to show to the user; it is deliberately not called answer [code] [lambda_function.py:438-442](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/lambda_function.py#L438-L442).
 
-# 10. Observability, cost and latency
+## 10. Observability, cost and latency
 
-## 10.1 What the logs give you (CloudWatch)
+### 10.1 What the logs give you (CloudWatch)
 
 | **Log line** | **Emitted by** | **Use it to** | **Evidence** |
 | --- | --- | --- | --- |
@@ -860,7 +852,7 @@ Reasoning ("thinking") tokens are counted once. Raw Gemini responses report them
 
 No dashboards or alarms are defined in this repository. Whether any exist in AWS is **Q8**.
 
-## 10.2 Token cost per interaction (measured baseline)
+### 10.2 Token cost per interaction (measured baseline)
 
 From [doc] [docs/metrics/TOKEN_BASELINE.md:56-66](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/metrics/TOKEN_BASELINE.md#L56-L66):
 
@@ -882,13 +874,13 @@ From [doc] [docs/metrics/TOKEN_BASELINE.md:56-66](https://github.com/saayam-for-
 
 - **Validity today.** reasoning_effort=low has since been applied to Generate Subject and Generate Answer (#212, #213), so those two rows describe the code before that change. Generate Answer's 1.00 calls per request dates from the two-provider fallback; the chain now allows up to four. The predict_category and search_orgs rows describe code that #212, #213 and #229 did not touch, but they were not re-measured either. No updated projection is given: the repository holds no measurement of a full request after these changes.
 
-## 10.3 Latency
+### 10.3 Latency
 
 The only latency figure in the repository is "category prediction takes seven to thirteen seconds" [doc] [emergency_numbers_provenance.md:22-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/emergency_numbers_provenance.md#L22-L24). No per-service latency targets (p50/p95) are defined. Cold-start cost is not measured. Both are needed to set timeouts sensibly (Q1, Q8).
 
-# 11. Testing and CI/CD
+## 11. Testing and CI/CD
 
-## 11.1 The test suite
+### 11.1 The test suite
 
 [ran] AWS_DEFAULT_REGION=us-east-1 python -m pytest -q --cov -p no:cacheprovider at b0f99c1: **575 passed, total coverage 86%** (local run on Python 3.12.3; CI uses 3.11, and CI results are not reproduced here). The same command gave 422 passed and 85% at 271a402 and 409 passed and 84% at 002826f, so #229 added 153 tests. The test catalogue at b0f99c1 reports 575 tests across 18 files [doc] [docs/testing/TEST_CATALOGUE.md](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/testing/TEST_CATALOGUE.md). Its counting method is unchanged (the generator only gained entries for the two new files [tools/gen_test_catalogue.py:46-52](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/tools/gen_test_catalogue.py#L46-L52)), and running python tools/gen_test_catalogue.py leaves the catalogue without a diff, which is the check the deploy workflow makes [ran]. [doc] [docs/mcp_evaluation_spike.md](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/mcp_evaluation_spike.md) still quotes the older 409.
 
@@ -938,7 +930,7 @@ The earlier figures were taken on Python 3.14 and these on 3.12.3. utils/search_
 
 **Stale:** [docs/testing/COVERAGE.md](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/docs/testing/COVERAGE.md) still reports "63 tests" and 39% total. Risk R12.
 
-## 11.2 Two deploy pipelines
+### 11.2 Two deploy pipelines
 
 ![Figure 6](figures/figure-6.png)
 
@@ -948,22 +940,22 @@ The earlier figures were taken on Python 3.14 and these on 3.12.3. utils/search_
 | --- | --- | --- |
 | Triggers | push/PR to dev, manual [code] [:3-12](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/deploy_aws_lambda.yml#L3-L12) | push to test, dev, main; PR to dev, main [code] [:7-24](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L7-L24) |
 | Coverage gate | **35%** [code] [:43-46](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/deploy_aws_lambda.yml#L43-L46) | **90%** for dev/main [code] [:149-152](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L149-L152) |
-| Deploys to | The 5 functions, by ARN secrets [code] [:116-137](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/deploy_aws_lambda.yml#L116-L137) | ai-app-\<env>, with a layer [code] [:311-357](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L311-L357) |
+| Deploys to | The 5 functions, by ARN secrets [code] [:116-137](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/deploy_aws_lambda.yml#L116-L137) | One function per environment, with a layer [code] [:311-357](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L311-L357) |
 | Lint | — | flake8, continue-on-error: true [code] [:195-196](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L195-L196) |
 
-**Merging to dev deploys** (PRs run tests only). Two pipelines with different gates and targets is risk **R8**; whether ai-app-* is used is **Q3**.
+**Merging to dev deploys** (PRs run tests only). Two pipelines with different gates and targets is risk **R8**.
 
-## 11.3 Environments
+### 11.3 Environments
 
 | **Branch** | **Environment** | **Evidence** |
 | --- | --- | --- |
 | dev | Deployed by both pipelines | above |
-| test | ai-app-test via python-ci-cd.yml only | [code] [python-ci-cd.yml:290](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L290) |
-| main | ai-app-prod via python-ci-cd.yml only | [code] [:293-295](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L293-L295) |
+| test | Second pipeline only (python-ci-cd.yml) | [code] [python-ci-cd.yml:290](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L290) |
+| main | Second pipeline only (python-ci-cd.yml); main maps to prod | [code] [:293-295](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/.github/workflows/python-ci-cd.yml#L293-L295) |
 
-The application code itself always reads /dev/ SSM paths and the virginia_dev_saayam_rdbms schema by default [code] [utils/client.py:13-14](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L13-L14), [utils/request_db.py:204-205](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/request_db.py#L204-L205). How prod is configured is **Q4**.
+The application code itself reads its development configuration and database schema by default [code] [utils/client.py:13-14](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/client.py#L13-L14), [utils/request_db.py:204-205](https://github.com/saayam-for-all/ai/blob/b0f99c16fa64d3df66c76c404ef2813b354a064f/utils/request_db.py#L204-L205). How prod is configured is **Q4**.
 
-# 12. Internationalisation
+## 12. Internationalisation
 
 | **Capability** | **Status** | **Evidence** |
 | --- | --- | --- |
@@ -975,7 +967,7 @@ The application code itself always reads /dev/ SSM paths and the virginia_dev_sa
 
 Replying in the submitted language was one of the original product requirements [reported] [comment](https://github.com/saayam-for-all/ai/issues/153#issuecomment-5705279534). This is risk **R6**.
 
-# 13. How the architecture got here
+## 13. How the architecture got here
 
 | **Stage** | **Branch / PR** | **What changed** | **Still in dev?** |
 | --- | --- | --- | --- |
@@ -999,7 +991,7 @@ Replying in the submitted language was one of the original product requirements 
 
 - [#206](https://github.com/saayam-for-all/ai/pull/206): Search MVP (draft).
 
-# 14. Known issues and risk register
+## 14. Known issues and risk register
 
 Severity reflects the impact on a beneficiary, not effort.
 
@@ -1009,7 +1001,7 @@ Severity reflects the impact on a beneficiary, not effort.
 | **R2** | Search Orgs invents organizations, phones and links | A beneficiary may call a number that does not exist | [code] + [reported] §5.4 | Label as AI suggestions in the UI; ground against a real directory; validate phone and URL formats |
 | **R3** | The prompt both forbids and requires emergency numbers | Empty answers, silent model switch, extra billing on every fallback; crisis behaviour undefined | [code] §6.1 | Resolve via PR #201 after its safety review |
 | **R4** | Two taxonomies with conflicting names; 62/80 classifier categories fall back to the General prompt | Wrong prompt, wrong category name read back from the database | [ran] §6.2, §7 | Pick one source of truth; key prompts on IDs |
-| **R5** | Raw exception text returned by 3 paths | Possible leak of hosts or keys to the browser | [code] §8.3 | Use the router's pattern: log the detail, return generic text |
+| **R5** | Raw exception text returned by some endpoints (listed in §9) | Possible leak of hosts or keys to the browser | [code] §9 | Use the router's pattern: log the detail, return generic text. Tracked in an issue, not in this document |
 | **R6** | No language handling in LLM outputs | Non-English users get English answers | [ran] §12 | Add a language field and a prompt instruction; test with non-English input |
 | **R7** | Generate Subject hides provider outages as 200 | Outages invisible on status-code metrics | [code] §5.2 | Return 502 like the other services, or add a degraded flag |
 | **R8** | Two deploy pipelines with different coverage gates and targets | Confusing; possible orphan function | [code] §11.2 | Decide which pipeline is canonical |
@@ -1021,24 +1013,23 @@ Severity reflects the impact on a beneficiary, not effort.
 | **R14** | Classifier temperature 0.8 (reasoning_effort on Subject and Answer was pinned to low in #212 and #213) | Varying categories; the Subject/Answer token saving is applied but not re-measured | [code] §4.3; [doc] TOKEN_BASELINE §3.1 | Decide and record the classifier temperature; re-measure token cost |
 | **R15** | Emergency logs keep the caller's typed city, state and country, a city-level resolved area, and traceback text | Location detail in CloudWatch, which this repository does not govern | [code] §5.5 | Set retention and access for the log group (Q10); decide whether the area should be coarsened |
 
-# 15. Open questions
+## 15. Open questions
 
 Each needs someone with AWS console access or ownership of the area.
 
 | **ID** | **Question** | **Why it matters** | **How to settle it** |
 | --- | --- | --- | --- |
 | **Q1** | Is Predict Category's timeout really 3 s, when the repository says classification takes 7–13 s? What are the SDK default timeouts against these function timeouts? | Either most classifications time out, or a figure is wrong | aws lambda get-function-configuration; CloudWatch Duration and Task timed out counts |
-| **Q2** | What is the groqapi Lambda behind POST /generate_answer and POST /predict_categories? Is it legacy? | Live, authenticated routes not built from this repository | Ask the owner; check its invocation count |
-| **Q3** | Does anything call ai-app-dev / ai-app-test / ai-app-prod? | Second pipeline may maintain unused functions | Check that the functions exist and their invocation metrics |
-| **Q4** | How is prod configured when code reads /dev/ SSM paths and the virginia_dev_* schema? | Prod might use dev secrets or data | Check prod Lambda environment variables and SSM |
-| **Q5** | What authorizer protects the API (Cognito?), and which IAM role may invoke Search Orgs directly? Is Access-Control-Allow-Origin: * intended? | Integrators need it; security review | API Gateway export; Lambda resource policies |
+| **Q4** | How is production configured, given that the application code reads its development configuration and data by default? | Prod might use dev secrets or data | Check the prod function's environment variables and Parameter Store |
 | **Q6** | Which taxonomy does the database's req_cat_id use? | Determines whether R4 already misreads requests | Database team; sample rows |
 | **Q7** | What is the data-processing position for Groq and Gemini (retention, training use)? | Health, financial and location data of vulnerable people | Provider terms; organizational decision |
 | **Q8** | Do CloudWatch dashboards or alarms exist for MODEL_FAILOVER, TOKEN_USAGE, errors and duration? | Outages are otherwise found by users | CloudWatch console |
 | **Q9** | Generate Answer's 120 s timeout vs API Gateway's 29 s integration default | Anything past the API Gateway limit is cut off at HTTP | API Gateway integration timeout setting |
-| **Q10** | What retention period and read access does the Emergency Contacts log group (/aws/lambda/emergency_number_api, named in the README) have? | The logs now hold a city-level location and caller-typed place text | CloudWatch log group settings |
+| **Q10** | What retention period and read access does the Emergency Contacts function's log group have? | The logs now hold a city-level location and caller-typed place text | CloudWatch log group settings |
 
-# 16. Appendix: how to re-verify this document
+Questions that need the live AWS account were taken out of this revision and are handled with the platform owners directly. The remaining IDs are not renumbered, so references to Q1, Q4 and Q6 to Q10 stay valid.
+
+## 16. Appendix: how to re-verify this document
 
 All commands run from a checkout of saayam-for-all/ai.
 
@@ -1130,7 +1121,7 @@ The medians print as 1421.5 and 2205.5; the table above rounds them to 1,422 and
 git diff --stat 271a40216cd3469784bb462536cfc4d05ff42bd4 b0f99c16fa64d3df66c76c404ef2813b354a064f
 ```
 
-## Glossary
+### Glossary
 
 | **Term** | **Meaning** |
 | --- | --- |
