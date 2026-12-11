@@ -936,3 +936,103 @@ def test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing(capsy
     assert payload["degraded"] is True
     assert payload["total_tokens"] == 120, "the countable part was lost too"
     assert "could not serialise" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Cached prompt tokens (#277, prompt caching)
+# ---------------------------------------------------------------------------
+
+class _GroqDetails:
+    def __init__(self, cached):
+        self.cached_tokens = cached
+
+
+class _GroqCachedResponse(_GroqResponse):
+    """A raw Groq response where part of the prompt came from the cache."""
+    def __init__(self, prompt=1000, completion=20, total=1020, cached=None):
+        super().__init__(prompt, completion, total)
+        if cached is not None:
+            self.usage.prompt_tokens_details = _GroqDetails(cached)
+
+
+def _langchain_cached(cached):
+    return _LangChainMessage(usage_metadata={
+        "input_tokens": 1000, "output_tokens": 20, "total_tokens": 1020,
+        "input_token_details": {"cache_read": cached},
+    })
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_the_raw_groq_sdk():
+    assert token_usage.extract_cached_tokens(_GroqCachedResponse(cached=768)) == 768
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_the_raw_groq_sdk_as_a_dict():
+    response = _GroqCachedResponse()
+    response.usage.prompt_tokens_details = {"cached_tokens": 512}
+
+    assert token_usage.extract_cached_tokens(response) == 512
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_langchain():
+    assert token_usage.extract_cached_tokens(_langchain_cached(640)) == 640
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(None, id="none"),
+        pytest.param(_GroqResponse(), id="groq-without-details"),
+        pytest.param(_GroqCachedResponse(cached=None), id="groq-details-missing"),
+        pytest.param(_LangChainMessage(usage_metadata={"input_tokens": 5, "output_tokens": 1}),
+                     id="langchain-without-details"),
+        pytest.param(_GeminiResponse(), id="gemini"),
+        pytest.param(object(), id="unknown-shape"),
+    ],
+)
+def test_no_cache_information_means_zero(response):
+    assert token_usage.extract_cached_tokens(response) == 0
+
+
+@pytest.mark.unit
+def test_record_adds_cached_tokens_to_the_call_and_the_total():
+    accumulator = token_usage.new_accumulator()
+
+    token_usage.record(accumulator, _GroqCachedResponse(cached=768),
+                       provider="groq", model="m")
+    token_usage.record(accumulator, _langchain_cached(256),
+                       provider="groq", model="m")
+
+    assert accumulator["total_cached_tokens"] == 1024
+    assert [call["cached_tokens"] for call in accumulator["calls"]] == [768, 256]
+
+
+@pytest.mark.unit
+def test_record_without_a_cache_hit_keeps_the_exact_old_shape():
+    # predict_category returns this accumulator to the browser, so a request
+    # with no cache hit must look exactly as it did before.
+    accumulator = token_usage.new_accumulator()
+
+    token_usage.record(accumulator, _GroqResponse(100, 20, 120),
+                       provider="groq", model="m")
+
+    assert "total_cached_tokens" not in accumulator
+    assert "cached_tokens" not in accumulator["calls"][0]
+
+
+@pytest.mark.unit
+def test_log_usage_always_reports_cached_tokens(capsys):
+    hit = token_usage.new_accumulator()
+    token_usage.record(hit, _GroqCachedResponse(cached=768), provider="groq", model="m")
+    miss = token_usage.new_accumulator()
+    token_usage.record(miss, _GroqResponse(100, 20, 120), provider="groq", model="m")
+
+    token_usage.log_usage("predict_category", hit)
+    token_usage.log_usage("predict_category", miss)
+
+    lines = capsys.readouterr().out.strip().splitlines()
+    payloads = [json.loads(line[len("TOKEN_USAGE "):]) for line in lines]
+    assert [p["total_cached_tokens"] for p in payloads] == [768, 0]
