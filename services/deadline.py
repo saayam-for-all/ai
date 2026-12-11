@@ -104,9 +104,14 @@ def call(operation, timeout):
         except BaseException as error:
             outcome["error"] = error
 
+    # A thread is the only way to stop waiting that covers the name lookup,
+    # the headers and the body alike. One that is abandoned touches nothing
+    # shared, not even a cache: its late answer is dropped with ``outcome``.
     worker = threading.Thread(target=ask, name="feed-read", daemon=True)
     worker.start()
     worker.join(wait)
+    # Not is_alive(): what counts is whether the answer is complete, and the
+    # thread can finish between the wait ending and this line.
     if "answer" in outcome:
         return outcome["answer"]
     if "error" in outcome:

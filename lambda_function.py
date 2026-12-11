@@ -574,6 +574,8 @@ def disaster_check_handler(event, context):
         return _response(400, {"error": "Request body must be a JSON object"})
 
     try:
+        # A slow feed must end in this handler's own 502, not in API
+        # Gateway's 504 or a killed function.
         with deadline.limit(deadline.seconds_for(context)):
             snippet = body.get("news_snippet")
             # Empty optional text means coordinate mode, as before Part 4.

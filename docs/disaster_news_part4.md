@@ -21,12 +21,13 @@ the Part 4 extraction, magnitude field, flood type guards, and mixed-input
 validation. Both USGS and GDACS now return `FeedAnswer`; news uses its `.events`,
 `.retrieved_at` and `.stale` fields without inventing a new retrieval timestamp.
 
-#256 remains outside the shared branch. #296 was merged only into that polygon
-sub-branch. Its deadline API and targeted adapter/cache changes were reused
-from `58d60e2` without merging the polygon branch or copying its simplification
-code. `deadline.call` generalizes the same bounded-I/O worker used by its HTTP
-reader so geocoding's lazy SSM lookup obeys the request budget too. There is one
-request-deadline mechanism. Existing published history is not rewritten.
+#256 (part 8, with part 7 from #296) was merged into the shared branch first,
+and the shared branch was then merged into this one. The one request-deadline
+mechanism in `services/deadline.py` is part 7's; `deadline.call` generalizes
+its bounded-I/O worker so geocoding's lazy SSM lookup obeys the request budget
+too. News matching still decides on each event's full published `area`; the
+simplified copy from part 8 is only what goes out as `impact_zone`. Existing
+published history is not rewritten.
 
 ## Execution flow
 
@@ -247,5 +248,5 @@ flood or fire; floods are forecasts, not observed water. Published polygons are
 latest-known areas, not historical footprints or instantaneous fire fronts.
 Geocoding requires a unique candidate but cannot independently prove a single
 provider result is correct. Part 5 confidence is not a calibrated probability.
-#256 polygon improvements were not imported. No live providers, AWS deployment
+No live providers, AWS deployment
 or alert delivery have been verified by this work.
