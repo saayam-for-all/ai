@@ -41,6 +41,15 @@ class Unreachable(Exception):
     """
 
 
+class OutOfTime(Unreachable):
+    """The request ran out of time before the feed had its full time to answer.
+
+    An older answer may stand in, as for any feed that could not be reached.
+    But the feed may be perfectly well - another one may have used the time
+    up - so it is not paused, and the next request asks it again.
+    """
+
+
 class BackingOff(Exception):
     """The feed failed moments ago and is not being asked again yet."""
 
@@ -53,7 +62,8 @@ class FeedCache:
       old is used instead, marked stale. Zero means never.
     - ``retry_seconds``: after a failure the feed is not asked again for this
       long, so callers get an answer at once instead of each waiting out a
-      timeout. Paused per key.
+      timeout. Paused per key. OutOfTime is not a failure of the feed's and
+      does not pause it.
     - ``max_entries``: beyond this, the least recently used answer is dropped.
     """
 
@@ -92,7 +102,8 @@ class FeedCache:
             value = fetch()
         except Exception as e:
             unreachable = isinstance(e, Unreachable)
-            self._failed[key] = (now, unreachable)
+            if not isinstance(e, OutOfTime):
+                self._failed[key] = (now, unreachable)
             return self._stale_or_raise(key, entry, now, e, unreachable)
 
         # Stamped when the answer arrived, not when it was asked for.

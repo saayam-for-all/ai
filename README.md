@@ -577,20 +577,21 @@ Reading the fields:
   outside the modelled circle, so it covers everyone the radius includes, and
   `boundary_source` is `modelled`. For a flood it is the affected area GDACS
   publishes, and for a wildfire the area GDACS reports burned; for both,
-  `boundary_source` is `authoritative`.
+  `boundary_source` is `authoritative`. Both are sent as a smaller copy that
+  covers the whole published area and reaches at most 0.5 km beyond it (see
+  Smaller zones below).
   **`impact_zone_fallback.center` is `[latitude, longitude]`**, as in the
   issue's contract. The two orders differ.
 - **When `boundary_source` is `authoritative`, decide who is affected from
   `impact_zone`, never from `impact_zone_fallback`.** Around a published
   area the fallback circle is drawn to cover all of it, so it also covers
   places outside it, and is for display only. Alerting everyone inside it
-  would be a false alert: the recorded India flood's circle reaches 384.2 km
+  would be a false alert: the recorded India flood's circle reaches 384.3 km
   and takes in Kochi, which is 74 km from any of the flood's water.
-- **A response with a flood in it is large**, because `impact_zone` is the
-  area as GDACS publishes it: about 200 to 350 KB per flood, against a few
-  KB for an earthquake. The recorded India area is 204,712 bytes on its own.
-  A burned area is smaller, 5 to 90 KB for the fires measured. Simplifying
-  the shape is planned for part 8.
+- **A response with a flood in it is still the largest**, at about a third
+  of the size of the area GDACS publishes: the recorded India area has 11,568
+  positions as published and 3,677 as sent, about 66 KB of JSON. An
+  earthquake's zone is a few KB.
 - **`expires_at`** is `null` for a flood or wildfire GDACS still marks as
   running.
 - **`llm_cross_check`** is `null`: no model runs on the coordinate path.
@@ -811,6 +812,78 @@ and latitude. Fires add three of their own:
 these differences. The GDACS code the two share can move to one module once
 both are merged.
 
+#### Smaller zones: a simplified copy of each published area
+
+GDACS publishes a flood's affected area at 200 to 350 KB of JSON, every
+river bend in it. `impact_zone` carries a copy with far fewer positions
+instead, made by `services/area_simplification.py` when the area is fetched,
+and cached with it. The copy keeps three promises, which its tests hold it to
+on every recorded area:
+
+- **It covers the whole published area.** Nobody in the flood or fire is
+  outside `impact_zone`. Positions are only removed where the shape grows,
+  never where it would cut into the area, and holes only ever shrink.
+- **It reaches at most 0.5 km beyond the area.** That margin is the price
+  of the smaller size: someone up to 0.5 km outside the published area can
+  be inside `impact_zone`.
+- **It is still a valid area.** A change that would make an edge cross or
+  touch another, or close a ring over another ring, is not made.
+
+**Who an event reaches is still decided on the full published area**, so
+`disaster_detected` is the same as before. The advisory says when the zone
+is a copy: "drawn with fewer points, and reaches at most 0.5 km beyond it".
+The fallback circle is sized to cover the copy, so it can come out slightly
+larger than before: 384.3 km rather than 384.2 km for the recorded India
+flood.
+
+Measured on 101 live and recorded flood and burned areas in November 2026,
+the copies came to 1.07 MB against 3.26 MB, written as compact JSON. The
+recorded India area goes from 11,568 positions and 202 KB to 3,677 positions
+and 66 KB. Every position and edge midpoint of every one of those areas,
+357,878 points, is inside its copy, at 0.5, 1 and 2 km alike. Making a copy
+took at most 0.7 s, on an area of 16,050
+positions; it is made once per flood or fire update, when its area is first
+fetched.
+
+Most positions in a copy are GDACS's own. Where the outline bulges outward,
+the copy adds two corners just outside the bulge instead, written to 5
+decimal places. No edge the copy adds is longer than 20 km: GeoJSON draws
+an edge straight in longitude and latitude, while a map or a distance
+along the globe follows a slightly different line, and on a long edge the
+two drift apart. With no limit, one live flood copy had an edge of 280 km
+whose line along the globe ran 112 m inside the area.
+
+Some published rings, or parts of them, are kept exactly as they are, and
+the copy keeps clear of them:
+
+- where a ring crosses or touches itself, or passes the same position
+  twice, it splits into two loops. Either loop that runs the opposite way
+  to the ring, or has no area, as in a spike out and back, is kept, and so
+  are the two edges that cross. GDACS areas have these: 36 of 332 live
+  rings had one, none of more than 32 positions, and the main ring of the
+  recorded India area has 7, of 2 to 5 positions each. The rest of each
+  ring is still simplified; a ring where such a loop has more than 50
+  positions is kept whole;
+- a ring with no area, or a hole that does not lie inside its outline;
+- an area that crosses the antimeridian, which is sent as published.
+
+If making the copy fails, the failure is logged and the area is sent as
+published, so a bug in it never costs a detection.
+
+| Constant | Value | Where |
+| --- | --- | --- |
+| How far beyond a published area the copy may reach | 0.5 km | `services/area_simplification.py` `TOLERANCE_KM` |
+| The longest edge the copy may add | 20 km | `services/area_simplification.py` `_MAX_EDGE_KM` |
+
+**Why 0.5 km.** Clients are told to decide who is affected from
+`impact_zone`, and for this API a false alert is worse than none (#191,
+Risks 1), so the margin a copy adds is kept small. 1 km was first proposed;
+0.5 km was chosen in the review of #256. It costs some size: the 101 areas
+came to 1.07 MB at 0.5 km against 0.78 MB at 1 km, and the India area to
+66 KB against 49 KB, still under a third of the published 202 KB. Making a
+copy takes about as long at either. The 20 km edge limit costs about 1% in
+size.
+
 #### Caching: one answer per feed, shared by every caller
 
 Every feed is asked for a worldwide answer reaching back seven days, the
@@ -850,9 +923,10 @@ twice.
   the caller's window. In that minute, callers get the stale answer if one is
   allowed, or a `502` at once, instead of each waiting out an 8-second
   timeout.
-- **Memory:** up to 8 affected areas are kept. The recorded India area takes
-  about 1.5 MB once read, so about 12 MB for 8 of that size. Up to 8 burned
-  areas are kept as well; they are small, 5 to 90 KB as JSON.
+- **Memory:** up to 8 affected areas are kept, each with its smaller copy.
+  The recorded India area takes about 1.5 MB once read, and its copy about a
+  quarter of that, so about 15 MB for 8 of that size. Up to 8 burned areas
+  are kept as well; they are small, 5 to 90 KB as JSON.
 - **A failed or unreadable answer is never cached.** A cache can make an
   answer older, never wrong.
 - **Each running Lambda keeps its own cache**, and loses it on a cold start.
@@ -866,6 +940,45 @@ twice.
 
 These durations are first-pass values **awaiting review**.
 
+#### One time limit per request
+
+API Gateway gives up on a request after 29 seconds, and Lambda kills one that
+passes the function's timeout. Either way the caller gets an error that is
+not ours. So each request has one limit for all its feeds
+(`services/deadline.py`), and a slow feed ends in
+`502 DISASTER_CHECK_UNAVAILABLE`.
+
+| What | Value | Where |
+| --- | --- | --- |
+| One request, all feeds together | 20 seconds, or 1 second less than the Lambda has left, whichever is shorter | `REQUEST_SECONDS`, `RESERVE_SECONDS` |
+| One request to one feed | 8 seconds for the whole answer | `TIMEOUT_SECONDS` in each adapter |
+| Least time left for a feed to be asked at all | 0.5 seconds | `MIN_ATTEMPT_SECONDS` |
+
+- **Running out of time is never an all-clear.** A feed that did not answer
+  in time is `unavailable`, or `stale` if an earlier GDACS answer can stand
+  in. Either way, events already found are reported, and with nothing found
+  the answer is the `502`.
+- **The 8 seconds cover the whole answer**: the name lookup, the connection,
+  the headers and the body. `urlopen`'s own timeout starts again with every
+  piece that arrives. Measured against a local server sending one byte a
+  second, three feeds held a request for 120 seconds before this limit, and
+  20 seconds with it.
+- **A feed that was cut short is not paused.** The one-minute pause after a
+  failure is for a feed that had its full 8 seconds. One that did not, because
+  another feed used the time up, is asked again by the next request, which
+  also has the answers that did arrive, from the cache. So `retryable` holds
+  at once, not in a minute.
+- **A cached answer needs no time**, and is used even with none left.
+- The limit applies to anything the handler runs, so the news path (part 4)
+  and the cross-check (part 5) can read what is left with
+  `deadline.remaining()`, and can set a shorter limit of their own with
+  `deadline.limit(seconds)`. The cross-check (#254) already takes
+  `time_left` and uses the smaller of its own 12 seconds and that, so once
+  the handler passes `time_left=deadline.remaining()` the two together stay
+  inside one limit.
+
+These values are first-pass and **awaiting review**.
+
 #### Still to build
 
 The rest of [#191](https://github.com/saayam-for-all/ai/issues/191), as
@@ -874,9 +987,9 @@ tracked there. Each part is its own pull request.
 | Part | What | Notes |
 | ---: | --- | --- |
 | 4 | The news-snippet query | A first draft for earthquakes is open in #238. Follow-up: model-assisted extraction and geocoding (the issue's step (a)) for reports the fixed patterns cannot read; today those come back `unresolved` |
-| 5 | The LLM cross-check, and `unverified` | In review in #254. Wiring into `disaster_check_handler`, passing `time_left=deadline.remaining()` once part 7's deadline (#296) is in, with a contract test through `lambda_handler` for a matched and an unresolved snippet, goes in with whichever of #238 and #254 merges second |
-| 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and an overall deadline per request, so that a slow feed gives `502` rather than the gateway's `504` |
-| 8 | Polygons and corroboration | Simplifying large published areas; merging the same event reported twice; if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
+| 5 | The LLM cross-check, and `unverified` | Merged in #254 (`services/disaster_cross_check.py`), not yet called by the handler. Wiring it into `disaster_check_handler` with `time_left=deadline.remaining()`, and a contract test through `lambda_handler` for a matched and an unresolved snippet, goes in with #238 |
+| 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and **a function timeout of about 30 s**, since Lambda's default of 3 s leaves a request 2 s for every feed. The overall deadline per request is done (see One time limit per request) |
+| 8 | Polygons and corroboration | Simplifying published areas is done (see Smaller zones). Still open: merging the same event reported twice, which no feed was seen doing (no repeated ID in 196 live earthquakes, 13 Orange and Red floods or 58 fires in November 2026), so it waits for a second source per event type; and, if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
 | 9 | Hand-off to Geospatial | Volunteer and victim searches use `impact_zone` when `boundary_source` is `authoritative`, never the fallback circle |
 | 10 | Monitoring | |
 
@@ -894,17 +1007,18 @@ tracked there. Each part is its own pull request.
   affected area, measured in October 2026, and over 20 s while it was
   overloaded. With caching, only the first request in 15 minutes waits for
   it, per running Lambda. The first request after a cold start still does.
-- **The time budget behind API Gateway (part 7).** The feeds are asked one
-  after another: USGS, the flood list, the wildfire list, then the area of
-  each nearby flood or fire not yet cached. The 8-second limit applies to
-  each wait for data, not to a whole request, because that is how
-  `urlopen`'s `timeout` works, so an answer that keeps trickling in can take
-  longer. A check that waits on several of them, as the first one after a
-  cold start can, may pass API Gateway's 29-second integration timeout, and
-  the caller then gets the gateway's `504` instead of
-  `502 DISASTER_CHECK_UNAVAILABLE`. The two GDACS feeds keep separate pauses
-  after a failure, so while GDACS is down each waits out its own timeout.
-  Part 7 should give each request an overall deadline.
+- The feeds are asked one after another: USGS, the flood list and the area
+  of each nearby flood not yet cached, then the same for wildfires. A slow
+  one uses up time the others needed. The two GDACS feeds keep separate
+  pauses after a failure, so while GDACS is down each waits out its own
+  timeout.
+- The time limit covers waiting for feeds. Work on an answer that has arrived
+  is not interrupted, such as simplifying an area: up to 0.64 s each,
+  measured locally in November 2026, and longer on a small Lambda. The 9
+  seconds between the limit and API Gateway's are for that and for a cold
+  start, which API Gateway counts and the Lambda's remaining time does not.
+- A request to a feed that is given up on cannot be stopped, only ignored.
+  Its thread ends when the feed stops sending, or goes quiet for 8 seconds.
 - One answer is shared worldwide, so one event in it that cannot be read
   makes that feed unavailable for every caller, not only those near it. That
   fails safe, as a `502`, and USGS and GDACS answers are well-formed in
@@ -956,7 +1070,9 @@ example to copy for a feed that gives a point and a magnitude, and
 publishes a boundary: an event that
 carries an `area` (a GeoJSON Polygon or MultiPolygon) is matched and drawn by
 that area. `fetch_events` must raise when the feed cannot be read; an empty
-list means the feed was asked and listed nothing. Every event's `severity`
+list means the feed was asked and listed nothing. Ask the feed through
+`deadline.read`, which keeps to the request's time limit, and let its
+`feed_cache.OutOfTime` through. Every event's `severity`
 must be one of `minor`, `moderate`, `severe` or `extreme`. A feed that
 returns anything else, such as CAP's `Unknown`, is treated as unavailable.
 
@@ -1039,14 +1155,16 @@ model's, but a client must still escape it like any other user content.
 
 | File | Proves |
 | --- | --- |
-| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale; a `news_snippet` is a `501`; the body is an object on every path. |
+| `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale, and a request that runs out of time, whose retry finishes at once; a hung feed is answered before the function is killed; a `news_snippet` is a `501`; the body is an object on every path. |
 | `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation. |
 | `test_disaster_cross_check.py` | Against part 4's answer shape: an `unresolved` report is returned unchanged, still `unverified`, and costs no model call; agreement keeps the feed's grade; disagreement drops it one step and is reported; `unsure` is not disagreement; the model cannot raise a grade or add, remove or edit an event; a snippet cannot close its own data block or reach the model without a feed record; Gemini failing falls back to Groq; an unusable reply is a failed attempt; every model down keeps the detection; provider error text never reaches the response; only the first three events cost a model call; each call has a per-attempt time limit and the answer one shared time budget, after which no new call starts and the feed's grade stands; the budget shrinks to the request's `time_left` when that is shorter, and with too little left, or an unusable value, no model is called; one run over a recorded USGS answer through `check_location`. |
 | `test_usgs_earthquakes.py` | The worldwide query sent to USGS; the recorded payload becomes events with latitude and longitude the right way round; events before the window are left out; one answer is shared for a minute and never stands in once USGS is down; an unreachable feed, an unreadable answer, or an event with a NaN or out-of-range magnitude or position raises rather than returning an empty list. |
 | `test_gdacs_floods.py` | The queries sent to GDACS; the recorded India flood becomes an event with its affected area; `204` means no floods; a full page, a geometry answered for another event, a missing affected area, or an unreadable flood raises rather than returning an empty list. |
 | `test_gdacs_wildfires.py` | The queries sent to GDACS, with `polygontype=area` for the burned area; the recorded Los Angeles fires become events with their burned areas, holes filled; a fire counts while GDACS marks it as burning, and until the end of its last day; a burning fire that eased to Green is still reported at its own level, and a stopped one is not; `204` means no fires; a full page, a flood listed as a fire, geometry for another fire or update, a missing burned area, a later ring that is not inside the first, or an unreadable fire raises rather than returning an empty list; the point-in-ring test agrees with `geometry.distance_to_area_km` across the recorded outlines; errors name the fire and the request that failed; a new update of a fire never reuses the older update's area; a request made as midnight passed asks for the list once. |
+| `test_area_simplification.py` | The smaller copy of a published area, on every recorded flood and burned area: every position and edge midpoint of the area is inside it, it reaches no more than 0.5 km beyond it, no edge it adds is longer than 20 km, and no edge of it crosses or touches another unless the area's did; it keeps every polygon, ring and ring direction; a convex outline is covered from outside, a hole only shrinks, a bay is not closed over an island in it, rings side by side are not drawn across each other; a ring that crosses itself, runs out and back, or has no area is kept as it is, or only its small loops are; a corner rounding would pull inside is not used; a failure to simplify sends the area as published. |
 | `test_geometry.py` | Distance to a published area: zero inside, to the nearest edge outside, holes counted as outside, the antimeridian measured the short way, checked against the 11,568 vertices of the recorded India flood. |
-| `test_feed_cache.py` | The cache: fresh answers reused, failed ones never stored, an earlier answer standing in only inside its limit and marked stale, the pause after a failure, the clock going backwards, the size limit, and that the suite empties every cache before each test. |
+| `test_deadline.py` | The time limit: a feed that hangs while connecting or in its body is given up on after its own timeout, or sooner when the request runs out of time; a feed is not asked with no time left; one cut short is not paused and one that had its full time is; a failure reaches the request that asked, unchanged; the limit follows the Lambda's remaining time and leaves nothing behind for the next request. |
+| `test_feed_cache.py` | The cache: fresh answers reused, failed ones never stored, an earlier answer standing in only inside its limit and marked stale, the pause after a failure, no pause for a request that ran out of time, the clock going backwards, the size limit, and that the suite empties every cache before each test. |
 
 The fixtures are in `tests/fixtures/usgs/` and `tests/fixtures/gdacs/`. No
 test in the default run calls either feed.
