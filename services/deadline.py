@@ -75,33 +75,38 @@ def remaining():
 
 
 def read(request, timeout):
-    """The status and whole body of an answer, within ``timeout`` and the limit.
+    """Read an HTTP status and whole body with the existing request budget."""
+    def operation():
+        # Adapter endpoints are fixed HTTPS URLs; credentials stay in headers.
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
+            return response.status, response.read()
+    return call(operation, timeout)
 
-    Raises whatever ``urlopen`` or reading raises, TimeoutError after
-    ``timeout`` seconds, or feed_cache.OutOfTime if the limit cuts the
-    attempt shorter than that.
+
+def call(operation, timeout):
+    """Bound one I/O operation, reusing Part 7's single deadline mechanism.
+
+    The worker must only perform I/O and return a value: no cache writes.
+    Generalized from PR #296's HTTP reader so lazy SSM credential loading can
+    obey the same limit. A late result is dropped; the caller alone updates
+    caches after a successful return.
     """
     left = remaining()
     if left is not None and left < MIN_ATTEMPT_SECONDS:
         raise feed_cache.OutOfTime("no time left to ask")
     cut_short = left is not None and left < timeout
     wait = left if cut_short else timeout
-
     outcome = {}
 
     def ask():
         try:
-            # The adapters' URLs are module constants, always https.
-            with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
-                outcome["answer"] = response.status, response.read()
-        except BaseException as e:
-            # Raised again below, in the request that asked.
-            outcome["error"] = e
+            outcome["answer"] = operation()
+        except BaseException as error:
+            outcome["error"] = error
 
     # A thread is the only way to stop waiting that covers the name lookup,
     # the headers and the body alike. One that is abandoned touches nothing
     # shared, not even a cache: its late answer is dropped with ``outcome``.
-    # It ends when the feed stops sending, or goes quiet for ``timeout``.
     worker = threading.Thread(target=ask, name="feed-read", daemon=True)
     worker.start()
     worker.join(wait)

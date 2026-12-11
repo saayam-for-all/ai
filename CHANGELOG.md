@@ -10,6 +10,31 @@ team works and reviews in.
 
 ## Unreleased
 
+### Disaster Check — news processing and Part 5 integration — [#191](https://github.com/saayam-for-all/ai/issues/191), part 4
+
+**Added**
+
+- Bounded English earthquake, flood and wildfire news parsing, unique-location
+  geocoding, and matching against the existing USGS/GDACS adapters. Date-only
+  and supported relative phrases retain timezone-aware ranges; publication
+  time never supplies missing occurrence context.
+  *Observable difference:* a uniquely matched active official event returns
+  evidence and Gemini/Groq corroboration; unmatched, ambiguous or conflicting
+  reports stay `unverified` with `disaster_detected: null` and no model call.
+- One request budget for geocoding, lazy SSM loading, feeds and Part 5, using
+  the deadline API from #296. Model outages keep authoritative findings;
+  required-feed outages return retryable 502 errors without an all-clear.
+
+**Changed**
+
+- Empty, whitespace-only or null optional `news_snippet` values use the
+  coordinate path. Nonblank news mixed with coordinate fields and invalid
+  non-string snippets remain 400 errors.
+  *Observable difference:* a coordinate request with `news_snippet: ""` or
+  `news_snippet: null` checks all three feeds and does not call a model.
+- Added deterministic unified-router, provider-failure and deadline tests;
+  documented the supported grammar, time policies and deployment prerequisites.
+
 ### Disaster Check — one time limit per request — [#191](https://github.com/saayam-for-all/ai/issues/191), part 7
 
 **Added**

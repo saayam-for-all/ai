@@ -877,13 +877,13 @@ def test_a_hung_feed_is_answered_before_the_function_is_killed():
 # Requests this slice does not answer
 # -------------------------------------------------------------------------
 
-def test_a_news_snippet_is_refused_by_name_without_touching_the_feeds(feeds):
-    """The snippet path is not built; ignoring the snippet would be a guess."""
+def test_a_news_snippet_with_coordinates_is_rejected_without_touching_the_feeds(feeds):
+    """Part 4 requires one mode; neither input may be silently ignored."""
     with feeds() as urlopen:
         res = _call({"news_snippet": "Heavy flooding has submerged parts of Chennai.", **GAZIANTEP})
 
-    assert res["statusCode"] == 501
-    assert res["body"]["code"] == "NEWS_SNIPPET_NOT_SUPPORTED"
+    assert res["statusCode"] == 400
+    assert "cannot be combined" in res["body"]["error"]
     assert "disaster_detected" not in res["body"]
     assert not urlopen.called
 
@@ -931,3 +931,20 @@ def test_a_direct_invoke_where_the_event_is_the_payload(feeds, on_the_day_of_the
     with feeds(usgs=KAHRAMANMARAS):
         res = LF.lambda_handler({"service": "disaster_check", **GAZIANTEP}, None)
     assert res["body"]["disaster_detected"] is True
+
+
+@pytest.mark.parametrize("snippet", ["", " \t\n", None])
+@pytest.mark.parametrize("wrapper", [False, True])
+def test_blank_optional_news_uses_actual_coordinate_feeds_through_unified_router(feeds, snippet, wrapper):
+    payload = {"service": "disaster_check", "news_snippet": snippet, **GAZIANTEP}
+    with feeds() as http, mock.patch.object(LF, "cross_check_news_result") as cross_check:
+        response = LF.lambda_handler({"body": json.dumps(payload)} if wrapper else payload, None)
+    assert response["statusCode"] == 200
+    result = response["body"]
+    assert result["disaster_detected"] is False
+    assert result["events"] == []
+    assert result["confidence"] is None
+    assert len(result["sources_checked"]) == 3
+    assert all(source["status"] == "ok" for source in result["sources_checked"])
+    assert http.call_count == 3
+    cross_check.assert_not_called()

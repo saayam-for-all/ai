@@ -4,8 +4,8 @@ Authoritative feeds decide. Nothing in this module asks a model anything: an
 event exists here only because a feed in ``FEEDS`` listed it, and every event
 carries that feed in ``verified_by``.
 
-This is the coordinate half of the service. The news-snippet half, and the LLM
-cross-check that goes with it, are not built yet.
+This is the coordinate half of the service. News extraction/matching lives in
+disaster_news and optional corroboration in disaster_cross_check.
 """
 import math
 from datetime import timedelta, timezone
