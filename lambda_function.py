@@ -15,6 +15,7 @@ from services.disaster_check import (
     check_location,
     parse_query,
 )
+from services import disaster_metrics
 
 # -------------------------------------------------------------
 # Common Utility Helpers
@@ -559,6 +560,7 @@ def generate_subject_handler(event, context):
 
 
 # 6. Disaster Check
+@disaster_metrics.recorded
 def disaster_check_handler(event, context):
     """AWS Lambda entry point for disaster_check service - issue #191.
 
