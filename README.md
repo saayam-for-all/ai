@@ -1059,7 +1059,7 @@ tracked there. Each part is its own pull request.
 | 7 | Deployment: the API Gateway route and the Gemini key | Needs AWS access. Includes **caller rate limiting, as an API Gateway usage plan**; a shared cache, so that a cold start does not wait on every feed; and **a function timeout of about 30 s**, since Lambda's default of 3 s leaves a request 2 s for every feed. The overall deadline per request is done (see One time limit per request). The news path (#238) runs inside the same limit and passes the remaining time to part 5 |
 | 8 | Polygons and corroboration | Simplifying published areas is done (see Smaller zones). Still open: merging the same event reported twice, which no feed was seen doing (no repeated ID in 196 live earthquakes, 13 Orange and Red floods or 58 fires in November 2026), so it waits for a second source per event type; and, if GDACS is ever seen listing a fire's update before its burned area, letting the previous update's area back a detection (raised in the review of part 3) |
 | 9 | Hand-off to Geospatial | Volunteer and victim searches use `impact_zone` when `boundary_source` is `authoritative`, never the fallback circle |
-| 10 | Monitoring | |
+| 10 | Monitoring | The log line and metrics are in (see Monitoring above). Still to do, with console access: create the suggested alarms and a dashboard |
 
 #### Known limitations
 
@@ -1230,12 +1230,71 @@ disagreed or could not be checked.
 was shown untrusted input. It is bounded to 300 characters and labelled as the
 model's, but a client must still escape it like any other user content.
 
+#### Monitoring (part 10)
+
+Every disaster check request leaves **one log line**, written by
+`services/disaster_metrics.py` as a decorator on `disaster_check_handler`. The
+line is CloudWatch [Embedded Metric Format](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Specification.html):
+Lambda sends it to CloudWatch Logs as usual, and CloudWatch turns its numbers
+into metrics by itself, with no metrics code or AWS calls here. It exists for
+the reason in the onboarding's August incident: a failure that looks like an
+ordinary answer goes unnoticed until something counts it.
+
+Metrics, in the namespace `Saayam/GenAI/DisasterCheck`, by `Path` and
+`Outcome`, and by `Path` alone:
+
+| Metric | What it counts |
+|---|---|
+| `Requests` | 1 per request |
+| `DurationMs` | time in the handler, in milliseconds |
+| `FeedsUnavailable` | feeds in `sources_checked` with `status: "unavailable"` |
+| `FeedsStale` | feeds answered from an earlier list (`status: "stale"`) |
+| `CrossCheckDisagreed` | events the cross-check disagreed with (news path) |
+| `CrossCheckUnavailable` | events no model answered in time (news path) |
+
+`Path` is `coordinates`, `news_snippet` or `invalid`. `Outcome` is `detected`,
+`not_detected`, `unresolved`, `unavailable` (502), `bad_request` (400),
+`not_supported` (501), `error` (500, or the handler raised) or `other` (a
+status nobody mapped yet). Both stay low-cardinality on purpose: every
+distinct value is a separate CloudWatch metric.
+
+The line also carries, for Logs Insights only: `status_code`, `error_code`,
+`reason` (part 4's unresolved reason), `disaster_detected`, `confidence`,
+`event_count`, `event_types`, each feed's `source`, `event_types` and
+`status`, and the cross-check summary. **It never carries the request's
+coordinates, the news snippet, anything extracted from it, or any requester
+identity.** Recording never changes a response, and a failure to record is
+logged and ignored.
+
+Find the lines in Logs Insights with `filter log = "DISASTER_CHECK"`, for
+example the outcomes of the last day:
+
+```
+fields Path, Outcome
+| filter log = "DISASTER_CHECK"
+| stats count(*) by Path, Outcome
+```
+
+**Suggested alarms**, for whoever creates them with console access (part 7).
+The thresholds are first-pass and **awaiting review**:
+
+| Alarm | Condition | What it usually means |
+|---|---|---|
+| Feeds down | `Outcome=unavailable` is more than 20% of `Requests`, over 15 minutes | a feed is unreachable, or the request deadline is too short |
+| Bug | any `Outcome=error`, over 5 minutes | an exception the handler did not expect |
+| Near the gateway limit | p95 `DurationMs` above 20,000, over 15 minutes | requests are close to API Gateway's 29 s, and some will become 504s |
+| Cross-check not running | `CrossCheckUnavailable` above 50% of matched news requests, over 30 minutes | a model provider is down or retired, the Mission 3 failure |
+| Stale floods or fires | `FeedsStale` above 0 for 6 hours | GDACS has been unreachable for most of a day |
+
+A day with no `detected` is normal and is not an alarm.
+
 #### Regression tests covering this service
 
 | File | Proves |
 | --- | --- |
 | `test_disaster_check_contract.py` | Against responses recorded from USGS and GDACS: a location inside a known earthquake, flood or wildfire is detected with the feed's record in `verified_by`; Chennai, 265 km from the centre of the recorded India flood, is in it, while Kochi, 74 km from any of its water, is not; Santa Monica, inside the circle around the recorded 2025 Palisades fire but 3.9 km from burned ground, is in it at a 5 km radius but not at 3 km; a quiet location is a `false` from one call per feed, including a request made as midnight passed; any feed outage with nothing found is `502` `DISASTER_CHECK_UNAVAILABLE` with no `disaster_detected` field, and so is a quiet location while a GDACS list is only stale, and a request that runs out of time, whose retry finishes at once; a hung feed is answered before the function is killed; mixed snippet/coordinate inputs are rejected with `400`; the body is an object on every path. |
 | `test_disaster_check.py` | An epicentre beyond the caller's radius is still found when its zone reaches them; a feed that did not answer, or answered only with a stale answer, is never a `false`, while a stale answer's events are still reported; an event a feed returns that cannot be used fails that feed, named in the log; two feeds from one source are told apart in the log; `confidence` is that of the most severe event; the zone is a closed counterclockwise ring that covers the modelled circle, including across the antimeridian and at a pole; query validation. |
+| `test_disaster_metrics.py` | One monitoring line per request, through the handler and the router: an outcome for each kind of answer and the query path; valid CloudWatch EMF with low-cardinality dimensions; duration, unavailable and stale feeds, and cross-check disagreements and outages counted; no coordinates, snippet or extracted text logged; the response returned unchanged; a failure to record never breaks the request; a handler that raises is counted as an error and still raises. |
 | `test_disaster_cross_check.py` | Against part 4's answer shape: an `unresolved` report is returned unchanged, still `unverified`, and costs no model call; agreement keeps the feed's grade; disagreement drops it one step and is reported; `unsure` is not disagreement; the model cannot raise a grade or add, remove or edit an event; a snippet cannot close its own data block or reach the model without a feed record; Gemini failing falls back to Groq; an unusable reply is a failed attempt; every model down keeps the detection; provider error text never reaches the response; only the first three events cost a model call; each call has a per-attempt time limit and the answer one shared time budget, after which no new call starts and the feed's grade stands; the budget shrinks to the request's `time_left` when that is shorter, and with too little left, or an unusable value, no model is called; one run over a recorded USGS answer through `check_location`. |
 | `test_usgs_earthquakes.py` | The worldwide query sent to USGS; the recorded payload becomes events with latitude and longitude the right way round; events before the window are left out; one answer is shared for a minute and never stands in once USGS is down; an unreachable feed, an unreadable answer, or an event with a NaN or out-of-range magnitude or position raises rather than returning an empty list. |
 | `test_gdacs_floods.py` | The queries sent to GDACS; the recorded India flood becomes an event with its affected area; `204` means no floods; a full page, a geometry answered for another event, a missing affected area, or an unreadable flood raises rather than returning an empty list. |

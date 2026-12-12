@@ -36,6 +36,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
 | [`tests/test_disaster_deadline_integration.py`](../../tests/test_disaster_deadline_integration.py) | Integration | #191 | `bounded geocoding and SSM I/O` | 2 |
 | [`tests/test_disaster_geocoding.py`](../../tests/test_disaster_geocoding.py) | Unit | #191 | `services/disaster_geocoding.py` | 25 |
+| [`tests/test_disaster_metrics.py`](../../tests/test_disaster_metrics.py) | Unit | #191 | `services/disaster_metrics.py` | 40 |
 | [`tests/test_disaster_news.py`](../../tests/test_disaster_news.py) | Unit | #191 | `services/disaster_news.py extraction and USGS matching` | 55 |
 | [`tests/test_disaster_news_contract.py`](../../tests/test_disaster_news_contract.py) | Contract | #191 | `news routing and provider response contracts` | 17 |
 | [`tests/test_disaster_news_gdacs.py`](../../tests/test_disaster_news_gdacs.py) | Integration | #191 | `news matching against GDACS polygons and intervals` | 77 |
@@ -58,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **1365** |
+| | | | **Total** | **1405** |
 
 ## Every test
 
@@ -418,6 +419,40 @@ Geocoding transport, ambiguity and credential isolation.
 | `test_ssm_errors_do_not_leak_credentials` | Ssm errors do not leak credentials. |
 
 > 9 test functions expand to 25 cases through parametrisation.
+
+### `test_disaster_metrics.py`
+
+*Unit · issue #191 · 40 tests*
+
+Monitoring for the disaster check - issue #191, part 10.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_kind_of_answer_gets_its_own_outcome` | Each kind of answer gets its own outcome. |
+| `test_the_path_says_which_query_was_made` | The path says which query was made. |
+| `test_the_line_is_valid_cloudwatch_emf` | The line is valid cloudwatch emf. |
+| `test_dimensions_stay_low_cardinality` | Each distinct dimension value is a separate, billed CloudWatch metric. |
+| `test_duration_is_measured_around_the_handler` | Duration is measured around the handler. |
+| `test_unavailable_and_stale_feeds_are_counted` | Unavailable and stale feeds are counted. |
+| `test_cross_check_disagreements_and_outages_are_counted` | Cross check disagreements and outages are counted. |
+| `test_a_coordinate_answer_has_no_cross_check_counts` | A coordinate answer has no cross check counts. |
+| `test_detail_fields_are_recorded_for_logs_insights` | Detail fields are recorded for logs insights. |
+| `test_the_error_code_is_recorded` | The error code is recorded. |
+| `test_event_types_are_listed_once_each` | Event types are listed once each. |
+| `test_no_location_snippet_or_extracted_text_is_logged` | No location snippet or extracted text is logged. |
+| `test_request_coordinates_are_not_logged` | Request coordinates are not logged. |
+| `test_the_response_is_returned_unchanged` | The response is returned unchanged. |
+| `test_a_broken_record_never_breaks_the_request` | A broken record never breaks the request. |
+| `test_a_broken_print_never_breaks_the_request` | A broken print never breaks the request. |
+| `test_odd_responses_are_recorded_not_raised` | Odd responses are recorded not raised. |
+| `test_a_handler_that_raises_is_counted_as_an_error_and_still_raises` | A handler that raises is counted as an error and still raises. |
+| `test_the_decorator_keeps_the_handlers_name` | The decorator keeps the handlers name. |
+| `test_a_real_detection_leaves_one_line` | A real detection leaves one line. |
+| `test_a_real_feed_outage_is_counted_as_unavailable` | A real feed outage is counted as unavailable. |
+| `test_the_router_leaves_exactly_one_line_too` | The router leaves exactly one line too. |
+| `test_a_bad_request_is_counted` | A bad request is counted. |
+
+> 23 test functions expand to 40 cases through parametrisation.
 
 ### `test_disaster_news.py`
 
