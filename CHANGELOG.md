@@ -10,6 +10,38 @@ team works and reviews in.
 
 ## Unreleased
 
+### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **Groq's per-minute token budget is now recorded per model.** Both Groq
+  clients (`ChatGroq` and the raw `Groq` client) send through one shared
+  `httpx` client, `utils.client.groq_http_client()`, whose response hook reads
+  `x-ratelimit-remaining-tokens` and `x-ratelimit-reset-tokens` from every
+  response, `429`s included. `ChatGroq` drops those headers itself. A reading
+  is trusted only until its refill time (at most 60 seconds), and an unreadable
+  header is ignored without affecting the call. #263's timeout and no-retry
+  limits are unchanged.
+- **`run_model_chain(..., estimated_tokens=...)`** skips a model whose known
+  remaining budget is below the estimate, the same way it skips a model that
+  is cooling down after a `429`. The skip counts as rate limited, so when no
+  model can fit the request it returns `AI_BUSY` at once, with the time until
+  the first refill as `retry_after_seconds`. Without an estimate, or with an
+  unknown budget, every model is tried as before.
+- **`estimate_prompt_tokens()`**, about four characters per token and the
+  prompt only, so the estimate stays low and a model is skipped only when it
+  is clearly short. Predict Category, volunteer skills and Generate Answer
+  pass it. Generate Subject and More Organizations pick it up once they move
+  onto the shared chain.
+
+A tester can observe:
+
+- after a response shows a model nearly out of tokens, the next request logs
+  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_no_tokens remaining=N estimate=M`
+  for that model instead of calling it;
+- when every model is short, the request returns `503 AI_BUSY` with no model
+  call until the soonest refill.
+
 ### Generate Answer: Stewards and above can ask about any request · [#169](https://github.com/saayam-for-all/ai/issues/169)
 
 **Added**
@@ -149,8 +181,7 @@ A tester can observe:
 - `pytest tests/test_navbar_search.py tests/test_cognito_token.py
   tests/test_search_categories.py tests/test_crisis_words.py
   tests/test_search_store.py tests/test_search_text.py` passes;
-- 265 of the eval set's 267 scored queries land on an expected help category.
-  The 2 misses need synonyms (cooking for Diwali, diabetic meals);
+- all 267 of the eval set's scored queries land on an expected help category;
 - all 27 crisis queries in the eval set show the card, and none of the others
   do;
 - "fontaneria urgente" ranks "Fontanería urgente en casa" as an exact phrase
@@ -158,7 +189,7 @@ A tester can observe:
 - the smoke test calls `navbar_search` without a login and gets 401, and a
   forged `requestContext` naming Super Admin gets 401 too.
 
-### Navbar search ranking and the reason on each result — [#273](https://github.com/saayam-for-all/ai/issues/273)
+### Navbar search ranking and the reason on each result · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**
 
@@ -192,7 +223,7 @@ A tester can observe:
   and comes before "Winter clothes for two kids" at 70;
 - the same rows in any input order come back in the same order.
 
-### Navbar search eval set — [#273](https://github.com/saayam-for-all/ai/issues/273)
+### Navbar search eval set · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**
 
@@ -217,38 +248,6 @@ A tester can observe:
 - `pytest tests/test_navbar_search_eval_set.py` passes;
 - renumbering a category the set uses, or dropping a language file from
   `meta.json`, fails the test and names the case or language.
-
-### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
-
-**Added**
-
-- **Groq's per-minute token budget is now recorded per model.** Both Groq
-  clients (`ChatGroq` and the raw `Groq` client) send through one shared
-  `httpx` client, `utils.client.groq_http_client()`, whose response hook reads
-  `x-ratelimit-remaining-tokens` and `x-ratelimit-reset-tokens` from every
-  response, `429`s included. `ChatGroq` drops those headers itself. A reading
-  is trusted only until its refill time (at most 60 seconds), and an unreadable
-  header is ignored without affecting the call. #263's timeout and no-retry
-  limits are unchanged.
-- **`run_model_chain(..., estimated_tokens=...)`** skips a model whose known
-  remaining budget is below the estimate, the same way it skips a model that
-  is cooling down after a `429`. The skip counts as rate limited, so when no
-  model can fit the request it returns `AI_BUSY` at once, with the time until
-  the first refill as `retry_after_seconds`. Without an estimate, or with an
-  unknown budget, every model is tried as before.
-- **`estimate_prompt_tokens()`**, about four characters per token and the
-  prompt only, so the estimate stays low and a model is skipped only when it
-  is clearly short. Predict Category, volunteer skills and Generate Answer
-  pass it. Generate Subject and More Organizations pick it up once they move
-  onto the shared chain.
-
-A tester can observe:
-
-- after a response shows a model nearly out of tokens, the next request logs
-  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_no_tokens remaining=N estimate=M`
-  for that model instead of calling it;
-- when every model is short, the request returns `503 AI_BUSY` with no model
-  call until the soonest refill.
 
 ### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
