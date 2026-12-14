@@ -1,7 +1,8 @@
 """Checks the Cognito ID token the web app sends with each request (#273).
 
-The navbar search takes the caller's role from their login, so it has to know
-the login is real. It does not trust `requestContext`, because not every way in
+The navbar search, and Generate Answer when someone asks about a request that
+isn't theirs, take the caller's role from their login, so they have to know the
+login is real. They do not trust `requestContext`, because not every way in
 guarantees that API Gateway wrote it. Instead the ID token in the Authorization
 header is checked against the user pool's public keys, the same check API
 Gateway's Cognito authorizer makes. A forged token gets nothing; a real one
@@ -12,8 +13,8 @@ Set on the function:
 - SAAYAM_COGNITO_USER_POOL_ID: the user pool the web app signs in to.
 - SAAYAM_COGNITO_CLIENT_IDS: the web app's app client IDs, comma-separated.
 
-The pool's public keys are fetched on the first search and kept for the life
-of the container. A token signed with a key not seen yet causes one more
+The pool's public keys are fetched the first time they are needed and kept for
+the life of the container. A token signed with a key not seen yet causes one more
 fetch, at most every 5 minutes.
 """
 from __future__ import annotations
@@ -149,7 +150,7 @@ class CognitoVerifier:
                     keys[jwk["kid"]] = rsa.RSAPublicNumbers(e, n).public_key()
         except Exception as error:
             self._failed_at = now
-            logger.warning("search sign-in keys unavailable: error=%s", type(error).__name__)
+            logger.warning("sign-in keys unavailable: error=%s", type(error).__name__)
             raise KeysUnavailable(type(error).__name__) from None
         self._keys, self._fetched_at, self._failed_at = keys, now, None
 
@@ -208,5 +209,5 @@ def verifier_from_env(environ: Mapping[str, str] = os.environ) -> Optional[Cogni
     try:
         return CognitoVerifier(pool_id, (environ.get(CLIENT_IDS_ENV) or "").split(","))
     except ValueError as error:
-        logger.error("search sign-in settings are not valid: %s", error)
+        logger.error("sign-in settings are not valid: %s", error)
         return None

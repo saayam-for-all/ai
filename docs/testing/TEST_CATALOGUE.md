@@ -43,6 +43,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
+| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
@@ -62,7 +63,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 3 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
-| [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 54 |
+| [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 56 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
 | [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 50 |
@@ -83,7 +84,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1791** |
+| | | | **Total** | **1825** |
 
 ## Every test
 
@@ -612,6 +613,37 @@ Tests for the generate_answer endpoint - issue #169.
 
 > 47 test functions expand to 53 cases through parametrisation.
 
+### `test_generate_answer_login.py`
+
+*Contract · issue #169 · 32 tests*
+
+Generate Answer and the login: who can ask about a request that isn't theirs.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_a_steward_or_above_can_ask_about_anyones_request` | A steward or above can ask about anyones request. |
+| `test_bearer_before_the_token_is_accepted` | Bearer before the token is accepted. |
+| `test_their_follow_up_uses_the_request_too` | Without the login this answered from the conversation alone (#219). |
+| `test_they_can_leave_out_user_id` | They can leave out user id. |
+| `test_a_request_that_does_not_exist_is_still_not_found` | A request that does not exist is still not found. |
+| `test_a_database_that_fails_on_the_second_lookup_is_an_outage` | The owner lookup finds nothing, then the store goes away. |
+| `test_the_router_passes_the_login_on` | The router passes the login on. |
+| `test_other_roles_get_the_answer_they_got_before` | Other roles get the answer they got before. |
+| `test_the_people_on_the_request_are_answered_without_the_login_being_checked` | The people on the request are answered without the login being checked. |
+| `test_text_the_caller_sends_needs_neither_the_database_nor_the_login` | Text the caller sends needs neither the database nor the login. |
+| `test_a_database_that_is_down_is_reported_without_checking_the_login` | A database that is down is reported without checking the login. |
+| `test_a_call_with_no_login_is_unchanged` | How every call arrives until the API Gateway template passes the login on. |
+| `test_a_role_written_into_the_request_opens_nothing` | A role counts only inside a login that passes the check. |
+| `test_a_login_that_fails_the_check_opens_nothing` | A login that fails the check opens nothing. |
+| `test_a_changed_or_forged_login_opens_nothing` | A changed or forged login opens nothing. |
+| `test_until_the_settings_are_there_nothing_changes` | The template can go live before the two settings do. |
+| `test_unreachable_sign_in_keys_change_nothing` | Unreachable sign in keys change nothing. |
+| `test_a_broken_login_check_cannot_break_the_endpoint` | A broken login check cannot break the endpoint. |
+| `test_the_login_check_does_not_load_the_search` | The search's word lists take over a second to load. |
+| `test_the_log_names_the_role_and_nobody` | The log names the role and nobody. |
+
+> 20 test functions expand to 32 cases through parametrisation.
+
 ### `test_grounded_orgs.py`
 
 *Unit · issue #197 · 48 tests*
@@ -1116,7 +1148,7 @@ Provider key names come from settings, so the test function can use its own key 
 
 ### `test_request_db_schema.py`
 
-*Unit · issue #169 · 54 tests*
+*Unit · issue #169 · 56 tests*
 
 The SQL this service runs must match the live database - issue #169.
 
@@ -1127,6 +1159,7 @@ The SQL this service runs must match the live database - issue #169.
 | `test_the_query_reads_no_table_that_is_not_declared_here` | The complete list of another team's tables that we depend on. |
 | `test_the_request_row_is_looked_up_by_its_current_owner_columns` | `req_user_id` became `creator_id`, and this is the test that caught it. |
 | `test_the_owner_predicate_is_never_dropped` | The only thing between a caller and somebody else's help request. |
+| `test_a_request_is_read_by_its_id_alone_only_when_asked_to` | `any_owner` is for a Steward or above, whose login the handler checked. |
 | `test_parameters_are_ordered_the_way_the_statement_names_them` | req_id first, then the user id once per owner column. |
 | `test_the_table_name_can_be_corrected_without_a_release` | The DDL repository lags the live database, so this has to be operable. |
 | `test_a_renamed_table_is_a_schema_mismatch_and_not_an_outage` | The distinction that would have caught this in a day instead of thirteen. |
@@ -1134,6 +1167,7 @@ The SQL this service runs must match the live database - issue #169.
 | `test_a_database_that_is_down_is_still_a_retryable_outage` | The new branch must not swallow the case it was split out of. |
 | `test_the_connection_is_released_when_the_statement_fails` | A mismatch fires on every single call, so a leak here exhausts the pool. |
 | `test_the_live_layout_is_discovered_and_used` | The post-database#224 database: plural table, creator_id, beneficiary_id. |
+| `test_any_owner_sends_only_the_request_id` | It is keyword-only, so it can't be switched on by a stray argument. |
 | `test_a_rolled_back_database_still_works` | The exact failure of 2026-08-17 and database#224, in reverse. |
 | `test_the_plural_table_wins_when_a_migration_leaves_both` | A rename done by hand can leave a backup of the old table behind. |
 | `test_a_column_we_do_not_need_disappearing_costs_only_that_column` | `iscalamity` or `req_loc` going away must not fail the whole statement. |
@@ -1168,7 +1202,7 @@ The SQL this service runs must match the live database - issue #169.
 | `test_an_empty_parameter_is_refused` | An empty parameter is refused. |
 | `test_connection_fills_missing_settings_from_db_environment_variables` | Connection fills missing settings from db environment variables. |
 
-> 45 test functions expand to 54 cases through parametrisation.
+> 47 test functions expand to 56 cases through parametrisation.
 
 ### `test_response_contract.py`
 
