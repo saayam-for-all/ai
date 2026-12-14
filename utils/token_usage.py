@@ -193,8 +193,10 @@ def extract_cached_tokens(response) -> int:
 
     Cached tokens don't count against Groq's rate limits, so this is how we
     measure whether a prompt's fixed part is being reused. Kept apart from
-    `extract_usage` so the usage records and the `token_usage` body that
-    predict_category returns keep their exact shape. Never raises.
+    `extract_usage`, so a call with no cache hit is recorded exactly as
+    before. On a hit, `record()` adds `cached_tokens` to the call and
+    `total_cached_tokens` to the totals, and Predict Category and volunteer
+    skills return those in `body.token_usage`. Never raises.
     """
     if response is None:
         return 0
