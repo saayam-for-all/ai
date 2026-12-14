@@ -1,13 +1,11 @@
 """Checks the Cognito ID token the web app sends with each request (#273).
 
 The navbar search takes the caller's role from their login, so it has to know
-the login is real. It does not trust `requestContext`: through the methods that
-use non-proxy integration the caller's JSON is the whole event, so a caller
-could write any `requestContext` they like and route it here with
-`"service": "navbar_search"`. Instead the ID token in the Authorization header
-is checked against the user pool's public keys, the same check API Gateway's
-Cognito authorizer makes. A forged token gets nothing; a real one gets only
-its own role.
+the login is real. It does not trust `requestContext`, because not every way in
+guarantees that API Gateway wrote it. Instead the ID token in the Authorization
+header is checked against the user pool's public keys, the same check API
+Gateway's Cognito authorizer makes. A forged token gets nothing; a real one
+gets only its own role.
 
 Set on the function:
 
