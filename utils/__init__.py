@@ -17,7 +17,12 @@ from utils.client import (
     create_chat_model,
 )
 from utils.prompts import get_conversational_prompt
-from utils.model_fallback import ModelResponseError, ModelTarget, run_model_chain
+from utils.model_fallback import (
+    ModelResponseError,
+    ModelTarget,
+    estimate_prompt_tokens,
+    run_model_chain,
+)
 
 
 class ChatMessage(TypedDict):
@@ -214,6 +219,9 @@ class GroqAnswerGenerationService(AnswerGenerationServiceInterface):
                 ),
                 is_valid=lambda answer: bool(answer and answer.strip()),
                 operation="generate_answer",
+                estimated_tokens=estimate_prompt_tokens(
+                    *(m.content for m in messages if isinstance(m.content, str))
+                ),
             )
         finally:
             token_usage.log_usage(

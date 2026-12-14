@@ -27,9 +27,6 @@ from utils.model_fallback import ModelChainExhausted, _DEFAULT_MODEL_CHAIN
 
 pytestmark = pytest.mark.unit
 
-GROQ_TARGET_COUNT = sum(
-    target.provider == "groq" for target in _DEFAULT_MODEL_CHAIN
-)
 MODEL_CHAIN_LENGTH = len(_DEFAULT_MODEL_CHAIN)
 
 
@@ -259,38 +256,33 @@ def test_an_oversized_message_is_truncated_rather_than_forwarded_whole(groq):
 # The rest of the service still behaves
 # -------------------------------------------------------------------
 
-def test_a_follow_up_still_falls_back_to_gemini_when_groq_is_down(monkeypatch):
+def test_a_follow_up_still_falls_back_when_the_first_model_is_down(monkeypatch):
     """Fallback works and every model receives the same conversation history."""
 
-    groq_attempts = []
-    groq_messages = []
-    gemini = _Recorder(reply="Bring photo ID.")
+    first_model, last_model = _DEFAULT_MODEL_CHAIN[0], _DEFAULT_MODEL_CHAIN[-1]
+    down_messages = []
+    fallback = _Recorder(reply="Bring photo ID.")
 
     class _Down:
         def invoke(self, messages):
-            groq_messages.append(list(messages))
+            down_messages.append(list(messages))
             raise RuntimeError("groq is unavailable")
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            groq_attempts.append(target.model)
-            return _Down()
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        assert target.provider == "groq", "Gemini is out of the chain (#277)"
+        return fallback if target == last_model else _Down()
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
     answer = _answer(FOLLOW_UP)
 
     assert answer == "Bring photo ID."
-    assert len(groq_attempts) == GROQ_TARGET_COUNT
-    assert len(groq_messages) == GROQ_TARGET_COUNT
-    assert gemini.messages[-1].content == QUESTION
+    assert first_model != last_model
+    assert len(down_messages) == MODEL_CHAIN_LENGTH - 1
+    assert fallback.messages[-1].content == QUESTION
 
-    # Every Groq attempt should receive the same complete message history
-    # that Gemini receives.
-    assert all(messages == gemini.messages for messages in groq_messages)
+    # Every attempt receives the same complete message history.
+    assert all(messages == fallback.messages for messages in down_messages)
 
 
 def test_primary_success_does_not_invoke_fallback(groq):
@@ -302,25 +294,22 @@ def test_primary_success_does_not_invoke_fallback(groq):
 
 
 
-def test_empty_primary_answers_fall_back_to_gemini(monkeypatch):
+def test_an_empty_primary_answer_falls_back_to_the_next_model(monkeypatch):
     """An empty primary answer should trigger fallback."""
-    groq = _Recorder(reply="")
-    gemini = _Recorder(reply="A valid fallback answer.")
+    primary = _Recorder(reply="")
+    fallback = _Recorder(reply="A valid fallback answer.")
 
     def fake_create_chat_model(target, *, temperature):
-        if target.provider == "groq":
-            return groq
-        if target.provider == "gemini":
-            return gemini
-        raise ValueError(f"Unexpected provider: {target.provider}")
+        assert target.provider == "groq", "Gemini is out of the chain (#277)"
+        return primary if target == _DEFAULT_MODEL_CHAIN[0] else fallback
 
     monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
 
     answer = _answer(FOLLOW_UP)
 
     assert answer == "A valid fallback answer."
-    assert len(groq.calls) == GROQ_TARGET_COUNT
-    assert len(gemini.calls) == 1
+    assert len(primary.calls) == 1
+    assert len(fallback.calls) == 1
 
 
 
