@@ -14,14 +14,9 @@ pytestmark = pytest.mark.dataset
 
 EVAL_DIR = Path(__file__).resolve().parent.parent / "docs" / "metrics" / "navbar_search_eval" / "cases"
 
-# Misses that need a synonyms change rather than a matcher change, reported on
-# #273: "diwali" and large-group cooking have no term under 1.3.2, and
-# "diabetic meals" sits under 6.9 (Meal Support). When the synonyms cover them
-# these pass, and this list can shrink.
-KNOWN_MISSES = {
-    "cooking for 50 people at diwali",
-    "diabetic meal plan",
-}
+# Misses that need a synonyms change rather than a matcher change. Report any
+# new one on #273 and add it here until the synonyms cover it.
+KNOWN_MISSES: set = set()
 
 
 def _cases():
@@ -67,6 +62,18 @@ def test_every_scored_case_in_each_other_language_lands(language):
     cases = [c for c in SCORED if c["language"].split("-")[0] == language]
     assert cases
     assert [c["query"] for c in cases if not _passes(c)] == []
+
+
+def test_a_festival_name_does_not_outrank_the_help_asked_for():
+    """A festival listed on its own would score in full in any text that names it."""
+    for query, category in (
+        ("eid clothes", "2.2"),
+        ("ride to the mosque for eid", "6.6"),
+        ("diwali lights installation", "3.7"),
+    ):
+        assert to_help_categories(query).categories[0] == category, query
+    assert to_help_categories("diwali").categories == ["1.3.2"]
+    assert to_help_categories("eid").categories == ["1.3.2"]
 
 
 def test_question_detection_matches_every_label():

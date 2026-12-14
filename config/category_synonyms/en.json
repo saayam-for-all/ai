@@ -62,7 +62,12 @@
       "catering help",
       "cook for a party",
       "holiday meal",
-      "thanksgiving dinner"
+      "thanksgiving dinner",
+      "diwali cooking",
+      "eid cooking",
+      "christmas dinner",
+      "cooking for many people",
+      "cooking for a crowd"
     ],
     "1.3.3": [
       "meal planning",
@@ -73,7 +78,10 @@
       "diet plan",
       "healthy recipes",
       "nutritionist",
-      "dietitian"
+      "dietitian",
+      "diabetic meal plan",
+      "diabetic diet",
+      "diet plan for diabetes"
     ],
     "1.3.4": [
       "cultural cuisine",
