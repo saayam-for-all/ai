@@ -10,6 +10,39 @@ team works and reviews in.
 
 ## Unreleased
 
+### Navbar search: loads on the test function, and reads the database's current names · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Fixed**
+
+- **The search answered 500 on the test function.** The build runs on a newer
+  Linux than Lambda does, so pip packed a build of `cryptography` that can't
+  load there, and the search is the first code to import it. The build now asks
+  for packages made for Lambda. One of the 59 files it packs changes. The live
+  functions are built in AWS's own container, which already picked the right one.
+  *Observable difference:* the smoke sample "Navbar search: refuses a call
+  without a login" gets 401 instead of 500. No other service changes.
+- **The search used table names the live database no longer has.**
+  `services/search_store.py` read `request`, `req_user_id`, `request_status` and
+  `user_category`, renamed under
+  [database#73](https://github.com/saayam-for-all/database/issues/73) and
+  [database#224](https://github.com/saayam-for-all/database/issues/224), so ID
+  lookups, a person's own requests and the people results would have failed
+  there. It now asks the database which names it has, once per container, as
+  Generate Answer does, and works with either set. A person's role comes from
+  `user_category_map` where there is one, the highest if they hold several, and
+  their own requests include those created for them.
+- **Statuses go by name, not by number.** The Request service and the database
+  repo number the same statuses one apart, so a fixed number could have shown a
+  deleted request. The names now come from the database's own status table, and
+  a request whose status has no name stays hidden.
+
+**Waiting on other teams**
+
+- Database: the search functions merged in
+  [database#262](https://github.com/saayam-for-all/database/pull/262) still use
+  the old names, so they need the current ones before they can run on the live
+  database, as well as the design's scopes.
+
 ### Navbar search: the endpoint, roles from the login, help categories and crisis words · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**

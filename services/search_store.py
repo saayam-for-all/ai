@@ -16,6 +16,11 @@ ID handling (services/id_handling.py) reads request and user IDs directly. The
 partial ID scopes load the IDs a role may match, which is fine at today's
 volumes; a large database would want that match done in SQL instead.
 
+Table names are read from the database, not assumed. The live database renamed
+several in August (database#73, database#224), while the database repo and the
+Ireland scripts still use the old ones. Each container asks once which names
+exist, as utils/request_db.py does for Generate Answer, and works with either.
+
 Connections are kept between searches in a small pool, since opening one
 costs more than the 300 ms a result type gets. After a failed connection the
 store reports itself unavailable for UNAVAILABLE_SECONDS, so a database that
@@ -28,6 +33,7 @@ import os
 import re
 import threading
 import time
+from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence
 
 from services.id_handling import (
@@ -52,7 +58,33 @@ ROLE_BY_LEVEL = {1: BENEFICIARY, 2: VOLUNTEER, 3: STEWARD, 4: ADMIN, 5: SUPER_AD
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-_SQL = {
+# Renamed tables, current name first.
+_STATUS_TABLES = ("request_statuses", "request_status")
+_CATEGORY_TABLES = ("user_categories", "user_category")
+# Where a person's categories are kept; `users.user_category_id` came before it.
+_CATEGORY_MAP = "user_category_map"
+
+_COLUMNS_SQL = (
+    "SELECT table_name, column_name FROM information_schema.columns "
+    "WHERE table_schema = %s AND table_name = ANY(%s)"
+)
+
+
+@dataclass(frozen=True)
+class Names:
+    """What the database calls the things that were renamed. The defaults are
+    the live names, used when the database can't be asked."""
+
+    requests: str = "requests"
+    owner_columns: tuple = ("creator_id", "beneficiary_id")
+    statuses: str = "request_statuses"
+    categories: str = "user_categories"
+    category_map: bool = True
+    category_column: bool = False
+
+
+# These never change with the names.
+_FIXED_SQL = {
     "user_id_for_email": (
         "SELECT user_id FROM users "
         "WHERE lower(primary_email_address) = lower(%s) ORDER BY user_id LIMIT 1"
@@ -68,35 +100,103 @@ _SQL = {
     "organizations": (
         "SELECT * FROM search_organizations(%s::text, %s::int, %s::smallint, NULL::varchar[])"
     ),
-    "category_levels": "SELECT user_category_id, user_access_level FROM user_category",
-    "get_request": (
-        "SELECT r.req_id, s.req_status FROM request r "
-        "LEFT JOIN request_status s ON s.req_status_id = r.req_status_id "
-        "WHERE r.req_id = %s"
-    ),
-    "get_person": (
-        "SELECT u.user_id, uc.user_access_level FROM users u "
-        "LEFT JOIN user_category uc ON uc.user_category_id = u.user_category_id "
-        "WHERE u.user_id = %s"
-    ),
-    "own_request_ids": "SELECT req_id FROM request WHERE req_user_id = %s",
     "managed_request_ids": "SELECT request_id FROM volunteers_assigned WHERE volunteer_id = %s",
-    "all_request_ids": (
-        "SELECT r.req_id FROM request r "
-        "LEFT JOIN request_status s ON s.req_status_id = r.req_status_id "
-        "WHERE coalesce(s.req_status, '') <> 'DELETED'"
-    ),
-    "volunteer_sids": (
-        "SELECT u.user_id FROM users u "
-        "JOIN user_category uc ON uc.user_category_id = u.user_category_id "
-        "WHERE uc.user_access_level = 2"
-    ),
     "all_sids": "SELECT user_id FROM users",
 }
 
 
 class StoreUnavailable(RuntimeError):
     """The database could not be reached; the search goes on without it."""
+
+
+def _checked(name: str) -> str:
+    """Names can't be bound as parameters, so prove each is a bare identifier."""
+    if not _IDENTIFIER.match(name):
+        raise ValueError("invalid name for a SQL statement")
+    return name
+
+
+def _status_name(value: Any) -> str:
+    """A status as the rest of the search writes it, "Matching Volunteer" included."""
+    return str(value or "").strip().upper().replace(" ", "_")
+
+
+def _access_level(names: Names) -> str:
+    """The highest access level of user `u`, as a SQL expression. A person can
+    hold several categories in the map, so a Steward who also has the
+    Beneficiary one is a Steward."""
+    categories = _checked(names.categories)
+    sources = []
+    if names.category_map:
+        sources.append(
+            f"(SELECT max(c.user_access_level) FROM {_CATEGORY_MAP} m "  # nosec B608
+            f"JOIN {categories} c ON c.user_category_id = m.user_category_id "
+            "WHERE m.user_id = u.user_id)"
+        )
+    if names.category_column:
+        sources.append(
+            f"(SELECT c.user_access_level FROM {categories} c "  # nosec B608
+            "WHERE c.user_category_id = u.user_category_id)"
+        )
+    return f"coalesce({', '.join(sources)})" if sources else "NULL::int"
+
+
+def build_statements(names: Names) -> dict[str, str]:
+    """Every statement the store sends, with the database's own table names."""
+    requests = _checked(names.requests)
+    statuses = _checked(names.statuses)
+    categories = _checked(names.categories)
+    owners = ", ".join(_checked(column) for column in names.owner_columns)
+    if not owners:
+        raise ValueError("no column says who a request belongs to")
+    level = _access_level(names)
+    return {
+        **_FIXED_SQL,
+        "category_levels": f"SELECT user_category_id, user_access_level FROM {categories}",  # nosec B608
+        "status_names": f"SELECT req_status_id, req_status FROM {statuses}",  # nosec B608
+        "get_request": (
+            f"SELECT r.req_id, s.req_status FROM {requests} r "  # nosec B608
+            f"LEFT JOIN {statuses} s ON s.req_status_id = r.req_status_id "
+            "WHERE r.req_id = %s"
+        ),
+        "own_request_ids": f"SELECT req_id FROM {requests} WHERE %s IN ({owners})",  # nosec B608
+        "all_request_ids": (
+            f"SELECT r.req_id FROM {requests} r "  # nosec B608
+            f"LEFT JOIN {statuses} s ON s.req_status_id = r.req_status_id "
+            "WHERE upper(coalesce(s.req_status, '')) <> 'DELETED'"
+        ),
+        "get_person": (
+            f"SELECT u.user_id, {level} AS user_access_level FROM users u "  # nosec B608
+            "WHERE u.user_id = %s"
+        ),
+        "volunteer_sids": f"SELECT u.user_id FROM users u WHERE {level} = 2",  # nosec B608
+    }
+
+
+def discover_names(cur, schema: str) -> Names:
+    """Ask the database which of the old and new names it has.
+
+    The request table and its owner columns come from utils/request_db.py, so
+    a name pinned in its settings applies here too.
+    """
+    from utils.request_db import _introspection_enabled, resolve_schema
+
+    request = resolve_schema(cur, schema)
+    if not _introspection_enabled():
+        return Names(requests=request.table, owner_columns=tuple(request.owner_columns))
+    wanted = [*_STATUS_TABLES, *_CATEGORY_TABLES, _CATEGORY_MAP, "users"]
+    cur.execute(_COLUMNS_SQL, (schema, wanted))
+    columns: dict[str, set] = {}
+    for table, column in cur.fetchall():
+        columns.setdefault(table, set()).add(column)
+    return Names(
+        requests=request.table,
+        owner_columns=tuple(request.owner_columns),
+        statuses=next((t for t in _STATUS_TABLES if t in columns), _STATUS_TABLES[0]),
+        categories=next((t for t in _CATEGORY_TABLES if t in columns), _CATEGORY_TABLES[0]),
+        category_map=_CATEGORY_MAP in columns,
+        category_column="user_category_id" in columns.get("users", ()),
+    )
 
 
 def _default_connect():
@@ -133,7 +233,10 @@ class PostgresSearchStore:
         self._idle: list = []
         self._lock = threading.Lock()
         self._unavailable_until = 0.0
+        self._names_lock = threading.Lock()
+        self._sql: Optional[dict[str, str]] = None
         self._category_levels: Optional[dict] = None
+        self._status_names: Optional[dict] = None
 
     # ---------- connections ----------
 
@@ -177,13 +280,28 @@ class PostgresSearchStore:
         except Exception:  # nosec B110
             pass
 
+    def _statements(self, cur) -> dict[str, str]:
+        """The statements for this database, settled on the first one sent."""
+        with self._names_lock:
+            if self._sql is None:
+                try:
+                    names = discover_names(cur, self._schema)
+                except Exception as error:
+                    # The live names are the best guess. If one is wrong, only
+                    # the part of the search that reads it is left out.
+                    logger.warning("search table names not read, using the live ones: error=%s",
+                                   type(error).__name__)
+                    names = Names()
+                self._sql = build_statements(names)
+            return self._sql
+
     def _rows(self, name: str, params: Sequence[Any] = ()) -> list[dict]:
         conn = self._open()
         broken = False
         try:
             cur = conn.cursor()
             try:
-                cur.execute(_SQL[name], tuple(params))
+                cur.execute(self._statements(cur)[name], tuple(params))
                 columns = [c[0] for c in cur.description or ()]
                 return [dict(zip(columns, row)) for row in cur.fetchall()]
             finally:
@@ -212,6 +330,17 @@ class PostgresSearchStore:
             }
         return self._category_levels
 
+    def status_names(self) -> dict:
+        """{req_status_id: status name}, read once per container. The numbers
+        are the database's own: the Request service and the database repo
+        number the same statuses differently."""
+        if self._status_names is None:
+            self._status_names = {
+                row["req_status_id"]: _status_name(row["req_status"])
+                for row in self._rows("status_names")
+            }
+        return self._status_names
+
     # ---------- the three result types ----------
 
     def help_requests(self, query: str, user_id: Optional[str], access_level: int,
@@ -231,7 +360,7 @@ class PostgresSearchStore:
         rows = self._rows("get_request", (request_id,))
         if not rows:
             return None
-        return RequestRecord(id=str(rows[0]["req_id"]), status=str(rows[0]["req_status"] or ""))
+        return RequestRecord(id=str(rows[0]["req_id"]), status=_status_name(rows[0]["req_status"]))
 
     def get_person(self, sid: str) -> Optional[PersonRecord]:
         rows = self._rows("get_person", (sid,))
@@ -241,6 +370,7 @@ class PostgresSearchStore:
         return PersonRecord(sid=str(rows[0]["user_id"]), role=role)
 
     def own_request_ids(self, user_sid: str) -> set[str]:
+        """Requests the person created, or that were created for them."""
         return self._column("own_request_ids", (user_sid,)) if user_sid else set()
 
     def managed_request_ids(self, user_sid: str) -> set[str]:
