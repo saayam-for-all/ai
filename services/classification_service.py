@@ -97,8 +97,11 @@ class GroqClassificationService:
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
-                f"Description: {description}",
                 *SINGLE_CLASSIFICATION_OUTPUT,
+                # Keep the user's text last: Groq caches the matching start
+                # of a prompt, so everything above stays identical across
+                # requests and only this line changes (#277).
+                f"Description: {description}",
             ]
         )
 
@@ -129,8 +132,11 @@ class GroqClassificationService:
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
-                f"Description: {description}",
                 *RANKED_CLASSIFICATION_OUTPUT,
+                # Keep the user's text last: Groq caches the matching start
+                # of a prompt, so everything above stays identical across
+                # requests and only this line changes (#277).
+                f"Description: {description}",
             ]
         )
 

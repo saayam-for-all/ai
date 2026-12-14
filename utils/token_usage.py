@@ -168,6 +168,52 @@ def _from_groq(response) -> dict | None:
     )
 
 
+def _cached_from_langchain(response) -> int:
+    """Cached prompt tokens on a LangChain `AIMessage` (ChatGroq fills these)."""
+    metadata = getattr(response, "usage_metadata", None)
+    if not isinstance(metadata, dict):
+        return 0
+    details = metadata.get("input_token_details")
+    if not isinstance(details, dict):
+        return 0
+    return _as_int(details.get("cache_read"))
+
+
+def _cached_from_groq(response) -> int:
+    """Cached prompt tokens on a raw Groq `ChatCompletion`."""
+    usage = getattr(response, "usage", None)
+    details = getattr(usage, "prompt_tokens_details", None)
+    if isinstance(details, dict):
+        return _as_int(details.get("cached_tokens"))
+    return _as_int(getattr(details, "cached_tokens", 0))
+
+
+def extract_cached_tokens(response) -> int:
+    """Prompt tokens Groq served from its prompt cache, or 0 (#277).
+
+    Cached tokens don't count against Groq's rate limits, so this is how we
+    measure whether a prompt's fixed part is being reused. Kept apart from
+    `extract_usage` so the usage records and the `token_usage` body that
+    predict_category returns keep their exact shape. Never raises.
+    """
+    if response is None:
+        return 0
+    for extractor in (_cached_from_langchain, _cached_from_groq):
+        try:
+            cached = extractor(response)
+        except Exception:
+            logger.debug(
+                "TOKEN_USAGE: %s failed on a %s response",
+                extractor.__name__,
+                type(response).__name__,
+                exc_info=True,
+            )
+            continue
+        if cached:
+            return cached
+    return 0
+
+
 def extract_usage(response) -> dict:
     """Token counts for any response we get back from any provider.
 
@@ -216,14 +262,21 @@ def record(accumulator, response, *, provider: str, model: str, **labels) -> dic
     usage = extract_usage(response)
     if accumulator is None:
         return usage
+    # Only added when Groq actually served cached tokens, so a request with no
+    # cache hit records exactly what it did before (#277).
+    cached = extract_cached_tokens(response)
     try:
         accumulator["total_calls"] += 1
         accumulator["total_prompt_tokens"] += usage["prompt_tokens"]
         accumulator["total_completion_tokens"] += usage["completion_tokens"]
         accumulator["total_tokens"] += usage["total_tokens"]
-        accumulator["calls"].append(
-            {"provider": provider, "model": model, **labels, **usage}
-        )
+        call = {"provider": provider, "model": model, **labels, **usage}
+        if cached:
+            call["cached_tokens"] = cached
+            accumulator["total_cached_tokens"] = (
+                accumulator.get("total_cached_tokens", 0) + cached
+            )
+        accumulator["calls"].append(call)
     except (KeyError, TypeError, AttributeError):
         # A caller passed something that is not an accumulator - a bug on our
         # side, not a provider problem. Their request still succeeded, so this
@@ -253,6 +306,8 @@ def log_usage(service: str, accumulator, **context) -> None:
         payload = {
             "service": service,
             **{key: accumulator.get(key, 0) for key in TOTAL_KEYS},
+            # Always logged, so CloudWatch can chart cache hits including 0.
+            "total_cached_tokens": accumulator.get("total_cached_tokens", 0),
             "calls": accumulator.get("calls", []),
             **context,
         }
