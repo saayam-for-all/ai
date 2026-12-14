@@ -10,6 +10,49 @@ team works and reviews in.
 
 ## Unreleased
 
+### Keep the Groq SDK's HTTP defaults on the shared client — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Fixed**
+
+- `groq_http_client()` is now built from the Groq SDK's `DefaultHttpxClient`
+  instead of a plain `httpx.Client`. Passing our own client replaced the SDK's,
+  which dropped its defaults: following redirects and its connection limits.
+  The rate-limit hook and #263's timeout and retry settings are unchanged.
+
+A tester can observe: nothing in normal use. Groq calls behave as before; a
+redirect from Groq would now be followed instead of failing.
+
+### Generate Answer: Stewards and above can ask about any request · [#169](https://github.com/saayam-for-all/ai/issues/169)
+
+**Added**
+
+- **Stewards, Admins and Super Admins can use the AI chat on someone else's
+  request.** The lookup only finds a request for its creator or beneficiary, so
+  an Admin asking about anyone else's got "No request found". Their role now
+  comes from the login the web app already sends, checked the same way as for
+  the navbar search, and for those three roles the request is found by its ID.
+  The login is checked only when the lookup finds nothing, so people asking
+  about their own requests are answered exactly as before, and a login that is
+  missing, expired, changed or can't be checked gets today's answer.
+  *Observable difference:* none until the DevSecOps step below is done. After
+  that, an Admin asking about another person's request gets 200 with
+  `source: "database"` instead of 404. A Beneficiary or Volunteer still gets
+  404.
+
+**Changed**
+
+- **The code that reads a person's role from their login moved** from
+  `services/navbar_search.py` to `services/caller.py`, unchanged, so Generate
+  Answer can use it without loading the search. *Observable difference:* none.
+
+**Waiting on other teams**
+
+- DevSecOps: pass the `Authorization` header on to Generate Answer, and give
+  the function the same two sign-in settings the navbar search needs.
+- Frontend: the Steward dashboard still lists sample requests, which aren't in
+  the database, so Stewards can't use this from the web app yet. Admins and
+  Super Admins can.
+
 ### Navbar search: loads on the test function, and reads the database's current names · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Fixed**
