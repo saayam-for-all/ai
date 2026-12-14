@@ -237,14 +237,16 @@ _groq_http_client = None
 def groq_http_client():
     """The httpx client both Groq clients send through, built on first use.
 
-    The SDKs still apply their own per-request timeout and retry settings, so
-    #263's limits are unchanged.
+    Built from the Groq SDK's own `DefaultHttpxClient`, so it keeps the SDK's
+    defaults (redirects followed, connection limits) that a plain
+    `httpx.Client` would drop. The SDKs still apply their own per-request
+    timeout and retry settings, so #263's limits are unchanged.
     """
     global _groq_http_client
     if _groq_http_client is None:
-        import httpx
+        from groq import DefaultHttpxClient
 
-        _groq_http_client = httpx.Client(
+        _groq_http_client = DefaultHttpxClient(
             event_hooks={"response": [_record_groq_rate_limit]}
         )
     return _groq_http_client
