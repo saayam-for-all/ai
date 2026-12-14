@@ -10,6 +10,18 @@ team works and reviews in.
 
 ## Unreleased
 
+### Keep the Groq SDK's HTTP defaults on the shared client — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Fixed**
+
+- `groq_http_client()` is now built from the Groq SDK's `DefaultHttpxClient`
+  instead of a plain `httpx.Client`. Passing our own client replaced the SDK's,
+  which dropped its defaults: following redirects and its connection limits.
+  The rate-limit hook and #263's timeout and retry settings are unchanged.
+
+A tester can observe: nothing in normal use. Groq calls behave as before; a
+redirect from Groq would now be followed instead of failing.
+
 ### Generate Answer: Stewards and above can ask about any request · [#169](https://github.com/saayam-for-all/ai/issues/169)
 
 **Added**

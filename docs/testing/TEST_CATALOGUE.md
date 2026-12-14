@@ -81,10 +81,10 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
-| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
+| [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1825** |
+| | | | **Total** | **1826** |
 
 ## Every test
 
@@ -1632,7 +1632,7 @@ IDs and contact details are removed before navbar-search text reaches AI (issue 
 
 ### `test_token_budget.py`
 
-*Unit · issue #277 · 32 tests*
+*Unit · issue #277 · 33 tests*
 
 Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 
@@ -1649,6 +1649,7 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 | `test_a_newer_reading_replaces_the_older_one` | A newer reading replaces the older one. |
 | `test_cold_start_knows_no_budget` | Cold start knows no budget. |
 | `test_both_groq_clients_share_one_http_client_with_the_hook` | Both groq clients share one http client with the hook. |
+| `test_shared_http_client_keeps_the_groq_sdk_defaults` | Shared http client keeps the groq sdk defaults. |
 | `test_a_model_with_enough_budget_is_called` | A model with enough budget is called. |
 | `test_a_model_clearly_short_of_tokens_is_skipped` | A model clearly short of tokens is skipped. |
 | `test_a_stale_budget_never_causes_a_skip` | A stale budget never causes a skip. |
@@ -1659,7 +1660,7 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 | `test_a_cooling_model_is_skipped_before_the_token_check` | A cooling model is skipped before the token check. |
 | `test_prompt_estimate_is_on_the_low_side` | Prompt estimate is on the low side. |
 
-> 20 test functions expand to 32 cases through parametrisation.
+> 21 test functions expand to 33 cases through parametrisation.
 
 ### `test_token_usage.py`
 
