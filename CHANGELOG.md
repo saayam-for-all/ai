@@ -10,29 +10,30 @@ team works and reviews in.
 
 ## Unreleased
 
-### GenAI Cost Model — [#194](https://github.com/saayam-for-all/ai/issues/194)
+### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
 **Added**
 
-- `docs/metrics/GENAI_COST_MODEL.md` — establishes the cost, capacity, and model
-  lifecycle governance specification with verified provider rates, empirical token baselines
-  re-measured on commit `271a402`, volume projections, free-tier limits, and self-hosting economics.
-- Cost per help request established at **~$0.0046** (~$4.60 per 1,000 requests;
-  priced per provider reflecting 25% Gemini fallback on org search) and **~$0.00067**
-  (~$0.67 per 1,000 requests) on normal Groq-only operation.
-- Sustained Gemini 2.5 Flash fallback established at **~6.7× to ~6.8×** nominally, with operational
-  failover reaching 10× to 15×+ on empty-result and thinking-heavy queries.
-- Free-tier capacity cliff documented: Groq's 200k tokens/day limit yields **~41 requests/day**
-  (Gemini fallback tokens do not count against Groq's quota). Exceeding the limit silently
-  cascades traffic to Gemini at ~7× nominal cost rather than rejecting users, confirming
-  that moving to Pay-As-You-Go (< $7/month on Groq near-term) is critical prior to public launch.
-- Deprecation audit updated to 31 Oct 2026: verified active production status of `openai/gpt-oss-20b`,
-  `120b`, and `gemini-2.5-flash`; flagged heightened preview risk for `openai/gpt-oss-safeguard-20b`
-  following PR #213. Clarified that Saayam consumes Google models via the Gemini API rather than Vertex AI.
-- Self-hosting breakeven established at **~82,000 to ~565,000 requests/month** (~82k at 25% fallback,
-  ~565k on Groq-only), confirming that serverless API execution remains dramatically more economical
-  than dedicated EC2 GPU instances.
-- Standing monthly review agenda (every 30 days) and quarterly currency check process documented.
+- **`docs/metrics/GENAI_COST_MODEL.md`**: what a help request costs, what it
+  would cost at higher volumes, what the free plan covers, when self-hosting
+  would pay off, and a monthly review. Documentation only, no service changes.
+- **A full help request costs about $0.0011** ($1.09 per 1,000) at Groq's
+  December 2026 prices, or up to $0.0015 when `gpt-oss-120b` answers the two
+  services that can fall back to it. The same request cost $0.00068 at
+  October's prices.
+- **Groq's free plan covers about 19 full help requests a day.** From
+  14 December 2026 it allows 100 requests a day per model, and one help request
+  makes 5.25 model calls. Past the limit the API answers `503 AI_BUSY`.
+- **Self-hosting breaks even at about 347,000 help requests a month.**
+
+**Changed**
+
+- **The token baseline is measured again**, on `271a402` after #212 and #213.
+  A help request uses 4,850 tokens on Groq alone, down from 8,116 in the
+  September run. The live logs for 1 to 14 December average 4,834.
+- **The CloudWatch query in `TOKEN_BASELINE.md`** now pulls `service` and
+  `total_tokens` out of the log line with patterns. The `TOKEN_USAGE` prefix
+  stops CloudWatch from reading them as fields.
 
 ### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
 

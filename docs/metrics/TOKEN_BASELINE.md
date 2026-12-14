@@ -63,15 +63,22 @@ Both current models bill reasoning tokens as output. In raw `google.genai`, thin
 | `predict_category` | 2.25 | 1,172 | 253 | **1,426** | 1,426 | 526-2,167 |
 | `generate_subject` | 1.00 | 523 | 110 | **634** | 564 | 525-934 |
 | `generate_answer` | 1.00 | 528 | 101 | **628** | 619 | 573-708 |
-| **All four (Measured Mean)** | | | | **6,314** | | |
-| **All four (Groq-Only)** | | | | **4,851** | | |
+| **All four (Measured Mean)** | | | | **6,313** | | |
+| **All four (Groq-Only)** | | | | **4,850** | | |
 
 A user who files one request and opens the Organizations tab costs about
 **6,300 tokens** (~**4,850 tokens** under normal Groq-only operation without fallbacks).
 In `search_orgs`, 6 of 8 runs completed on Groq at a mean of **2,163 tokens**; 2 runs
 fell back to Gemini due to empty result lists, pulling the service mean to 3,626 tokens.
 
+The live logs for 1 to 14 December 2026 average **4,834 tokens** per help request, so
+the Groq-only figure still holds.
+
 ### What the shape of each service tells you
+
+The notes in this section and in §3 describe the September run, before #212 pinned
+the reasoning effort. In the October run, subject generation averages 110 completion
+tokens and answer generation 101.
 
 **`predict_category` is prompt-bound and call-bound.** 1,172 prompt tokens
 against 258 completion, and 2.25 calls per request - it walks the taxonomy one
@@ -186,6 +193,10 @@ things to establish first, now that the per-call provider list is in the logs:
 
 No change proposed until those numbers exist.
 
+**Update, 14 December 2026:** Google has retired `gemini-2.5-flash`, so an empty Groq
+list now ends as an error instead of a second bill. See section 5.3 of
+[`GENAI_COST_MODEL.md`](GENAI_COST_MODEL.md).
+
 ### 3.5 Short descriptions pay full prompt price
 
 For a 31-character request, `generate_subject` spends ~450 tokens of fixed
@@ -201,13 +212,13 @@ model anyway and only falls back to truncation on error.
 Targets are medians, not means, so one runaway request does not mask a
 regression. All are achievable with §3.1 and §3.2 alone.
 
-| Service | Today (median) | Target | Basis |
+| Service | October run (median) | Target | Basis |
 |---|---:|---:|---|
-| `generate_subject` | 1,241 | **700** | §3.1 measured at 666 |
-| `generate_answer` | 817 | **650** | §3.1 measured at 636 |
-| `predict_category` | 1,422 | **900** | §3.2, prompt trim at constant depth |
-| `search_orgs` | 2,206 | **1,800** | §3.3, pending frontend confirmation |
-| **Full request** | ~5,700 | **~4,050** | ~29% reduction |
+| `generate_subject` | 564 | **700** | Met since #212 |
+| `generate_answer` | 619 | **650** | Met since #212 |
+| `predict_category` | 1,426 | **900** | §3.2, prompt trim at constant depth |
+| `search_orgs` | 2,201 | **1,800** | §3.3, pending frontend confirmation |
+| **Full request** | ~4,810 | **~4,050** | ~16% reduction left |
 
 Suggested alert thresholds, for when budgeting lands: warn at 2x target on a
 single request, page on a daily mean above target.
