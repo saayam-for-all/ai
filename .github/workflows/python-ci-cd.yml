@@ -212,7 +212,13 @@
             zip -r ../lambda-code.zip .
             cd ..
 
-            python -m pip install --no-cache-dir -r requirements.txt --target dist_layer/python
+            # Lambda runs an older Linux than this runner, so ask for packages built
+            # for Lambda. Left alone, pip picks the runner's build, and cryptography's
+            # could not load there (#273). The live functions are built in AWS's own
+            # container for the same reason (deploy_aws_lambda.yml).
+            python -m pip install --no-cache-dir -r requirements.txt --target dist_layer/python \
+              --platform manylinux2014_x86_64 --implementation cp --python-version 3.11 \
+              --only-binary=:all:
 
             find dist_layer/python -type d -name "__pycache__" -exec rm -rf {} +
             find dist_layer/python -type d -name "tests" -exec rm -rf {} +
