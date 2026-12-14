@@ -39,6 +39,7 @@ FILE_META = {
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
     "test_generate_answer.py": ("#169", "generate_answer_handler"),
+    "test_generate_answer_login.py": ("#169", "generate_answer_handler, services/caller.py"),
     "test_request_db_schema.py": ("#169", "utils/request_db.py"),
     "test_answer_conversation.py": ("#183", "utils/__init__.py prompt assembly"),
     "test_import_blast_radius.py": ("#169, #171", "module-scope imports"),

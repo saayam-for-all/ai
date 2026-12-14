@@ -8,15 +8,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 import lambda_function as LF
+from services.caller import Caller, caller_from_claims, parse_groups, role_from_groups
 from services.cognito_token import KeysUnavailable, TokenError
 from services.id_handling import RateLimiter, RequestRecord, PersonRecord
-from services.navbar_search import (
-    Caller,
-    caller_from_claims,
-    parse_groups,
-    role_from_groups,
-    search,
-)
+from services.navbar_search import search
 from services.search_service import InvalidQuery
 
 pytestmark = pytest.mark.integration
@@ -461,7 +456,7 @@ def fake_store(monkeypatch):
 @pytest.fixture
 def verifier(monkeypatch):
     fake = FakeVerifier(TOKENS)
-    monkeypatch.setattr(LF, "_navbar_search_verifier", lambda: fake)
+    monkeypatch.setattr(LF, "_sign_in_verifier", lambda: fake)
     return fake
 
 
@@ -514,7 +509,7 @@ def test_a_forged_event_through_the_router_gets_nothing(fake_store, verifier):
 
 
 def test_search_is_unavailable_until_the_sign_in_check_is_set_up(fake_store, monkeypatch):
-    monkeypatch.setattr(LF, "_navbar_search_verifier", lambda: None)
+    monkeypatch.setattr(LF, "_sign_in_verifier", lambda: None)
     response = LF.navbar_search_handler(_event(), None)
     assert response["statusCode"] == 503
     assert fake_store.calls == []
@@ -528,14 +523,14 @@ def test_unreachable_sign_in_keys_give_503(fake_store, verifier):
 
 
 def test_the_sign_in_check_is_built_once_from_the_functions_settings(monkeypatch):
-    monkeypatch.setattr(LF, "_NAVBAR_SEARCH_VERIFIER", None)
+    monkeypatch.setattr(LF, "_SIGN_IN_VERIFIER", None)
     monkeypatch.setenv("SAAYAM_COGNITO_USER_POOL_ID", "aa-test-1_TestPool1")
     monkeypatch.setenv("SAAYAM_COGNITO_CLIENT_IDS", "test-client-a")
-    first = LF._navbar_search_verifier()
-    assert first is not None and LF._navbar_search_verifier() is first
-    monkeypatch.setattr(LF, "_NAVBAR_SEARCH_VERIFIER", None)
+    first = LF._sign_in_verifier()
+    assert first is not None and LF._sign_in_verifier() is first
+    monkeypatch.setattr(LF, "_SIGN_IN_VERIFIER", None)
     monkeypatch.delenv("SAAYAM_COGNITO_USER_POOL_ID")
-    assert LF._navbar_search_verifier() is None
+    assert LF._sign_in_verifier() is None
 
 
 def test_the_handler_answers_400_for_bad_text(fake_store, verifier):

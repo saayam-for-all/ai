@@ -54,8 +54,11 @@ def get_client_ip(event):
     return None
 
 
-def _lookup_request(user_id, req_id):
+def _lookup_request(user_id, req_id, any_owner=False):
     """Read a request row from Postgres, importing the driver lazily.
+
+    The row has to belong to `user_id`. `any_owner` drops that, and is only for
+    a role `_verified_staff_role` returned.
 
     utils.request_db imports psycopg2, a compiled C extension. Importing it at
     module scope meant that any psycopg2 problem - most obviously a wheel built
@@ -67,7 +70,54 @@ def _lookup_request(user_id, req_id):
     """
     from utils.request_db import get_request_full_details
 
-    return get_request_full_details(user_id, req_id)
+    return get_request_full_details(user_id, req_id, any_owner=any_owner)
+
+
+_SIGN_IN_VERIFIER = None
+
+
+def _sign_in_verifier():
+    """The sign-in check, built on first use from the function's settings,
+    or None until they are set (services/cognito_token.py)."""
+    global _SIGN_IN_VERIFIER
+    if _SIGN_IN_VERIFIER is None:
+        from services.cognito_token import verifier_from_env
+
+        _SIGN_IN_VERIFIER = verifier_from_env()
+    return _SIGN_IN_VERIFIER
+
+
+def _verified_staff_role(event):
+    """"Steward", "Admin" or "Super Admin" if the caller's login is real and says
+    so, otherwise None.
+
+    Only the ID token in the Authorization header counts, once it passes the
+    check. A role written anywhere else in the event is ignored. This can only
+    ever add access, so any problem with it means None, and the caller gets the
+    answer they would have had anyway.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.id_handling import STEWARD_AND_ABOVE
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            print("WARN: generate_answer cannot check the login, its settings are not set")
+            return None
+        try:
+            role = caller_from_claims(verifier.verify(token)).role
+        except (KeysUnavailable, TokenError) as e:
+            # These messages are our own words and never quote the token.
+            print(f"WARN: generate_answer login not accepted: {type(e).__name__}: {e}")
+            return None
+        return role if role in STEWARD_AND_ABOVE else None
+    except Exception as e:
+        print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
 
 
 # The web client posts the request object it already holds, and that object
@@ -461,6 +511,10 @@ def generate_answer_handler(event, context):
     that already holds the subject and description - the Request Details page
     does - is answered without touching Postgres. The req_id lookup fills in
     only what the caller did not send.
+
+    The lookup matches the people a request belongs to. Stewards, Admins and
+    Super Admins can also ask about anyone's request, once their login has been
+    checked.
     """
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
@@ -504,6 +558,15 @@ def generate_answer_handler(event, context):
         if not subject or not description:
             has_identifiers = bool(user_id and req_id)
             data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
+
+            # The login matters only when the request isn't the caller's own,
+            # so everyone else is answered exactly as before.
+            if req_id and (not has_identifiers or data.get("error_kind") == "not_found"):
+                staff_role = _verified_staff_role(event)
+                if staff_role:
+                    print(f"LOG: generate_answer reading any owner's request for a verified {staff_role}")
+                    has_identifiers = True
+                    data = _lookup_request(None, str(req_id), any_owner=True)
 
             if not has_identifiers:
                 if not follow_up:
@@ -700,7 +763,6 @@ def generate_subject_handler(event, context):
 
 # 6. Navbar Search (#273)
 _NAVBAR_SEARCH_STORE = None
-_NAVBAR_SEARCH_VERIFIER = None
 
 
 def _navbar_search_store():
@@ -713,17 +775,6 @@ def _navbar_search_store():
 
         _NAVBAR_SEARCH_STORE = PostgresSearchStore()
     return _NAVBAR_SEARCH_STORE
-
-
-def _navbar_search_verifier():
-    """The sign-in check, built on first use from the function's settings,
-    or None until they are set (services/cognito_token.py)."""
-    global _NAVBAR_SEARCH_VERIFIER
-    if _NAVBAR_SEARCH_VERIFIER is None:
-        from services.cognito_token import verifier_from_env
-
-        _NAVBAR_SEARCH_VERIFIER = verifier_from_env()
-    return _NAVBAR_SEARCH_VERIFIER
 
 
 def navbar_search_handler(event, context):
@@ -741,14 +792,15 @@ def navbar_search_handler(event, context):
     problem in them can only affect this route.
     """
     try:
+        from services.caller import caller_from_claims
         from services.cognito_token import KeysUnavailable, TokenError, bearer_token
-        from services.navbar_search import caller_from_claims, search
+        from services.navbar_search import search
         from services.search_service import InvalidQuery
 
         token = bearer_token(event)
         if token is None:
             return _proxy_response(401, {"error": "Sign in to search"})
-        verifier = _navbar_search_verifier()
+        verifier = _sign_in_verifier()
         if verifier is None:
             logger.error("navbar_search: the sign-in check is not set up")
             return _proxy_response(503, {"error": "Search is not available yet"})
