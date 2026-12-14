@@ -42,6 +42,7 @@ from services.crisis_words import crisis_kinds
 from services.id_handling import (
     ADMIN,
     BENEFICIARY,
+    OPEN_STATUSES,
     STEWARD,
     STEWARD_AND_ABOVE,
     SUPER_ADMIN,
@@ -65,7 +66,7 @@ from utils.predict_category_list import help_categories
 logger = logging.getLogger(__name__)
 
 # The web app's Cognito groups (src/utils/rbac.js) and the access levels
-# 1 to 5 from the user_category table.
+# 1 to 5 from the user_categories table.
 ROLE_BY_GROUP = {
     "Beneficiaries": BENEFICIARY,
     "Volunteers": VOLUNTEER,
@@ -79,13 +80,7 @@ LIMITS = {"results": 20, "suggest": 3}
 FALLBACK_BELOW = 50
 MAX_CATEGORIES = 5
 
-# request_status in the database.
-STATUS_NAMES = {
-    0: "CREATED", 1: "MATCHING_VOLUNTEER", 2: "IN_PROGRESS", 3: "RESOLVED",
-    4: "CANCELLED", 5: "DELETED", 6: "RATED_BY_REQUESTER", 7: "RATED_BY_VOLUNTEER",
-}
-OPEN_STATUS_IDS = {0, 1, 2}
-DELETED_STATUS_ID = 5
+DELETED_STATUS = "DELETED"
 VOLUNTEER_LEVEL = ACCESS_LEVEL[VOLUNTEER]
 
 _DEFAULT_LIMITER = RateLimiter()
@@ -96,6 +91,7 @@ class SearchStore(IdStore, Protocol):
 
     def user_id_for_email(self, email: str) -> Optional[str]: ...
     def category_levels(self) -> dict: ...
+    def status_names(self) -> dict: ...
     def help_requests(self, query: str, user_id: Optional[str], access_level: int,
                       limit: int) -> list[dict]: ...
     def people(self, query: str, user_id: Optional[str], access_level: int,
@@ -176,6 +172,9 @@ def _status_id(row: Mapping[str, Any]) -> Optional[int]:
 def _help_requests(store: SearchStore, user_id: Optional[str], role: str, level: int,
                    limit: int, query: str) -> list:
     rows = store.help_requests(query, user_id, level, limit)
+    if not rows:
+        return []
+    names = store.status_names()
     full_ids: Optional[set] = None  # None: the role sees every request in full
     if role not in STEWARD_AND_ABOVE:
         full_ids = set(store.own_request_ids(user_id)) if user_id else set()
@@ -183,16 +182,18 @@ def _help_requests(store: SearchStore, user_id: Optional[str], role: str, level:
             full_ids |= store.managed_request_ids(user_id)
     kept = []
     for row in rows:
-        status = _status_id(row)
-        if status == DELETED_STATUS_ID:
+        # By name, never by number: the numbers differ between the Request
+        # service and the database repo. A status with no name stays hidden.
+        status = names.get(_status_id(row))
+        if not status or status == DELETED_STATUS:
             continue
         if full_ids is None or str(row.get("req_id")) in full_ids:
             view = "full"
-        elif status in OPEN_STATUS_IDS:
+        elif status in OPEN_STATUSES:
             view = "summary"  # as in Others' Requests
         else:
             continue  # resolved or cancelled: only for the people on it
-        kept.append({**row, "_view": view})
+        kept.append({**row, "_view": view, "req_status": status})
     return kept
 
 
@@ -232,7 +233,7 @@ def _public_result(result_type: str, result: Mapping[str, Any]) -> dict:
             "category_id": row.get("req_cat_id"),
             "category": row.get("cat_name"),
             "location": row.get("req_loc"),
-            "status": STATUS_NAMES.get(_status_id(row)),
+            "status": row.get("req_status"),
             "view": row.get("_view", "summary"),
         })
     elif result_type == PEOPLE:

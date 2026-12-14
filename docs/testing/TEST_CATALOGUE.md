@@ -53,7 +53,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
-| [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 65 |
+| [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
@@ -68,7 +68,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 50 |
 | [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 54 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
-| [`tests/test_search_store.py`](../../tests/test_search_store.py) | Unit | #273 | `services/search_store.py` | 22 |
+| [`tests/test_search_store.py`](../../tests/test_search_store.py) | Unit | #273 | `services/search_store.py` | 39 |
 | [`tests/test_search_text.py`](../../tests/test_search_text.py) | Unit | #273 | `services/search_text.py` | 24 |
 | [`tests/test_session_memory_corrections.py`](../../tests/test_session_memory_corrections.py) | Integration | #197 | `services/session_memory.py corrections` | 1 |
 | [`tests/test_session_memory_privacy.py`](../../tests/test_session_memory_privacy.py) | Integration | #197 | `services/session_memory.py redaction` | 16 |
@@ -83,7 +83,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 32 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1783** |
+| | | | **Total** | **1807** |
 
 ## Every test
 
@@ -872,7 +872,7 @@ Unit contract for the shared model fallback chain (issue #193).
 
 ### `test_navbar_search.py`
 
-*Integration · issue #273 · 65 tests*
+*Integration · issue #273 · 72 tests*
 
 The navbar search (#273): roles from the login, what each role sees, IDs, fallback flags and the Lambda route. Uses an in-memory store; no database.
 
@@ -897,6 +897,9 @@ The navbar search (#273): roles from the login, what each role sees, IDs, fallba
 | `test_a_beneficiary_sees_their_own_in_full_and_others_open_as_a_summary` | A beneficiary sees their own in full and others open as a summary. |
 | `test_a_volunteer_also_sees_the_requests_they_manage_in_full` | A volunteer also sees the requests they manage in full. |
 | `test_deleted_requests_never_show` | Deleted requests never show. |
+| `test_statuses_go_by_the_databases_names_not_by_number` | The Request service counts from 1 where the database repo counts from 0. |
+| `test_a_request_whose_status_has_no_name_stays_hidden` | A request whose status has no name stays hidden. |
+| `test_help_requests_are_left_out_when_the_status_names_cannot_be_read` | Help requests are left out when the status names cannot be read. |
 | `test_stewards_and_above_see_every_request_in_full` | Stewards and above see every request in full. |
 | `test_a_volunteer_finds_other_volunteers_public_profiles_without_contact_details` | A volunteer finds other volunteers public profiles without contact details. |
 | `test_a_steward_finds_volunteers_only` | A steward finds volunteers only. |
@@ -925,7 +928,7 @@ The navbar search (#273): roles from the login, what each role sees, IDs, fallba
 | `test_the_router_sends_navbar_search_to_its_handler` | The router sends navbar search to its handler. |
 | `test_the_router_keeps_the_proxy_shape_when_routing_fails` | The router keeps the proxy shape when routing fails. |
 
-> 46 test functions expand to 65 cases through parametrisation.
+> 49 test functions expand to 72 cases through parametrisation.
 
 ### `test_navbar_search_eval_set.py`
 
@@ -1274,7 +1277,7 @@ Query cleanup and the parallel result fetch for navbar search (issue #273).
 
 ### `test_search_store.py`
 
-*Unit · issue #273 · 22 tests*
+*Unit · issue #273 · 39 tests*
 
 The navbar search's database reads (#273), against a fake connection.
 
@@ -1286,17 +1289,29 @@ The navbar search's database reads (#273), against a fake connection.
 | `test_a_connection_whose_setup_failed_is_closed` | A connection whose setup failed is closed. |
 | `test_the_three_result_types_call_the_database_teams_functions` | The three result types call the database teams functions. |
 | `test_every_statement_is_a_parameterised_read` | Every statement is a parameterised read. |
+| `test_the_live_names_are_used_when_the_database_has_them` | The live names are used when the database has them. |
+| `test_the_old_names_are_used_when_the_database_still_has_those` | The old names are used when the database still has those. |
+| `test_the_names_are_read_once_per_container` | The names are read once per container. |
+| `test_the_live_names_are_the_fallback_when_the_database_cannot_be_asked` | The live names are the fallback when the database cannot be asked. |
+| `test_a_request_table_pinned_for_generate_answer_is_pinned_here_too` | A request table pinned for generate answer is pinned here too. |
+| `test_turning_the_lookup_off_for_generate_answer_turns_it_off_here_too` | Turning the lookup off for generate answer turns it off here too. |
+| `test_a_database_without_a_request_table_still_searches_the_rest` | A database without a request table still searches the rest. |
+| `test_a_name_that_is_not_a_bare_identifier_is_refused` | A name that is not a bare identifier is refused. |
+| `test_own_requests_take_one_parameter_however_many_owner_columns_there_are` | Own requests take one parameter however many owner columns there are. |
+| `test_a_persons_level_is_the_highest_of_their_categories` | A persons level is the highest of their categories. |
+| `test_status_names_are_the_databases_own_and_read_once` | Status names are the databases own and read once. |
 | `test_connections_are_reused_between_searches` | Connections are reused between searches. |
 | `test_a_connection_whose_statement_failed_is_closed_not_reused` | A connection whose statement failed is closed not reused. |
 | `test_an_unreachable_database_is_not_retried_for_a_while` | An unreachable database is not retried for a while. |
 | `test_the_caller_is_found_by_email` | The caller is found by email. |
 | `test_a_request_record_carries_its_status_name` | A request record carries its status name. |
+| `test_a_deleted_request_is_recognised_however_the_database_writes_it` | A deleted request is recognised however the database writes it. |
 | `test_a_person_record_carries_the_role_of_their_access_level` | A person record carries the role of their access level. |
 | `test_id_scopes_read_one_column_and_skip_the_query_without_a_user` | Id scopes read one column and skip the query without a user. |
 | `test_category_levels_are_read_once` | Category levels are read once. |
 | `test_importing_the_store_does_not_import_the_database_driver` | Importing the store does not import the database driver. |
 
-> 15 test functions expand to 22 cases through parametrisation.
+> 27 test functions expand to 39 cases through parametrisation.
 
 ### `test_search_text.py`
 
