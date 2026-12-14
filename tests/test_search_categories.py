@@ -14,14 +14,9 @@ pytestmark = pytest.mark.dataset
 
 EVAL_DIR = Path(__file__).resolve().parent.parent / "docs" / "metrics" / "navbar_search_eval" / "cases"
 
-# Misses that need a synonyms change rather than a matcher change, reported on
-# #273: "diwali" and large-group cooking have no term under 1.3.2, and
-# "diabetic meals" sits under 6.9 (Meal Support). When the synonyms cover them
-# these pass, and this list can shrink.
-KNOWN_MISSES = {
-    "cooking for 50 people at diwali",
-    "diabetic meal plan",
-}
+# Misses that need a synonyms change rather than a matcher change. Report any
+# new one on #273 and add it here until the synonyms cover it.
+KNOWN_MISSES: set = set()
 
 
 def _cases():
