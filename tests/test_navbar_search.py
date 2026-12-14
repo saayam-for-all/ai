@@ -22,6 +22,9 @@ from services.search_service import InvalidQuery
 pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+# The database repo's numbers; the Request service's start one higher.
+STATUS = dict(enumerate(["CREATED", "MATCHING_VOLUNTEER", "IN_PROGRESS", "RESOLVED", "CANCELLED",
+                         "DELETED", "RATED_BY_REQUESTER", "RATED_BY_VOLUNTEER"]))
 ME = "SID-00-000-001-042"
 OTHER = "SID-00-000-001-077"
 VOLUNTEER_CATEGORY, STEWARD_CATEGORY, ADMIN_CATEGORY = 20, 30, 40
@@ -57,6 +60,7 @@ class FakeStore:
         self.records = {"REQ-00-000-001-0001": RequestRecord("REQ-00-000-001-0001", "CREATED"),
                         "REQ-00-000-001-0002": RequestRecord("REQ-00-000-001-0002", "RESOLVED")}
         self.persons = {OTHER: PersonRecord(OTHER, "Volunteer")}
+        self.statuses = STATUS
         self.__dict__.update(overrides)
 
     def _log(self, name, *args):
@@ -68,6 +72,9 @@ class FakeStore:
 
     def category_levels(self):
         return {VOLUNTEER_CATEGORY: 2, STEWARD_CATEGORY: 3, ADMIN_CATEGORY: 4}
+
+    def status_names(self):
+        return dict(self.statuses)
 
     def help_requests(self, query, user_id, level, limit):
         self._log("help_requests", query, user_id, level, limit)
@@ -263,6 +270,38 @@ def test_deleted_requests_never_show():
     for role in ("Beneficiary", "Volunteer", "Steward", "Admin", "Super Admin"):
         out, _ = _run(role)
         assert "REQ-00-000-001-0005" not in _ids(out, "help_requests"), role
+
+
+@pytest.mark.parametrize("role", ["Beneficiary", "Volunteer", "Steward", "Admin", "Super Admin"])
+def test_statuses_go_by_the_databases_names_not_by_number(role):
+    """The Request service counts from 1 where the database repo counts from 0."""
+    from_one = {number + 1: name for number, name in STATUS.items()}
+    as_usual, _ = _run(role)
+    store = FakeStore(statuses=from_one)
+    store.requests = [{**r, "req_status_id": r["req_status_id"] + 1} for r in store.requests]
+    renumbered, _ = _run(role, store=store)
+
+    def shown(out):
+        return {r["id"]: (r["status"], r["view"], r["points"]) for r in _section(out, "help_requests")["results"]}
+
+    assert shown(renumbered) == shown(as_usual)
+    assert "REQ-00-000-001-0005" not in shown(renumbered)  # deleted
+
+
+def test_a_request_whose_status_has_no_name_stays_hidden():
+    store = FakeStore(statuses={0: "CREATED", 3: ""})
+    out, _ = _run("Admin", store=store)
+    assert _ids(out, "help_requests") == ["REQ-00-000-001-0001"]
+
+
+def test_help_requests_are_left_out_when_the_status_names_cannot_be_read():
+    class NoStatuses(FakeStore):
+        def status_names(self):
+            raise RuntimeError("statement failed")
+
+    out, _ = _run("Admin", store=NoStatuses())
+    assert out["skipped"] == ["help_requests"]
+    assert _ids(out, "help_requests") == [] and _ids(out, "organizations") == ["ORG-1"]
 
 
 def test_stewards_and_above_see_every_request_in_full():
