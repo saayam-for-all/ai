@@ -64,6 +64,18 @@ def test_every_scored_case_in_each_other_language_lands(language):
     assert [c["query"] for c in cases if not _passes(c)] == []
 
 
+def test_a_festival_name_does_not_outrank_the_help_asked_for():
+    """A festival listed on its own would score in full in any text that names it."""
+    for query, category in (
+        ("eid clothes", "2.2"),
+        ("ride to the mosque for eid", "6.6"),
+        ("diwali lights installation", "3.7"),
+    ):
+        assert to_help_categories(query).categories[0] == category, query
+    assert to_help_categories("diwali").categories == ["1.3.2"]
+    assert to_help_categories("eid").categories == ["1.3.2"]
+
+
 def test_question_detection_matches_every_label():
     wrong = [
         c["query"] for c in CASES

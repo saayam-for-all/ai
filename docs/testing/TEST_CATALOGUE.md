@@ -66,7 +66,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 56 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
-| [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 50 |
+| [`tests/test_search_categories.py`](../../tests/test_search_categories.py) | Dataset | #273 | `services/search_categories.py` | 51 |
 | [`tests/test_search_ranking.py`](../../tests/test_search_ranking.py) | Unit | #273 | `services/search_ranking.py` | 54 |
 | [`tests/test_search_service.py`](../../tests/test_search_service.py) | Unit | #273 | `services/search_service.py` | 33 |
 | [`tests/test_search_store.py`](../../tests/test_search_store.py) | Unit | #273 | `services/search_store.py` | 39 |
@@ -84,7 +84,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1826** |
+| | | | **Total** | **1827** |
 
 ## Every test
 
@@ -1254,7 +1254,7 @@ Router-level regression tests - issue #171.
 
 ### `test_search_categories.py`
 
-*Dataset · issue #273 · 50 tests*
+*Dataset · issue #273 · 51 tests*
 
 Help categories from navbar search text (#273, design step 5), scored against Kashish's eval set in docs/metrics/navbar_search_eval/.
 
@@ -1263,6 +1263,7 @@ Help categories from navbar search text (#273, design step 5), scored against Ka
 | `test_the_eval_set_is_loaded` | The eval set is loaded. |
 | `test_only_the_known_synonyms_gaps_miss` | Only the known synonyms gaps miss. |
 | `test_every_scored_case_in_each_other_language_lands` | Every scored case in each other language lands. |
+| `test_a_festival_name_does_not_outrank_the_help_asked_for` | A festival listed on its own would score in full in any text that names it. |
 | `test_question_detection_matches_every_label` | Question detection matches every label. |
 | `test_the_designs_worked_example` | The designs worked example. |
 | `test_tie_rules` | Tie rules. |
@@ -1278,7 +1279,7 @@ Help categories from navbar search text (#273, design step 5), scored against Ka
 | `test_questions` | Questions. |
 | `test_the_synonyms_are_read_on_first_use_not_at_import` | The synonyms are read on first use not at import. |
 
-> 17 test functions expand to 50 cases through parametrisation.
+> 18 test functions expand to 51 cases through parametrisation.
 
 ### `test_search_ranking.py`
 
