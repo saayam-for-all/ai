@@ -180,6 +180,17 @@ def test_both_groq_clients_share_one_http_client_with_the_hook():
     assert client_module._record_groq_rate_limit in shared.event_hooks["response"]
 
 
+def test_shared_http_client_keeps_the_groq_sdk_defaults():
+    # Passing our own client replaces the SDK's, so it must keep what the SDK
+    # would have set: following redirects and its connection limits.
+    import groq
+
+    shared = client_module.groq_http_client()
+
+    assert isinstance(shared, groq.DefaultHttpxClient)
+    assert shared.follow_redirects is True
+
+
 # --- Skipping a model that can't fit the request (run_model_chain) ----------
 
 from utils.model_fallback import (  # noqa: E402
