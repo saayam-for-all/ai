@@ -73,7 +73,7 @@ Tokens are measured against live model calls in `docs/metrics/token_baseline.jso
 
 ## 3. Provider Rates & Fallback Architecture
 
-*Rates checked on 14 December 2026 against the Groq prices listed by [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b) and [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json). Groq's own pages: [gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b), [gpt-oss-120b](https://console.groq.com/docs/model/openai/gpt-oss-120b).*
+*Rates checked on 14 December 2026 on Groq's own model pages: [gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b) lists $0.17 input, $0.09 cached input and $0.36 output, and [gpt-oss-120b](https://console.groq.com/docs/model/openai/gpt-oss-120b) lists $0.33, $0.17 and $0.71, all per 1M tokens. [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b) and [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) list the same Groq prices.*
 
 ### Rate Table
 
@@ -84,14 +84,14 @@ Tokens are measured against live model calls in `docs/metrics/token_baseline.jso
 | **Groq** | `openai/gpt-oss-safeguard-20b`| Not used since PR #328 (Preview model) | $0.17 | $0.36 | $0.075 / $0.30 |
 | **Google Gemini** | `gemini-2.5-flash` | Retired on 1 December 2026 | $0.30 | $2.50 | $0.30 / $2.50 |
 
-**Groq's free plan**, per model and per organization:
+**Groq's free plan**, per model and per organization, as shown on the Free Plan Limits tab of Groq's [rate limits page](https://console.groq.com/docs/rate-limits) on 14 December 2026:
 
 | Limit | Until 13 December 2026 | From 14 December 2026 |
 | :--- | :---: | :---: |
 | Requests a minute | 30 | **10** |
 | Requests a day | 1,000 | **100** |
-| Tokens a minute | 8,000 | Not in Groq's notice |
-| Tokens a day | 200,000 | Not in Groq's notice |
+| Tokens a minute | 8,000 | 8,000 |
+| Tokens a day | 200,000 | 200,000 |
 
 *Note on Groq Prompt Caching:* Groq reuses the matching start of a prompt automatically, in blocks of 512 tokens, at about half the input price ($0.09/M on GPT-OSS 20B). Cached tokens do not count against rate limits.
 
@@ -176,7 +176,7 @@ The fallback column is the upper end: `gpt-oss-120b` answers every Predict Categ
 * `generate_answer` supports multi-turn follow-ups bounded by `MAX_HISTORY_MESSAGES = 20` and `MAX_MESSAGE_CHARS = 4000` (`utils/__init__.py`).
 * **Typical turn:** 5 short messages ≈ 666 prompt tokens (about $0.0001).
 * **Worst-case turn:** 20 × 4,000 characters ≈ **16,781 prompt tokens** (about $0.0029).
-* **Operational Consequence:** A single worst-case turn is larger than the 8,000 tokens a minute that Groq's free plan allowed per model, so neither Groq model can take it. There is no Gemini step to catch it any more, so the turn fails instead. Tighter bounds are in review in [#352](https://github.com/saayam-for-all/ai/pull/352).
+* **Operational Consequence:** A single worst-case turn is larger than the 8,000 tokens a minute that Groq's free plan allows per model, so neither Groq model can take it. There is no Gemini step to catch it any more, so the turn fails instead. Tighter bounds are in review in [#352](https://github.com/saayam-for-all/ai/pull/352).
 
 ### 5.3 Empty Results in `search_orgs`
 * `utils/search_orgs.py` moves to its second provider not only on an outage, but whenever Groq returns zero organizations. In the October run, 2 of 8 cases did, and Gemini answered them.
@@ -302,7 +302,7 @@ The following optimization candidates are tracked. Reference the companion wiki 
 | **Trim Organization Description Fields** | Reduces 20 to 40% of `search_orgs` completion tokens | **Unmeasured** | Requires cross-team alignment on the `ORGANIZATION_FIELDS` contract (#170). |
 | **Tighten `MAX_MESSAGE_CHARS` / History Limits** | Keeps a single follow-up turn within Groq's per-minute token limit | **In review (#352)** | Enforced today in `_normalize_history()` (`utils/__init__.py`) at 20 messages of 4,000 characters. #352 proposes 12 messages of 2,000, and 6,000 characters in total. |
 | **Deterministic Pre-Routing Expansion** | Cuts 2 to 3 model calls down to 1 call | **Unmeasured** | Measured on `elderly-medium` (1 call, 526 tokens). Can expand to other unambiguous domain terms. It also stretches the free plan, which now counts requests. |
-| **Groq Prompt Caching** | About half price on cached input, and cached tokens do not count against rate limits | **Measured; in review for `dev` (#354)** | With the fixed text first, 2 of 5 More Organizations calls reused 1,024 tokens each. Predict Category already does on 2 of 8 calls, so its prompt stays as it is. |
+| **Groq Prompt Caching** | About half price on cached input, and cached tokens do not count against rate limits | **Implemented on `dev` (#354)** | With the fixed text first, 2 of 5 More Organizations calls reused 1,024 tokens each. Predict Category already does on 2 of 8 calls, so its prompt stays as it is. |
 
 ---
 
