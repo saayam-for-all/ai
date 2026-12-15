@@ -1,0 +1,12 @@
+flowchart LR
+  push["push / merge to dev"]
+  subgraph d["deploy_aws_lambda.yml"]
+    direction TB
+    d1["pytest + coverage ≥ 35%<br/>+ catalogue drift check"] --> d2["build zip in<br/>sam/build-python3.11"] --> d3["deploy same zip to<br/>5 functions (matrix)"]
+  end
+  subgraph p["python-ci-cd.yml"]
+    direction TB
+    p1["Bandit, pytest<br/>coverage ≥ 90% on dev/main,<br/>flake8 (non-blocking)"] --> p2["publish layer +<br/>create or update one<br/>function per environment"]
+  end
+  push --> d
+  push --> p
