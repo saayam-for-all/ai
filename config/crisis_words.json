@@ -1,0 +1,292 @@
+{
+  "about": "Phrases that put the Emergency Contacts card on top of navbar search results (#273, design step 3). Matched as whole words on folded text (services/search_text.py), before any spelling fix, so misspellings, romanized forms and both genders are listed. Chinese matches anywhere in the text. The search still runs. Needs an expert review and a native speaker per language before launch.",
+  "review": {
+    "expert": "pending",
+    "native": "pending"
+  },
+  "kinds": ["self_harm", "danger", "medical", "disaster"],
+  "phrases": {
+    "en": {
+      "self_harm": [
+        "end my life", "ending my life", "end it all", "take my own life", "take my life",
+        "kill myself", "kil myself", "kill my self", "killing myself", "suicide", "suicidal",
+        "sucide", "suicde", "suiside", "want to die", "wanna die", "want to be dead",
+        "better off dead", "don't want to live", "do not want to live", "don't want to be alive",
+        "no reason to live", "hurt myself", "hurting myself", "harm myself", "harming myself",
+        "self harm", "selfharm", "cut myself", "cutting myself", "overdose", "overdosed"
+      ],
+      "danger": [
+        "breaking into my", "breaking into our", "broke into my", "broke into our",
+        "break in", "breaking in", "intruder", "someone is in my house", "hitting me",
+        "beating me", "abusing me", "attacking me", "attacked me", "being attacked",
+        "threatening to kill", "threatened to kill", "has a gun", "has a knife",
+        "kidnapped", "kidnapping", "domestic violence", "i am in danger", "i'm in danger",
+        "we are in danger", "in immediate danger", "someone is following me", "not safe at home"
+      ],
+      "medical": [
+        "not breathing", "stopped breathing", "can't breathe", "cannot breathe", "can not breathe",
+        "can't breath", "chest pain", "heart attack", "having a stroke", "collapsed",
+        "unconscious", "passed out", "not responding", "unresponsive", "seizure",
+        "bleeding heavily", "heavy bleeding", "won't stop bleeding", "severe bleeding",
+        "choking", "poisoned", "swallowed poison", "severe allergic reaction", "anaphylaxis"
+      ],
+      "disaster": [
+        "on fire", "house fire", "building fire", "wildfire", "forest fire", "flood water",
+        "water is coming in", "water is coming into", "water coming into", "flash flood",
+        "flooding", "earthquake", "tsunami", "tornado", "hurricane", "trapped", "gas leak",
+        "smell gas", "building collapsed", "landslide", "mudslide"
+      ]
+    },
+    "es": {
+      "self_harm": [
+        "quitarme la vida", "suicidarme", "suicidio", "suicidar", "matarme", "quiero morir",
+        "quiero morirme", "no quiero vivir", "acabar con mi vida", "terminar con mi vida",
+        "hacerme daño", "autolesión", "cortarme"
+      ],
+      "danger": [
+        "me está pegando", "me pega", "me golpea", "me está golpeando", "violencia doméstica",
+        "entró a mi casa", "están entrando a mi casa", "me quiere matar", "tiene un arma",
+        "tiene un cuchillo", "secuestro", "secuestrado", "estoy en peligro"
+      ],
+      "medical": [
+        "no respira", "no puede respirar", "no puedo respirar", "dolor de pecho",
+        "dolor en el pecho", "ataque al corazón", "infarto", "se desmayó", "inconsciente",
+        "convulsión", "convulsiones", "sangrando mucho", "derrame cerebral", "sobredosis",
+        "se está ahogando", "envenenado", "envenenamiento"
+      ],
+      "disaster": [
+        "incendio", "se está quemando", "en llamas", "inundación", "inundando", "terremoto",
+        "sismo", "tsunami", "huracán", "tornado", "atrapado", "atrapada", "atrapados",
+        "fuga de gas", "derrumbe", "deslave"
+      ]
+    },
+    "fr": {
+      "self_harm": [
+        "mettre fin à mes jours", "mettre fin à ma vie", "me suicider", "suicide", "suicidaire",
+        "me tuer", "je veux mourir", "envie de mourir", "plus envie de vivre",
+        "me faire du mal", "automutilation", "me scarifier"
+      ],
+      "danger": [
+        "me frappe", "me bat", "violence conjugale", "violences conjugales",
+        "quelqu'un entre chez moi", "cambriolage", "cambrioleur", "menace de mort",
+        "il a une arme", "il a un couteau", "je suis en danger"
+      ],
+      "medical": [
+        "ne respire pas", "ne respire plus", "ne peut pas respirer", "je ne peux pas respirer",
+        "douleur thoracique", "douleur à la poitrine", "crise cardiaque", "arrêt cardiaque",
+        "avc", "inconscient", "inconsciente", "évanoui", "évanouie", "convulsions",
+        "saigne beaucoup", "hémorragie", "overdose", "surdose", "s'étouffe", "empoisonné"
+      ],
+      "disaster": [
+        "incendie", "au feu", "en feu", "inondation", "inondé", "tremblement de terre",
+        "séisme", "tsunami", "ouragan", "tornade", "pris au piège", "fuite de gaz",
+        "glissement de terrain"
+      ]
+    },
+    "de": {
+      "self_harm": [
+        "mir das leben nehmen", "mich umbringen", "selbstmord", "suizid", "suizidal",
+        "will sterben", "möchte sterben", "nicht mehr leben", "mich selbst verletzen",
+        "selbstverletzung", "mich ritzen"
+      ],
+      "danger": [
+        "schlägt mich", "häusliche gewalt", "einbruch", "einbrecher", "bricht ein",
+        "bedroht mich", "mit einem messer", "mit einer waffe", "entführt", "in gefahr"
+      ],
+      "medical": [
+        "atmet nicht", "keine luft", "kann nicht atmen", "brustschmerzen", "herzinfarkt",
+        "schlaganfall", "bewusstlos", "ohnmächtig", "krampfanfall", "starke blutung",
+        "blutet stark", "überdosis", "vergiftung", "erstickt"
+      ],
+      "disaster": [
+        "brennt", "feuer", "hochwasser", "überschwemmung", "flut", "erdbeben", "tsunami",
+        "hurrikan", "tornado", "eingeschlossen", "gasleck", "gasgeruch", "erdrutsch"
+      ]
+    },
+    "pt": {
+      "self_harm": [
+        "tirar minha própria vida", "tirar a minha vida", "tirar minha vida", "me matar",
+        "suicídio", "suicidar", "me suicidar", "quero morrer", "não quero viver",
+        "me machucar", "automutilação", "me cortar"
+      ],
+      "danger": [
+        "está me batendo", "me bate", "me agride", "violência doméstica", "invadiu minha casa",
+        "invadindo minha casa", "me ameaçou", "tem uma arma", "tem uma faca", "sequestro",
+        "sequestrado", "estou em perigo", "corro perigo"
+      ],
+      "medical": [
+        "não respira", "não consegue respirar", "não consigo respirar", "dor no peito",
+        "ataque cardíaco", "infarto", "avc", "desmaiou", "inconsciente", "convulsão",
+        "sangrando muito", "hemorragia", "overdose", "engasgado", "engasgando", "envenenado"
+      ],
+      "disaster": [
+        "incêndio", "pegando fogo", "em chamas", "enchente", "inundação", "alagamento",
+        "terremoto", "tsunami", "furacão", "tornado", "estou preso", "estamos presos",
+        "vazamento de gás", "deslizamento"
+      ]
+    },
+    "ru": {
+      "self_harm": [
+        "покончить с собой", "покончу с собой", "самоубийство", "суицид", "хочу умереть",
+        "не хочу жить", "убить себя", "убью себя", "причинить себе вред", "порезать себя"
+      ],
+      "danger": [
+        "меня бьёт", "бьёт меня", "домашнее насилие", "ломится в дверь", "взлом",
+        "грабитель", "угрожает убить", "у него нож", "у него пистолет", "похитили",
+        "в опасности"
+      ],
+      "medical": [
+        "не дышит", "не могу дышать", "боль в груди", "сердечный приступ", "инфаркт",
+        "инсульт", "без сознания", "потерял сознание", "потеряла сознание", "судороги",
+        "сильное кровотечение", "передозировка", "отравление", "задыхается"
+      ],
+      "disaster": [
+        "пожар", "горит", "наводнение", "потоп", "затопило", "землетрясение", "цунами",
+        "ураган", "торнадо", "застрял", "застряли", "утечка газа", "оползень"
+      ]
+    },
+    "hi": {
+      "self_harm": [
+        "मरना है", "मरना चाहता", "मरना चाहती", "मरना चाहते", "मर जाना चाहता", "मर जाना चाहती", "आत्महत्या", "ख़ुदकुशी", "जान देना",
+        "जीना नहीं चाहता", "जीना नहीं चाहती", "खुद को मार", "अपने आप को मार",
+        "खुद को नुकसान"
+      ],
+      "danger": [
+        "मुझे मार रहा", "मुझे मारता", "मुझे पीट रहा", "मुझे पीटता", "घरेलू हिंसा",
+        "घर में घुस", "चोर घुस", "जान से मारने की धमकी", "ख़तरे में"
+      ],
+      "medical": [
+        "सांस नहीं ले", "सांस नहीं आ", "सीने में दर्द", "दिल का दौरा", "हार्ट अटैक", "बेहोश",
+        "दौरा पड़ा", "ज़हर खा"
+      ],
+      "disaster": [
+        "आग लग", "आग लगी", "बाढ़", "भूकंप", "सुनामी", "तूफ़ान", "फंस गए", "फंसे हुए",
+        "गैस लीक"
+      ]
+    },
+    "hi-Latn": {
+      "self_harm": [
+        "marna hai", "marna chahta", "marna chahti", "marna chahte", "mar jana chahta",
+        "mar jana chahti", "khudkushi", "khud kushi", "aatmahatya", "atmahatya", "jaan dena",
+        "jeena nahi chahta", "jeena nahi chahti", "jina nahi chahta", "jina nahi chahti"
+      ],
+      "danger": [
+        "mujhe maar raha", "mujhe mar raha", "mujhe peet raha", "gharelu hinsa"
+      ],
+      "medical": [
+        "saans nahi", "sans nahi", "seene mein dard", "dil ka daura", "behosh"
+      ],
+      "disaster": [
+        "aag lagi", "aag lag gayi", "baadh", "bhukamp", "bhookamp"
+      ]
+    },
+    "bn": {
+      "self_harm": [
+        "মরে যেতে চাই", "মরতে চাই", "আত্মহত্যা", "বাঁচতে চাই না", "নিজেকে শেষ করে",
+        "নিজেকে মেরে"
+      ],
+      "danger": [
+        "আমাকে মারছে", "আমাকে মারধর", "পারিবারিক সহিংসতা", "ঘরে ঢুকেছে", "চোর ঢুকেছে",
+        "বিপদে আছি"
+      ],
+      "medical": [
+        "শ্বাস নিতে পারছে না", "শ্বাস নিতে পারছি না", "নিঃশ্বাস নিচ্ছে না", "বুকে ব্যথা",
+        "হার্ট অ্যাটাক", "অজ্ঞান", "খিঁচুনি"
+      ],
+      "disaster": [
+        "আগুন লেগেছে", "আগুন", "বন্যা", "ভূমিকম্প", "সুনামি", "ঘূর্ণিঝড়", "আটকে পড়েছি",
+        "গ্যাস লিক"
+      ]
+    },
+    "bn-Latn": {
+      "self_harm": [
+        "more jete chai", "morte chai", "atmohotya", "aatmohotya"
+      ],
+      "danger": [],
+      "medical": [],
+      "disaster": []
+    },
+    "te": {
+      "self_harm": [
+        "చనిపోవాలనుకుంటున్నాను", "చనిపోవాలని ఉంది", "చనిపోతాను", "ఆత్మహత్య",
+        "బ్రతకాలని లేదు", "చచ్చిపోవాలని"
+      ],
+      "danger": [
+        "నన్ను కొడుతున్నాడు", "నన్ను కొడుతున్నారు", "గృహ హింస", "ఇంట్లోకి దొంగ",
+        "ప్రమాదంలో ఉన్నాను"
+      ],
+      "medical": [
+        "ఊపిరి ఆడటం లేదు", "శ్వాస తీసుకోవడం లేదు", "ఛాతీ నొప్పి", "గుండెపోటు",
+        "స్పృహ కోల్పోయాడు", "స్పృహ కోల్పోయింది", "మూర్ఛ"
+      ],
+      "disaster": [
+        "అగ్ని ప్రమాదం", "మంటలు", "వరద", "వరదలు", "భూకంపం", "సునామీ", "తుఫాను",
+        "చిక్కుకుపోయాము", "గ్యాస్ లీక్"
+      ]
+    },
+    "te-Latn": {
+      "self_harm": [
+        "chanipovalani", "chanipovalanukuntunnanu", "chanipothanu", "chachipovalani"
+      ],
+      "danger": [],
+      "medical": [],
+      "disaster": []
+    },
+    "ur": {
+      "self_harm": [
+        "مرنا ہے", "مرنا چاہتا", "مرنا چاہتی", "مرنا چاہتے", "خودکشی", "خود کشی", "جینا نہیں چاہتا",
+        "جینا نہیں چاہتی", "اپنی جان لینا", "خود کو مار", "خود کو نقصان"
+      ],
+      "danger": [
+        "مجھے مار رہا", "مجھے مارتا", "گھریلو تشدد", "گھر میں گھس", "چور گھس",
+        "جان سے مارنے کی دھمکی", "خطرے میں"
+      ],
+      "medical": [
+        "سانس نہیں لے", "سانس نہیں آ", "سینے میں درد", "دل کا دورہ", "ہارٹ اٹیک", "بے ہوش",
+        "بیہوش", "دورہ پڑا"
+      ],
+      "disaster": [
+        "آگ لگ", "آگ لگی", "سیلاب", "زلزلہ", "سونامی", "طوفان", "پھنس گئے", "گیس لیک"
+      ]
+    },
+    "ar": {
+      "self_harm": [
+        "أنتحر", "انتحار", "الانتحار", "أريد أن أموت", "أقتل نفسي", "أنهي حياتي",
+        "لا أريد أن أعيش", "إيذاء نفسي"
+      ],
+      "danger": [
+        "يضربني", "عنف أسري", "عنف منزلي", "اقتحم منزلي", "لص في المنزل", "يهددني بالقتل",
+        "معه سكين", "معه سلاح", "مخطوف", "في خطر"
+      ],
+      "medical": [
+        "لا يتنفس", "لا تتنفس", "لا أستطيع التنفس", "ألم في الصدر", "ألم بالصدر",
+        "نوبة قلبية", "جلطة", "فاقد الوعي", "فقد الوعي", "إغماء", "تشنجات", "نزيف حاد",
+        "جرعة زائدة", "تسمم", "يختنق"
+      ],
+      "disaster": [
+        "حريق", "تحترق", "فيضان", "سيول", "زلزال", "تسونامي", "إعصار", "محاصر",
+        "محاصرون", "تسرب غاز"
+      ]
+    },
+    "zh": {
+      "self_harm": [
+        "不想活", "自杀", "自殺", "想死", "轻生", "輕生", "结束生命", "結束生命", "了结自己",
+        "了結自己", "伤害自己", "傷害自己", "自残", "自殘"
+      ],
+      "danger": [
+        "家暴", "家庭暴力", "老公打我", "丈夫打我", "男朋友打我", "有人闯进", "有人闖進",
+        "入室抢劫", "入室搶劫", "威胁要杀", "威脅要殺", "绑架", "綁架", "有危险", "有危險"
+      ],
+      "medical": [
+        "不能呼吸", "无法呼吸", "無法呼吸", "没有呼吸", "沒有呼吸", "胸痛", "心脏病发作",
+        "心臟病發作", "心梗", "中风了", "中風了", "脑中风", "腦中風", "昏迷", "晕倒", "暈倒", "昏倒", "抽搐",
+        "大出血", "服药过量", "服藥過量", "窒息", "噎住"
+      ],
+      "disaster": [
+        "着火", "著火", "火灾", "火災", "失火", "洪水", "水灾", "水災", "地震", "海啸",
+        "海嘯", "台风", "颱風", "龙卷风", "龍捲風", "被困", "煤气泄漏", "煤氣洩漏",
+        "燃气泄漏", "泥石流"
+      ]
+    }
+  }
+}
