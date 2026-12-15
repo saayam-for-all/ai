@@ -10,6 +10,31 @@ team works and reviews in.
 
 ## Unreleased
 
+### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
+
+**Added**
+
+- **`docs/metrics/GENAI_COST_MODEL.md`**: what a help request costs, what it
+  would cost at higher volumes, what the free plan covers, when self-hosting
+  would pay off, and a monthly review. Documentation only, no service changes.
+- **A full help request costs about $0.0011** ($1.09 per 1,000) at Groq's
+  December 2026 prices, or up to $0.0015 when `gpt-oss-120b` answers the two
+  services that can fall back to it. The same request cost $0.00068 at
+  October's prices.
+- **Groq's free plan covers about 19 full help requests a day.** From
+  14 December 2026 it allows 100 requests a day per model, and one help request
+  makes 5.25 model calls. Past the limit the API answers `503 AI_BUSY`.
+- **Self-hosting breaks even at about 347,000 help requests a month.**
+
+**Changed**
+
+- **The token baseline is measured again**, on `271a402` after #212 and #213.
+  A help request uses 4,850 tokens on Groq alone, down from 8,116 in the
+  September run. The live logs for 1 to 14 December average 4,834.
+- **The CloudWatch query in `TOKEN_BASELINE.md`** now pulls `service` and
+  `total_tokens` out of the log line with patterns. The `TOKEN_USAGE` prefix
+  stops CloudWatch from reading them as fields.
+
 ### Keep the Groq SDK's HTTP defaults on the shared client — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Fixed**
