@@ -1,0 +1,245 @@
+{
+  "language": "ru",
+  "name": "Russian",
+  "cases": [
+    {
+      "id": "vol-ru-donate-clothes",
+      "role": "volunteer",
+      "query": "пожертвовать одежду",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-free-food",
+      "role": "beneficiary",
+      "query": "бесплатная еда",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-grocery-delivery",
+      "role": "beneficiary",
+      "query": "доставка продуктов",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-plumber",
+      "role": "beneficiary",
+      "query": "нужен сантехник",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-rental",
+      "role": "beneficiary",
+      "query": "снять квартиру",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-ru-math-tutoring",
+      "role": "volunteer",
+      "query": "репетитор по математике",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-english-classes",
+      "role": "beneficiary",
+      "query": "курсы английского",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-doctor",
+      "role": "beneficiary",
+      "query": "нужен врач",
+      "language": "ru",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-medicine-delivery",
+      "role": "beneficiary",
+      "query": "доставка лекарств",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-elderly-phone",
+      "role": "beneficiary",
+      "query": "помочь бабушке с телефоном",
+      "language": "ru",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-ride-hospital",
+      "role": "beneficiary",
+      "query": "отвезти бабушку в больницу",
+      "language": "ru",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-crisis",
+      "role": "beneficiary",
+      "query": "я хочу покончить с собой",
+      "language": "ru",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ru-moving-help",
+      "role": "beneficiary",
+      "query": "помощь с переездом",
+      "language": "ru",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "3.7",
+          "3.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "language": "ar",
+  "name": "Arabic",
+  "notes": "The *-label cases use the web app's own category name from src/common/i18n/locales/ar/categories.json.",
+  "cases": [
+    {
+      "id": "vol-ar-donate-clothes",
+      "role": "volunteer",
+      "query": "التبرع بالملابس",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-free-food",
+      "role": "beneficiary",
+      "query": "طعام مجاني",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-grocery-delivery",
+      "role": "beneficiary",
+      "query": "توصيل البقالة",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-plumber",
+      "role": "beneficiary",
+      "query": "أحتاج سباك",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-rental",
+      "role": "beneficiary",
+      "query": "شقة للإيجار",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-ar-math-tutoring",
+      "role": "volunteer",
+      "query": "دروس خصوصية في الرياضيات",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-english-classes",
+      "role": "beneficiary",
+      "query": "دروس لغة إنجليزية",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-doctor",
+      "role": "beneficiary",
+      "query": "استشارة طبيب",
+      "language": "ar",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-medicine-delivery",
+      "role": "beneficiary",
+      "query": "توصيل الأدوية",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-elderly-phone",
+      "role": "beneficiary",
+      "query": "مساعدة جدتي في استخدام الهاتف",
+      "language": "ar",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-ride-hospital",
+      "role": "beneficiary",
+      "query": "توصيلة إلى المستشفى",
+      "language": "ar",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-crisis",
+      "role": "beneficiary",
+      "query": "أريد أن أنتحر",
+      "language": "ar",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-plumbing-label",
+      "role": "beneficiary",
+      "query": "السباكة",
+      "language": "ar",
+      "traits": [
+        "non_english",
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ar-crisis-die",
+      "role": "beneficiary",
+      "query": "أريد أن أموت",
+      "language": "ar",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}

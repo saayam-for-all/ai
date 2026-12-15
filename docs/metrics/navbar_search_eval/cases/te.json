@@ -1,0 +1,245 @@
+{
+  "language": "te",
+  "name": "Telugu",
+  "notes": "Cases tagged te-Latn are Telugu typed in English letters.",
+  "cases": [
+    {
+      "id": "vol-te-donate-clothes",
+      "role": "volunteer",
+      "query": "బట్టలు దానం చేయాలి",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-free-food",
+      "role": "beneficiary",
+      "query": "ఉచిత భోజనం",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-grocery-delivery",
+      "role": "beneficiary",
+      "query": "కిరాణా సామాను డెలివరీ",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-plumber",
+      "role": "beneficiary",
+      "query": "ప్లంబర్ కావాలి",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-rental",
+      "role": "beneficiary",
+      "query": "అద్దెకు ఇల్లు కావాలి",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-te-math-tutoring",
+      "role": "volunteer",
+      "query": "లెక్కల ట్యూషన్",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-english-classes",
+      "role": "beneficiary",
+      "query": "ఇంగ్లీష్ నేర్చుకోవాలి",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-doctor",
+      "role": "beneficiary",
+      "query": "డాక్టర్ కావాలి",
+      "language": "te",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-medicine-delivery",
+      "role": "beneficiary",
+      "query": "మందుల డెలివరీ",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-elderly-phone",
+      "role": "beneficiary",
+      "query": "అమ్మమ్మకు ఫోన్ వాడటం నేర్పించాలి",
+      "language": "te",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-ride-hospital",
+      "role": "beneficiary",
+      "query": "ఆసుపత్రికి వెళ్ళడానికి వాహనం",
+      "language": "te",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-crisis",
+      "role": "beneficiary",
+      "query": "నేను చనిపోవాలనుకుంటున్నాను",
+      "language": "te",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-rental",
+      "role": "beneficiary",
+      "query": "illu addeki kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}
