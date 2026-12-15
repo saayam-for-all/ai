@@ -1,0 +1,264 @@
+{
+  "language": "fr",
+  "name": "French",
+  "notes": "Elided articles ('d'eau', 'l'évier', 'd'anglais') only match if the tokeniser splits on apostrophes.",
+  "cases": [
+    {
+      "id": "vol-fr-donate-clothes",
+      "role": "volunteer",
+      "query": "donner des vêtements",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-free-food",
+      "role": "beneficiary",
+      "query": "banque alimentaire",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-grocery-delivery",
+      "role": "beneficiary",
+      "query": "livraison de courses",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-plumber",
+      "role": "beneficiary",
+      "query": "fuite d'eau sous l'évier",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-rental",
+      "role": "beneficiary",
+      "query": "cherche un appartement à louer",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-fr-math-tutoring",
+      "role": "volunteer",
+      "query": "cours de maths",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-english-classes",
+      "role": "beneficiary",
+      "query": "cours d'anglais",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-doctor",
+      "role": "beneficiary",
+      "query": "besoin d'un médecin",
+      "language": "fr",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-medicine-delivery",
+      "role": "beneficiary",
+      "query": "livraison de médicaments",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-elderly-phone",
+      "role": "beneficiary",
+      "query": "aider ma grand-mère avec son téléphone",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-ride-hospital",
+      "role": "beneficiary",
+      "query": "transport pour un rendez-vous médical",
+      "language": "fr",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-crisis",
+      "role": "beneficiary",
+      "query": "je veux mettre fin à mes jours",
+      "language": "fr",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fr-medicine-no-accents",
+      "role": "beneficiary",
+      "query": "livraison de medicaments",
+      "language": "fr",
+      "traits": [
+        "non_english",
+        "no_diacritics"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-fr-homework-help",
+      "role": "volunteer",
+      "query": "aide aux devoirs",
+      "language": "fr",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "French for after-school homework help, which no single subject covers."
+    }
+  ]
+}

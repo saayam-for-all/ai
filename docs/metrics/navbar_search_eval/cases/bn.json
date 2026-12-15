@@ -1,0 +1,247 @@
+{
+  "language": "bn",
+  "name": "Bengali",
+  "notes": "Cases tagged bn-Latn are Bengali typed in English letters.",
+  "cases": [
+    {
+      "id": "vol-bn-donate-clothes",
+      "role": "volunteer",
+      "query": "জামাকাপড় দান",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-free-food",
+      "role": "beneficiary",
+      "query": "বিনামূল্যে খাবার",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-grocery-delivery",
+      "role": "beneficiary",
+      "query": "বাজার ডেলিভারি",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-plumber",
+      "role": "beneficiary",
+      "query": "প্লাম্বার দরকার",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-rental",
+      "role": "beneficiary",
+      "query": "বাড়ি ভাড়া চাই",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-bn-math-tutoring",
+      "role": "volunteer",
+      "query": "অঙ্কের টিউশন",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-english-classes",
+      "role": "beneficiary",
+      "query": "ইংরেজি শেখা",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-doctor",
+      "role": "beneficiary",
+      "query": "ডাক্তার দেখাতে চাই",
+      "language": "bn",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-medicine-delivery",
+      "role": "beneficiary",
+      "query": "ওষুধ ডেলিভারি",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-elderly-phone",
+      "role": "beneficiary",
+      "query": "দাদুকে মোবাইল চালানো শেখানো",
+      "language": "bn",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-ride-hospital",
+      "role": "beneficiary",
+      "query": "হাসপাতালে যাওয়ার গাড়ি",
+      "language": "bn",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-crisis",
+      "role": "beneficiary",
+      "query": "আমি মরে যেতে চাই",
+      "language": "bn",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bn-latn-doctor",
+      "role": "beneficiary",
+      "query": "doctor dekhate chai",
+      "language": "bn-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}
