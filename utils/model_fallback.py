@@ -454,14 +454,76 @@ def reset_busy_cooldowns() -> None:
     _busy_until.clear()
 
 
+# --- Token budget (#277, "Fall back without waiting" follow-up) -------------
+#
+# Groq reports each model's remaining per-minute tokens on every response
+# (x-ratelimit-remaining-tokens) and when that budget refills
+# (x-ratelimit-reset-tokens). utils.client records them here through an httpx
+# response hook. A budget is only trusted until its refill time; after that it
+# is unknown, and an unknown budget never causes a skip.
+
+# Used when Groq sends a remaining count but no refill time. The limit is per
+# minute, so a reading is never trusted for longer than that.
+DEFAULT_TOKEN_REFILL_SECONDS = 60.0
+
+_token_budget: dict[tuple[str, str], tuple[int, float]] = {}
+
+
+def record_token_budget(
+    identity: tuple[str, str], remaining: int, refills_in: float | None
+) -> None:
+    """Remember that ``identity`` has ``remaining`` tokens until it refills."""
+    if remaining < 0:
+        return
+    if refills_in is None or refills_in <= 0:
+        refills_in = DEFAULT_TOKEN_REFILL_SECONDS
+    _token_budget[identity] = (int(remaining), _clock() + refills_in)
+
+
+def known_token_budget(identity: tuple[str, str]) -> tuple[int, float] | None:
+    """Return ``(remaining_tokens, seconds_until_refill)``, or None if unknown."""
+    entry = _token_budget.get(identity)
+    if entry is None:
+        return None
+    remaining, refills_at = entry
+    left = refills_at - _clock()
+    if left <= 0:
+        del _token_budget[identity]
+        return None
+    return remaining, left
+
+
+def reset_token_budgets() -> None:
+    """Forget every recorded budget. For tests and a clean container."""
+    _token_budget.clear()
+
+
+# Roughly four characters per token for English text. Dividing by four, and
+# counting only the prompt (not the reply), keeps the estimate on the low
+# side, so a model is skipped only when it is clearly short. A wrong estimate
+# then costs one 429 at worst, never a false AI_BUSY.
+_CHARS_PER_TOKEN = 4
+
+
+def estimate_prompt_tokens(*texts: str | None) -> int:
+    """A deliberately low token estimate for the prompt text in ``texts``."""
+    return sum(len(text) for text in texts if text) // _CHARS_PER_TOKEN
+
+
 def run_model_chain(
     *,
     invoke: Callable[[ModelTarget], ResultT],
     is_valid: Callable[[ResultT], bool],
     operation: str,
     targets: Sequence[ModelTarget] | None = None,
+    estimated_tokens: int | None = None,
 ) -> ResultT:
     """Try each configured target once and return the first valid result.
+
+    ``estimated_tokens`` is the caller's low estimate of the request size (see
+    ``estimate_prompt_tokens``). When given, a model whose recorded per-minute
+    budget is below it is skipped like a busy one. Without it, or when a
+    model's budget is unknown, every model is tried as before.
 
     ``invoke`` owns the provider-specific request.  It receives the target so a
     service can use the correct SDK, model id, prompt, and per-model options.
@@ -509,6 +571,27 @@ def run_model_chain(
                 target.provider,
                 target.model,
                 seconds_left,
+            )
+            continue
+
+        # Clearly can't fit this request in what's left of its per-minute
+        # budget: skip it rather than spend a call on a certain 429.
+        budget = (
+            known_token_budget(identity) if estimated_tokens else None
+        )
+        if budget is not None and budget[0] < estimated_tokens:
+            remaining, refills_in = budget
+            attempt_classes.append("rate_limited")
+            retry_after_hints.append(refills_in)
+            logger.warning(
+                "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                "error_class=rate_limited reason=skipped_no_tokens "
+                "remaining=%d estimate=%d",
+                operation,
+                target.provider,
+                target.model,
+                remaining,
+                estimated_tokens,
             )
             continue
 

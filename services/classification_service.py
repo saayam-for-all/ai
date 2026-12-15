@@ -4,6 +4,7 @@ from utils.model_fallback import (
     ModelNotConfiguredError,
     ModelResponseError,
     ModelTarget,
+    estimate_prompt_tokens,
     run_model_chain,
 )
 from utils.predict_category_list import (
@@ -297,6 +298,7 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.single.depth_{depth}",
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def _predict_ranked_level(
@@ -317,6 +319,7 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.ranked.depth_{depth}",
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def predict_categories(self, description: str) -> tuple:

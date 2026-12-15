@@ -42,8 +42,11 @@ def get_client_ip(event):
     return None
 
 
-def _lookup_request(user_id, req_id):
+def _lookup_request(user_id, req_id, any_owner=False):
     """Read a request row from Postgres, importing the driver lazily.
+
+    The row has to belong to `user_id`. `any_owner` drops that, and is only for
+    a role `_verified_staff_role` returned.
 
     utils.request_db imports psycopg2, a compiled C extension. Importing it at
     module scope meant that any psycopg2 problem - most obviously a wheel built
@@ -55,7 +58,54 @@ def _lookup_request(user_id, req_id):
     """
     from utils.request_db import get_request_full_details
 
-    return get_request_full_details(user_id, req_id)
+    return get_request_full_details(user_id, req_id, any_owner=any_owner)
+
+
+_SIGN_IN_VERIFIER = None
+
+
+def _sign_in_verifier():
+    """The sign-in check, built on first use from the function's settings,
+    or None until they are set (services/cognito_token.py)."""
+    global _SIGN_IN_VERIFIER
+    if _SIGN_IN_VERIFIER is None:
+        from services.cognito_token import verifier_from_env
+
+        _SIGN_IN_VERIFIER = verifier_from_env()
+    return _SIGN_IN_VERIFIER
+
+
+def _verified_staff_role(event):
+    """"Steward", "Admin" or "Super Admin" if the caller's login is real and says
+    so, otherwise None.
+
+    Only the ID token in the Authorization header counts, once it passes the
+    check. A role written anywhere else in the event is ignored. This can only
+    ever add access, so any problem with it means None, and the caller gets the
+    answer they would have had anyway.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.id_handling import STEWARD_AND_ABOVE
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            print("WARN: generate_answer cannot check the login, its settings are not set")
+            return None
+        try:
+            role = caller_from_claims(verifier.verify(token)).role
+        except (KeysUnavailable, TokenError) as e:
+            # These messages are our own words and never quote the token.
+            print(f"WARN: generate_answer login not accepted: {type(e).__name__}: {e}")
+            return None
+        return role if role in STEWARD_AND_ABOVE else None
+    except Exception as e:
+        print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
 
 
 # The web client posts the request object it already holds, and that object
@@ -623,6 +673,10 @@ def generate_answer_handler(event, context):
     that already holds the subject and description - the Request Details page
     does - is answered without touching Postgres. The req_id lookup fills in
     only what the caller did not send.
+
+    The lookup matches the people a request belongs to. Stewards, Admins and
+    Super Admins can also ask about anyone's request, once their login has been
+    checked.
     """
     from utils.categories import help_categories
     from utils.generate_answer_service import generate_ai_answer
@@ -668,6 +722,15 @@ def generate_answer_handler(event, context):
         if not subject or not description:
             has_identifiers = bool(user_id and req_id)
             data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
+
+            # The login matters only when the request isn't the caller's own,
+            # so everyone else is answered exactly as before.
+            if req_id and (not has_identifiers or data.get("error_kind") == "not_found"):
+                staff_role = _verified_staff_role(event)
+                if staff_role:
+                    print(f"LOG: generate_answer reading any owner's request for a verified {staff_role}")
+                    has_identifiers = True
+                    data = _lookup_request(None, str(req_id), any_owner=True)
 
             if not has_identifiers:
                 if not follow_up:
@@ -882,6 +945,70 @@ def generate_subject_handler(event, context):
         return _response(500, {"error": str(e)})
 
 
+# 6. Navbar Search (#273)
+_NAVBAR_SEARCH_STORE = None
+
+
+def _navbar_search_store():
+    """The search's database reads, kept for the life of the container so its
+    connections are reused. Built on first use: no other service imports the
+    database driver."""
+    global _NAVBAR_SEARCH_STORE
+    if _NAVBAR_SEARCH_STORE is None:
+        from services.search_store import PostgresSearchStore
+
+        _NAVBAR_SEARCH_STORE = PostgresSearchStore()
+    return _NAVBAR_SEARCH_STORE
+
+
+def navbar_search_handler(event, context):
+    """AWS Lambda entry point for the navbar search.
+
+    The caller's role comes from the Cognito ID token in the Authorization
+    header, once its signature is checked. Nothing in requestContext is
+    trusted: through a non-proxy method the whole event is the caller's JSON.
+    The route needs PROXY integration so the header reaches this function.
+    No token, or one that fails the check, gets 401. Parameters, in the query
+    string or the body: `q`, the text, and `mode`, "results" (default) on
+    Enter or "suggest" while typing.
+
+    The search modules are imported here, not at the top of this file, so a
+    problem in them can only affect this route.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.navbar_search import search
+        from services.search_service import InvalidQuery
+
+        token = bearer_token(event)
+        if token is None:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            logger.error("navbar_search: the sign-in check is not set up")
+            return _proxy_response(503, {"error": "Search is not available yet"})
+        try:
+            caller = caller_from_claims(verifier.verify(token))
+        except TokenError:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        except KeysUnavailable:
+            return _proxy_response(503, {"error": "Search is busy, try again"})
+        params = _parse_params(event)
+        text = params.get("q", params.get("query"))
+        mode = str(params.get("mode") or "results").lower().strip()
+        try:
+            result = search(text, caller, _navbar_search_store(), mode=mode)
+        except InvalidQuery as e:
+            return _proxy_response(400, {"error": str(e)})
+        return _proxy_response(200, result)
+    except Exception as e:
+        # Only the class name: an exception message could quote the search
+        # text, and search text is never stored.
+        logger.error("navbar_search failed: error=%s", type(e).__name__)
+        return _proxy_response(500, {"error": "Search failed"})
+
+
 # -------------------------------------------------------------
 # Unified Entry Point (Fallback routing)
 # -------------------------------------------------------------
@@ -921,7 +1048,7 @@ def _without_routing_key(event, service):
 def lambda_handler(event, context):
     """
     Unified Lambda handler that routes requests to appropriate service.
-    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs
+    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search
     """
     service = None
     try:
@@ -959,8 +1086,10 @@ def lambda_handler(event, context):
             return emergency_contacts_handler(_without_routing_key(event, service), context)
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
+        elif service == "navbar_search":
+            return navbar_search_handler(event, context)
         else:
-            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs"})
+            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search"})
 
     except Exception as e:
         # str(e) put the raw exception text in the response. Provider and driver
@@ -975,4 +1104,6 @@ def lambda_handler(event, context):
         # used.
         if service == "emergency_contacts":
             return _proxy_response(500, {"error": "Emergency services lookup failed"})
+        if service == "navbar_search":
+            return _proxy_response(500, {"error": "Search failed"})
         return _response(500, {"error": "Request failed"})

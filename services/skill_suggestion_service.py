@@ -52,6 +52,7 @@ from utils.model_fallback import (
     ModelResponseError,
     ModelTarget,
     describe_model_error,
+    estimate_prompt_tokens,
     run_model_chain,
 )
 from utils.predict_category_list import (
@@ -457,6 +458,7 @@ class SkillSuggestionService:
                 # skills list is a successful "no match".
                 is_valid=lambda data: isinstance(data, dict),
                 operation="suggest_skills",
+                estimated_tokens=estimate_prompt_tokens(SYSTEM_PROMPT, description),
             )
             return (
                 self._parse_skills(response_data, description),

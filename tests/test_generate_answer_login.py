@@ -1,0 +1,330 @@
+"""Generate Answer and the login: who can ask about a request that isn't theirs.
+
+A request is found only for the people it belongs to. Stewards, Admins and
+Super Admins see every request in their dashboards, so their login lets them ask
+about any of them. Everyone else is answered exactly as before, and so is
+everyone when the login is missing, fails the check or can't be checked.
+
+The logins here are signed with a key made for the test, and the database is a
+stand-in that answers by the statement it is sent. Events have the shape the API
+Gateway template gives them: the body, plus the Authorization header.
+"""
+import base64
+import json
+import sys
+import time
+from unittest import mock
+
+import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+import lambda_function as LF
+from services.cognito_token import CognitoVerifier
+from utils import request_db
+
+pytestmark = pytest.mark.contract
+
+POOL = "aa-test-1_TestPool1"
+ISSUER = f"https://cognito-idp.aa-test-1.amazonaws.com/{POOL}"
+CLIENT = "test-client-a"
+REQ_ID = "REQ-00-000-000-0788"
+OWNER, BENEFICIARY, SOMEONE_ELSE = "SID-owner", "SID-beneficiary", "SID-someone-else"
+DESCRIPTION = "The pipe under my kitchen sink has been leaking since last night."
+FOLLOW_UP = [{"role": "assistant", "content": "Look for a local plumber."},
+             {"role": "user", "content": "Which of those work on weekends?"}]
+
+
+def _b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _int_b64(n):
+    return _b64(n.to_bytes((n.bit_length() + 7) // 8, "big"))
+
+
+@pytest.fixture(scope="module")
+def pool_key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture(scope="module")
+def login(pool_key):
+    """A signed ID token, the one the web app sends. `claims` replace the usual ones."""
+    def sign(groups=("Admins",), key=pool_key, **claims):
+        now = time.time()
+        payload = {"iss": ISSUER, "aud": CLIENT, "token_use": "id", "iat": now - 60, "exp": now + 3600,
+                   "email": "me@example.org", "email_verified": True, "cognito:groups": list(groups or ())}
+        payload.update(claims)
+        signed = ".".join(_b64(json.dumps(part).encode())
+                          for part in ({"alg": "RS256", "kid": "kid-1"}, payload))
+        return f"{signed}.{_b64(key.sign(signed.encode(), padding.PKCS1v15(), hashes.SHA256()))}"
+    return sign
+
+
+@pytest.fixture
+def pool(pool_key, monkeypatch):
+    """The user pool's published keys. Setting `down` makes them unreachable."""
+    numbers = pool_key.public_key().public_numbers()
+    published = mock.Mock(down=False, fetches=0)
+
+    def fetch(host, path):
+        published.fetches += 1
+        if published.down:
+            raise OSError("network down")
+        return {"keys": [{"kid": "kid-1", "kty": "RSA", "alg": "RS256", "use": "sig",
+                          "e": _int_b64(numbers.e), "n": _int_b64(numbers.n)}]}
+
+    monkeypatch.setattr(LF, "_SIGN_IN_VERIFIER", CognitoVerifier(POOL, [CLIENT], fetch=fetch))
+    return published
+
+
+class _Database:
+    """One request, answered by what the statement asks for. `reads` says
+    whether each lookup matched the owner or took the request by its ID alone."""
+
+    def __init__(self):
+        self.reads = []
+        self.fails = None
+        self._rows = []
+
+    def cursor(self, **_kwargs):
+        return self
+
+    def close(self):
+        pass
+
+    def execute(self, query, params=None):
+        if "information_schema.columns" in query:
+            columns = ("req_id", "creator_id", "beneficiary_id", "req_subj", "req_desc", "req_loc", "req_cat_id")
+            self._rows = [{"table_name": "requests", "column_name": c} for c in columns]
+        elif "information_schema.tables" in query:
+            self._rows = [{"table_name": t} for t in request_db.ADDITIONAL_INFO_TABLES]
+        else:
+            if self.fails:
+                raise self.fails
+            checks_owner = "r.creator_id = %s OR r.beneficiary_id = %s" in query
+            self.reads.append("owner" if checks_owner else "any owner")
+            req_id, *people = params
+            found = req_id == REQ_ID and (not checks_owner or {OWNER, BENEFICIARY} & set(people))
+            self._rows = [{"req_id": REQ_ID, "creator_id": OWNER, "beneficiary_id": BENEFICIARY,
+                           "req_subj": "Need a plumber", "req_desc": DESCRIPTION,
+                           "req_loc": "Raleigh", "req_cat_id": "3.3"}] if found else []
+
+    def fetchall(self):
+        return self._rows
+
+
+@pytest.fixture
+def database(monkeypatch):
+    db = _Database()
+    request_db.reset_schema_cache()
+    monkeypatch.setattr(request_db, "get_connection", lambda: db)
+    yield db
+    request_db.reset_schema_cache()
+
+
+@pytest.fixture
+def model():
+    with mock.patch("utils.generate_answer_service.generate_ai_answer", return_value="Call a plumber.") as generate:
+        yield generate
+
+
+def _ask(token=None, user_id=SOMEONE_ELSE, req_id=REQ_ID, history=(), **extra):
+    body = {"req_id": req_id, "conversation_history": list(history), **extra}
+    if user_id:
+        body["user_id"] = user_id
+    return LF.generate_answer_handler({"body": body, "headers": {"Authorization": token or ""}}, None)
+
+
+def _assert_not_found(response, database, model):
+    """What someone who isn't on the request has always been told."""
+    assert response["statusCode"] == 404
+    assert response["body"] == {"error": "No request found for the given user_id and req_id"}
+    assert database.reads == ["owner"]
+    model.assert_not_called()
+
+
+# -------------------------------------------------------------------
+# Stewards and above
+# -------------------------------------------------------------------
+
+@pytest.mark.parametrize("groups", [["Stewards"], ["Admins"], ["SuperAdmins"], ["Beneficiaries", "Stewards"]])
+def test_a_steward_or_above_can_ask_about_anyones_request(login, pool, database, model, groups):
+    response = _ask(login(groups))
+
+    assert response["statusCode"] == 200
+    assert response["body"] == {"answer": "Call a plumber.", "source": "database"}
+    assert database.reads == ["owner", "any owner"]
+    assert model.call_args.kwargs["description"] == DESCRIPTION
+
+
+def test_bearer_before_the_token_is_accepted(login, pool, database, model):
+    assert _ask(f"Bearer {login()}")["body"]["source"] == "database"
+
+
+def test_their_follow_up_uses_the_request_too(login, pool, database, model):
+    """Without the login this answered from the conversation alone (#219)."""
+    response = _ask(login(), history=FOLLOW_UP)
+
+    assert response["body"] == {"answer": "Call a plumber.", "source": "database"}
+
+
+def test_they_can_leave_out_user_id(login, pool, database, model):
+    assert _ask(login(), user_id=None)["statusCode"] == 200
+    assert database.reads == ["any owner"]
+
+
+def test_a_request_that_does_not_exist_is_still_not_found(login, pool, database, model):
+    assert _ask(login(), req_id="REQ-nope")["statusCode"] == 404
+    assert database.reads == ["owner", "any owner"]
+    model.assert_not_called()
+
+
+def test_a_database_that_fails_on_the_second_lookup_is_an_outage(login, pool, database, model):
+    """The owner lookup finds nothing, then the store goes away."""
+    real = LF._lookup_request
+
+    def lookup(user_id, req_id, any_owner=False):
+        if any_owner:
+            database.fails = ConnectionError("host=db.internal password=hunter2")
+        return real(user_id, req_id, any_owner=any_owner)
+
+    with mock.patch.object(LF, "_lookup_request", side_effect=lookup):
+        response = _ask(login())
+
+    assert response["statusCode"] == 503
+    assert response["body"]["code"] == "REQUEST_STORE_UNAVAILABLE"
+    assert "hunter2" not in json.dumps(response)
+
+
+def test_the_router_passes_the_login_on(login, pool, database, model):
+    event = {"body": {"service": "generate_answer", "req_id": REQ_ID, "user_id": SOMEONE_ELSE},
+             "headers": {"Authorization": login()}}
+
+    assert LF.lambda_handler(event, None)["body"]["source"] == "database"
+
+
+# -------------------------------------------------------------------
+# Everyone else, exactly as before
+# -------------------------------------------------------------------
+
+@pytest.mark.parametrize("groups", [["Beneficiaries"], ["Volunteers"], [], ["admins"], ["Admins-old"]])
+def test_other_roles_get_the_answer_they_got_before(login, pool, database, model, groups):
+    _assert_not_found(_ask(login(groups)), database, model)
+
+
+@pytest.mark.parametrize("person", [OWNER, BENEFICIARY])
+def test_the_people_on_the_request_are_answered_without_the_login_being_checked(
+        login, pool, database, model, person):
+    assert _ask(login(["Beneficiaries"]), user_id=person)["statusCode"] == 200
+    assert database.reads == ["owner"]
+    assert pool.fetches == 0
+
+
+def test_text_the_caller_sends_needs_neither_the_database_nor_the_login(login, pool, database, model):
+    response = _ask(login(), subject="Need a plumber", description="A leaking pipe.")
+
+    assert response["body"]["source"] == "request"
+    assert database.reads == [] and pool.fetches == 0
+
+
+def test_a_database_that_is_down_is_reported_without_checking_the_login(login, pool, database, model):
+    database.fails = ConnectionError("connection refused")
+
+    assert _ask(login())["statusCode"] == 503
+    assert pool.fetches == 0
+
+
+def test_a_call_with_no_login_is_unchanged(pool, database, model):
+    """How every call arrives until the API Gateway template passes the login on."""
+    _assert_not_found(_ask(), database, model)
+    database.reads.clear()
+    response = LF.generate_answer_handler({"req_id": REQ_ID, "user_id": SOMEONE_ELSE}, None)
+    _assert_not_found(response, database, model)
+    assert pool.fetches == 0
+
+
+# -------------------------------------------------------------------
+# A login that isn't one
+# -------------------------------------------------------------------
+
+def test_a_role_written_into_the_request_opens_nothing(login, pool, database, model):
+    """A role counts only inside a login that passes the check."""
+    claims = {"cognito:groups": "SuperAdmins", "email": "boss@example.org"}
+    event = {
+        "body": {"req_id": REQ_ID, "user_id": SOMEONE_ELSE, "role": "Admin", "any_owner": True,
+                 "caller": {"groups": ["Admins"]}, "groups": ["Admins"]},
+        "headers": {"Authorization": login(["Beneficiaries"]), "cognito:groups": "Admins"},
+        "requestContext": {"authorizer": {"claims": claims}},
+        "caller": {"groups": ["Admins"]},
+        "any_owner": True,
+    }
+
+    _assert_not_found(LF.generate_answer_handler(event, None), database, model)
+
+
+@pytest.mark.parametrize("claims", [
+    pytest.param({"exp": 1}, id="expired"),
+    pytest.param({"aud": "another-app"}, id="another app"),
+    pytest.param({"iss": ISSUER + "x"}, id="another user pool"),
+    pytest.param({"token_use": "access"}, id="an access token"),
+])
+def test_a_login_that_fails_the_check_opens_nothing(login, pool, database, model, claims):
+    _assert_not_found(_ask(login(**claims)), database, model)
+
+
+def test_a_changed_or_forged_login_opens_nothing(login, pool, database, model):
+    header, _, signature = login(["Beneficiaries"]).split(".")
+    promoted = f"{header}.{login(['SuperAdmins']).split('.')[1]}.{signature}"
+    another_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    for token in (promoted, login(key=another_key), "not-a-token", "a.b.c"):
+        database.reads.clear()
+        _assert_not_found(_ask(token), database, model)
+
+
+# -------------------------------------------------------------------
+# When the login can't be checked
+# -------------------------------------------------------------------
+
+def test_until_the_settings_are_there_nothing_changes(login, database, model, monkeypatch, capsys):
+    """The template can go live before the two settings do."""
+    monkeypatch.setattr(LF, "_SIGN_IN_VERIFIER", None)
+    monkeypatch.delenv("SAAYAM_COGNITO_USER_POOL_ID", raising=False)
+
+    _assert_not_found(_ask(login()), database, model)
+    assert "its settings are not set" in capsys.readouterr().out
+    assert _ask(login(), user_id=OWNER)["statusCode"] == 200
+
+
+def test_unreachable_sign_in_keys_change_nothing(login, pool, database, model):
+    pool.down = True
+
+    _assert_not_found(_ask(login()), database, model)
+    assert _ask(login(), user_id=OWNER)["statusCode"] == 200
+
+
+@pytest.mark.parametrize("module", ["services.cognito_token", "services.caller"])
+def test_a_broken_login_check_cannot_break_the_endpoint(login, pool, database, model, module):
+    with mock.patch.dict(sys.modules, {module: None}):
+        _assert_not_found(_ask(login()), database, model)
+        assert _ask(login(), user_id=OWNER)["statusCode"] == 200
+
+
+def test_the_login_check_does_not_load_the_search(login, pool, database, model):
+    """The search's word lists take over a second to load."""
+    with mock.patch.dict(sys.modules, {"services.navbar_search": None, "services.search_categories": None}):
+        assert _ask(login())["statusCode"] == 200
+
+
+def test_the_log_names_the_role_and_nobody(login, pool, database, model, capsys):
+    good, bad = login(), login(exp=1)
+    _ask(good)
+    _ask(bad)
+    logged = capsys.readouterr().out
+
+    assert "for a verified Admin" in logged
+    assert "TokenError: expired" in logged
+    for private in (good, bad, good.split(".")[1], "me@example.org", REQ_ID, SOMEONE_ELSE, OWNER, DESCRIPTION):
+        assert private not in logged

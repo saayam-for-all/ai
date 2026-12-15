@@ -6,7 +6,8 @@
       "basic needs",
       "essential items",
       "toiletries",
-      "hygiene kit"
+      "hygiene kit",
+      "food"
     ],
     "1.1": [
       "food bank",
@@ -61,7 +62,12 @@
       "catering help",
       "cook for a party",
       "holiday meal",
-      "thanksgiving dinner"
+      "thanksgiving dinner",
+      "diwali cooking",
+      "eid cooking",
+      "christmas dinner",
+      "cooking for many people",
+      "cooking for a crowd"
     ],
     "1.3.3": [
       "meal planning",
@@ -72,7 +78,10 @@
       "diet plan",
       "healthy recipes",
       "nutritionist",
-      "dietitian"
+      "dietitian",
+      "diabetic meal plan",
+      "diabetic diet",
+      "diet plan for diabetes"
     ],
     "1.3.4": [
       "cultural cuisine",
@@ -177,7 +186,9 @@
       "eviction notice",
       "tenant rights",
       "rent increase",
-      "affordable rent"
+      "affordable rent",
+      "tenants",
+      "legal help for tenants"
     ],
     "3.3": [
       "home repair",
@@ -229,7 +240,9 @@
       "fix cabinet",
       "build shelf",
       "wood repair",
-      "door frame"
+      "door frame",
+      "chair repair",
+      "broken chair"
     ],
     "3.3.5": [
       "gardening",
@@ -301,7 +314,9 @@
       "metal repair",
       "iron gate",
       "railing repair",
-      "fabrication"
+      "fabrication",
+      "weld",
+      "broken gate"
     ],
     "3.3.12": [
       "pool cleaning",
@@ -341,7 +356,10 @@
       "rental listings",
       "find housing",
       "place to rent",
-      "studio apartment"
+      "studio apartment",
+      "apartment to rent",
+      "apartment for rent",
+      "bedroom apartment"
     ],
     "3.6": [
       "roommate",
@@ -382,7 +400,9 @@
       "home essentials",
       "buy appliances",
       "furnish apartment",
-      "thrift store"
+      "thrift store",
+      "used sofa",
+      "buy sofa"
     ],
     "3.10": [
       "sell furniture",
@@ -605,14 +625,14 @@
       "contact lenses"
     ],
     "5.1.5": [
-      "blood pressure",
       "high blood pressure",
-      "heart",
       "heart doctor",
       "cardiologist",
       "cholesterol",
       "hypertension",
-      "palpitations"
+      "palpitations",
+      "heart problem",
+      "blood pressure check"
     ],
     "5.1.6": [
       "back pain",
@@ -669,7 +689,9 @@
       "baby health",
       "sick child",
       "baby fever",
-      "newborn"
+      "newborn",
+      "baby cough",
+      "baby sick"
     ],
     "5.1.11": [
       "other medical",
@@ -703,7 +725,8 @@
       "emotional support",
       "feeling sad",
       "grief",
-      "burnout"
+      "burnout",
+      "someone to talk to"
     ],
     "5.4": [
       "medication reminders",
@@ -723,7 +746,8 @@
       "wellness tips",
       "healthy habits",
       "exercise tips",
-      "first aid"
+      "first aid",
+      "health tips"
     ],
     "6": [
       "elderly",
@@ -763,7 +787,8 @@
       "organize medicines",
       "sort pills",
       "medicine box",
-      "weekly pill box"
+      "weekly pill box",
+      "pill box"
     ],
     "6.4": [
       "medical device",
@@ -806,19 +831,22 @@
       "scheduling",
       "organize tasks",
       "calendar",
-      "to do list"
+      "to do list",
+      "book appointments",
+      "appointments"
     ],
     "6.8": [
       "companionship",
       "feeling lonely",
       "loneliness",
-      "someone to talk to",
       "friendly call",
       "walk together",
       "play games",
       "visit elderly",
       "social activities",
-      "phone buddy"
+      "phone buddy",
+      "lonely seniors",
+      "visit seniors"
     ],
     "6.9": [
       "meal support",
@@ -838,12 +866,14 @@
     "anxity": "anxiety",
     "apartement": "apartment",
     "apartmnt": "apartment",
+    "aplication": "application",
     "apointment": "appointment",
     "appartment": "apartment",
     "appointmnt": "appointment",
     "biolgy": "biology",
     "calculas": "calculus",
     "carpentar": "carpenter",
+    "carpentery": "carpentry",
     "carreer": "career",
     "carrer": "career",
     "chemestry": "chemistry",
@@ -852,13 +882,13 @@
     "cloths": "clothes",
     "codeing": "coding",
     "cokking": "cooking",
+    "colege": "college",
     "collage": "college",
     "conseling": "counseling",
     "cookng": "cooking",
     "counceling": "counseling",
     "councelling": "counselling",
     "dentis": "dentist",
-    "depresion": "depression",
     "depressoin": "depression",
     "docter": "doctor",
     "doctr": "doctor",
@@ -871,6 +901,7 @@
     "electricty": "electricity",
     "electrision": "electrician",
     "electrisity": "electricity",
+    "electrition": "electrician",
     "esay": "essay",
     "essey": "essay",
     "farmacy": "pharmacy",
@@ -900,6 +931,7 @@
     "nutriton": "nutrition",
     "packrs": "packers",
     "paintr": "painter",
+    "pantrys": "pantry",
     "pediatrition": "pediatrician",
     "peditrician": "pediatrician",
     "pharmcy": "pharmacy",
@@ -927,9 +959,11 @@
     "sweter": "sweater",
     "swiming": "swimming",
     "tailer": "tailor",
+    "tailering": "tailoring",
     "theraphy": "therapy",
     "toliet": "toilet",
     "transportaion": "transportation",
+    "tutering": "tutoring",
     "tution": "tuition",
     "univercity": "university",
     "universty": "university",

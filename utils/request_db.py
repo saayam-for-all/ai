@@ -393,13 +393,17 @@ def resolve_schema(cur, schema: str) -> RequestSchema:
 # Statement
 # -------------------------------------------------------------------
 
-def _where_clause(owner_columns: tuple[str, ...]) -> str:
+def _where_clause(owner_columns: tuple[str, ...], any_owner: bool = False) -> str:
     """`req_id` plus an owner match across every owner column that exists.
 
     The owner predicate is not optional. It is the only thing standing between
     a caller and somebody else's help request, which carries health, housing
     and financial detail. If a schema is ever found with no owner column at
     all, `discover_schema` raises rather than dropping this clause.
+
+    `any_owner` is the one exception: a Steward or above, whose login the
+    handler has verified, can open every request. It is never taken from what
+    the caller sent.
     """
     if not owner_columns:
         raise ValueError(
@@ -409,6 +413,8 @@ def _where_clause(owner_columns: tuple[str, ...]) -> str:
     owners = " OR ".join(
         f"r.{_identifier(column, 'owner column')} = %s" for column in owner_columns
     )
+    if any_owner:
+        return "WHERE r.req_id = %s"
     return f"WHERE r.req_id = %s\n          AND ({owners})"
 
 
@@ -418,6 +424,7 @@ def build_query(
     owner_columns: tuple[str, ...] | None = None,
     request_columns: Iterable[str] | None = None,
     with_additional_info: bool = True,
+    any_owner: bool = False,
 ) -> str:
     """Build the statement this module runs.
 
@@ -466,7 +473,7 @@ def build_query(
         SELECT
             {select_lines}
         FROM {sch}.{table} r{joins}
-        {_where_clause(tuple(owners))}{order_by}
+        {_where_clause(tuple(owners), any_owner)}{order_by}
     """
 
 
@@ -544,8 +551,14 @@ def _shape_result(rows: list[dict[str, Any]], schema: RequestSchema) -> dict[str
     return result
 
 
-def get_request_full_details(user_id: str, req_id: str) -> dict[str, Any]:
+def get_request_full_details(
+    user_id: str | None, req_id: str, *, any_owner: bool = False
+) -> dict[str, Any]:
     """Read one request row plus its additional info.
+
+    The row is found only if `user_id` is one of the people it belongs to.
+    `any_owner` finds it whoever it belongs to, and is only for a Steward or
+    above whose login has been verified: see `_where_clause`.
 
     On failure returns `{"error": ..., "error_kind": ...}` where `error_kind`
     is one of:
@@ -577,8 +590,10 @@ def get_request_full_details(user_id: str, req_id: str) -> dict[str, Any]:
             owner_columns=schema.owner_columns,
             request_columns=schema.request_columns,
             with_additional_info=schema.with_additional_info,
+            any_owner=any_owner,
         )
-        cur.execute(query, build_params(user_id, req_id, schema.owner_columns))
+        params = (req_id,) if any_owner else build_params(user_id, req_id, schema.owner_columns)
+        cur.execute(query, params)
         rows = cur.fetchall()
 
         if not rows:
