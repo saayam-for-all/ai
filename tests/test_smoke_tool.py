@@ -24,6 +24,7 @@ HANDLERS = {
     "generate_answer": "generate_answer_handler",
     "emergency_contacts": "emergency_contacts_handler",
     "search_orgs": "search_orgs_handler",
+    "navbar_search": "navbar_search_handler",
 }
 
 

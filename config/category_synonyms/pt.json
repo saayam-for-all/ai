@@ -1,0 +1,394 @@
+{
+  "language": "pt",
+  "categories": {
+    "1": [
+      "alimentos e itens essenciais"
+    ],
+    "1.1": [
+      "cesta básica",
+      "banco de alimentos",
+      "comida grátis",
+      "assistência alimentar",
+      "cesta basica",
+      "comida gratis",
+      "assistencia alimentar"
+    ],
+    "1.2": [
+      "compras do mercado",
+      "entrega de compras",
+      "supermercado",
+      "compras e entrega"
+    ],
+    "1.3": [
+      "ajuda na cozinha"
+    ],
+    "1.3.1": [
+      "preparação de refeições básicas",
+      "preparacao de refeicoes basicas"
+    ],
+    "1.3.2": [
+      "cozinhar em festas ou cozinhar em grandes quantidades"
+    ],
+    "1.3.3": [
+      "planejamento nutricional de refeições",
+      "planejamento nutricional de refeicoes"
+    ],
+    "1.3.4": [
+      "guia culinário cultural",
+      "guia culinario cultural"
+    ],
+    "1.3.5": [
+      "outra ajuda culinária",
+      "outra ajuda culinaria"
+    ],
+    "2": [
+      "roupas",
+      "roupa",
+      "assistência com roupas",
+      "assistencia com roupas"
+    ],
+    "2.1": [
+      "doação de roupas",
+      "doar roupas",
+      "doacao de roupas"
+    ],
+    "2.2": [
+      "preciso de roupas",
+      "agasalho",
+      "pegar roupas emprestadas"
+    ],
+    "2.3": [
+      "assistência emergencial com roupas",
+      "assistencia emergencial com roupas"
+    ],
+    "2.4": [
+      "costura"
+    ],
+    "3": [
+      "assistência em moradia",
+      "assistencia em moradia"
+    ],
+    "3.1": [
+      "suporte com contratos de aluguel"
+    ],
+    "3.2": [
+      "pagar aluguel",
+      "despejo",
+      "ajuda com pagamento de aluguel"
+    ],
+    "3.3": [
+      "suporte em reparos e manutenção",
+      "suporte em reparos e manutencao"
+    ],
+    "3.3.1": [
+      "encanador",
+      "canalizador",
+      "vazamento de água",
+      "cano furado",
+      "pia entupida",
+      "encanamento",
+      "vazamento de agua"
+    ],
+    "3.3.2": [
+      "marido de aluguel",
+      "faz-tudo"
+    ],
+    "3.3.3": [
+      "eletricista"
+    ],
+    "3.3.4": [
+      "carpintaria"
+    ],
+    "3.3.5": [
+      "jardinagem"
+    ],
+    "3.3.6": [
+      "hvac ar condicionado",
+      "hvac",
+      "ar condicionado"
+    ],
+    "3.3.7": [
+      "cobertura"
+    ],
+    "3.3.8": [
+      "serralheiro"
+    ],
+    "3.3.9": [
+      "pintor",
+      "pintar parede",
+      "pintura"
+    ],
+    "3.3.10": [
+      "alvenaria concreto",
+      "alvenaria",
+      "concreto"
+    ],
+    "3.3.11": [
+      "metalurgia soldagem",
+      "metalurgia",
+      "soldagem"
+    ],
+    "3.3.12": [
+      "manutenção de piscinas e spa",
+      "manutencao de piscinas e spa"
+    ],
+    "3.3.13": [
+      "outros reparos e manutenção",
+      "outros reparos e manutencao"
+    ],
+    "3.4": [
+      "configuração de serviços básicos",
+      "configuracao de servicos basicos"
+    ],
+    "3.5": [
+      "apartamento para alugar",
+      "casa para alugar",
+      "alugar apartamento",
+      "procura por imóvel para alugar",
+      "procura por imovel para alugar"
+    ],
+    "3.6": [
+      "colega de quarto",
+      "dividir apartamento",
+      "encontrar colega de quarto"
+    ],
+    "3.7": [
+      "ajuda com mudança",
+      "ajuda na mudança",
+      "ajuda com mudanca",
+      "ajuda na mudanca"
+    ],
+    "3.8": [
+      "empresa de mudança",
+      "frete",
+      "suporte para contratar mudanças",
+      "empresa de mudanca",
+      "suporte para contratar mudancas"
+    ],
+    "3.9": [
+      "comprar móveis",
+      "comprar itens para o lar",
+      "comprar moveis"
+    ],
+    "3.10": [
+      "vender móveis",
+      "vender itens do lar",
+      "vender moveis"
+    ],
+    "4": [
+      "apoio educacional e profissional"
+    ],
+    "4.1": [
+      "ajuda com inscrições",
+      "ajuda com inscricoes"
+    ],
+    "4.2": [
+      "revisão de sop e redações",
+      "revisao de sop e redacoes"
+    ],
+    "4.3": [
+      "aulas particulares",
+      "reforço escolar",
+      "tutoria",
+      "reforco escolar"
+    ],
+    "4.3.1": [
+      "aulas de matemática",
+      "matemática",
+      "aulas de matematica",
+      "matematica"
+    ],
+    "4.3.2": [
+      "aulas de inglês",
+      "aprender inglês",
+      "inglês",
+      "aulas de ingles",
+      "aprender ingles",
+      "ingles"
+    ],
+    "4.3.3": [
+      "ciência",
+      "ciencia"
+    ],
+    "4.3.4": [
+      "ciência da computação",
+      "ciencia da computacao"
+    ],
+    "4.3.5": [
+      "preparação para teste",
+      "preparacao para teste"
+    ],
+    "4.3.6": [
+      "outros assuntos"
+    ],
+    "4.4": [
+      "bolsa de estudos",
+      "informações sobre bolsas",
+      "informacoes sobre bolsas"
+    ],
+    "4.5": [
+      "formação de grupos de estudo",
+      "formacao de grupos de estudo"
+    ],
+    "4.6": [
+      "procurar emprego",
+      "currículo",
+      "entrevista de emprego",
+      "orientação de carreira",
+      "curriculo",
+      "orientacao de carreira"
+    ],
+    "4.7": [
+      "compartilhamento de recursos educacionais"
+    ],
+    "5": [
+      "saúde e bem-estar",
+      "saude e bem-estar"
+    ],
+    "5.1": [
+      "médico",
+      "médica",
+      "consulta com médico",
+      "consulta médica",
+      "medico",
+      "medica",
+      "consulta com medico",
+      "consulta medica"
+    ],
+    "5.1.1": [
+      "consulta geral"
+    ],
+    "5.1.2": [
+      "otorrinolaringologia ouvido nariz e garganta"
+    ],
+    "5.1.3": [
+      "dentista",
+      "dor de dente",
+      "saúde bucal odontológica",
+      "saúde bucal",
+      "odontológica",
+      "saude bucal odontologica",
+      "saude bucal",
+      "odontologica"
+    ],
+    "5.1.4": [
+      "cuidados com os olhos visão",
+      "cuidados com os olhos",
+      "visão",
+      "cuidados com os olhos visao",
+      "visao"
+    ],
+    "5.1.5": [
+      "coração pressão arterial",
+      "coração",
+      "pressão arterial",
+      "coracao pressao arterial",
+      "coracao",
+      "pressao arterial"
+    ],
+    "5.1.6": [
+      "ortopedia fisioterapia",
+      "ortopedia",
+      "fisioterapia"
+    ],
+    "5.1.7": [
+      "pele dermatologia",
+      "pele",
+      "dermatologia"
+    ],
+    "5.1.8": [
+      "saúde da mulher saúde reprodutiva",
+      "saúde da mulher",
+      "saúde reprodutiva",
+      "saude da mulher saude reprodutiva",
+      "saude da mulher",
+      "saude reprodutiva"
+    ],
+    "5.1.9": [
+      "vacinação e exames preventivos",
+      "vacinacao e exames preventivos"
+    ],
+    "5.1.10": [
+      "pediatria saúde infantil",
+      "pediatria",
+      "saúde infantil",
+      "pediatria saude infantil",
+      "saude infantil"
+    ],
+    "5.1.11": [
+      "outra preocupação médica",
+      "outra preocupacao medica"
+    ],
+    "5.2": [
+      "entrega de remédios",
+      "remédios",
+      "farmácia",
+      "entrega de medicamentos",
+      "entrega de remedios",
+      "remedios",
+      "farmacia"
+    ],
+    "5.3": [
+      "saúde mental",
+      "ansiedade",
+      "depressão",
+      "apoio à saúde mental",
+      "saude mental",
+      "depressao",
+      "apoio a saude mental"
+    ],
+    "5.4": [
+      "lembretes de medicação",
+      "lembretes de medicacao"
+    ],
+    "5.5": [
+      "educação em saúde",
+      "educacao em saude"
+    ],
+    "6": [
+      "assistência comunitária para idosos",
+      "assistencia comunitaria para idosos"
+    ],
+    "6.1": [
+      "apoio à mudança de idosos",
+      "apoio a mudanca de idosos"
+    ],
+    "6.2": [
+      "celular",
+      "usar o celular",
+      "ajuda digital para idosos"
+    ],
+    "6.3": [
+      "gerenciamento de medicação",
+      "gerenciamento de medicacao"
+    ],
+    "6.4": [
+      "configuração de dispositivos médicos",
+      "configuracao de dispositivos medicos"
+    ],
+    "6.5": [
+      "compromissos eventos e transporte"
+    ],
+    "6.6": [
+      "transporte para consulta médica",
+      "levar ao hospital",
+      "transporte para consultas",
+      "transporte para consulta medica"
+    ],
+    "6.7": [
+      "agendamento de consultas ou tarefas"
+    ],
+    "6.8": [
+      "solidão",
+      "companhia",
+      "conexão social",
+      "solidao",
+      "conexao social"
+    ],
+    "6.9": [
+      "apoio com refeições",
+      "apoio com refeicoes"
+    ]
+  },
+  "spelling": {}
+}

@@ -22,6 +22,38 @@ team works and reviews in.
 A tester can observe: nothing in normal use. Groq calls behave as before; a
 redirect from Groq would now be followed instead of failing.
 
+### Put fixed prompt text first so Groq can cache it — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+Groq caches the matching start of a prompt on `gpt-oss-20b` and `gpt-oss-120b`,
+in 512-token blocks, and cached tokens don't count toward the rate limit. That
+only helps when the fixed text comes first and the user's text comes last.
+
+**Changed**
+
+- **More Organizations** no longer puts `{location}` in the system message,
+  and the Subject, Description and Location lines moved from the top of the
+  user message to the end. About 1,100 tokens of fixed text now come first.
+  The wording is unchanged. In a live check with 5 different requests, 2 got
+  1,024 cached tokens each, which the old order could not get.
+- **Predict Category is unchanged.** Its fixed text was already past 512 tokens
+  before the description, so a reorder got no more cache hits (1 in 8 calls
+  against 2 in 8 with the current order) and would only risk accuracy.
+
+**Added**
+
+- **Cached tokens in `TOKEN_USAGE` logs.** `token_usage.extract_cached_tokens()`
+  reads them from both `ChatGroq` and the raw Groq client. Every log line has
+  `total_cached_tokens` (0 when nothing was cached). `cached_tokens` and
+  `total_cached_tokens` are added to `body.token_usage` only on a cache hit,
+  so a response without one looks exactly as before.
+
+A tester can observe:
+
+- More Organizations requests show `total_cached_tokens` of 1024 on some
+  `TOKEN_USAGE` lines, even when the subject and location differ. Hits depend
+  on which Groq server takes the request, so not every call gets one
+- Predict Category prompts read exactly as before this change
+
 ### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Added**
@@ -53,6 +85,213 @@ A tester can observe:
   for that model instead of calling it;
 - when every model is short, the request returns `503 AI_BUSY` with no model
   call until the soonest refill.
+
+### Generate Answer: Stewards and above can ask about any request · [#169](https://github.com/saayam-for-all/ai/issues/169)
+
+**Added**
+
+- **Stewards, Admins and Super Admins can use the AI chat on someone else's
+  request.** The lookup only finds a request for its creator or beneficiary, so
+  an Admin asking about anyone else's got "No request found". Their role now
+  comes from the login the web app already sends, checked the same way as for
+  the navbar search, and for those three roles the request is found by its ID.
+  The login is checked only when the lookup finds nothing, so people asking
+  about their own requests are answered exactly as before, and a login that is
+  missing, expired, changed or can't be checked gets today's answer.
+  *Observable difference:* none until the DevSecOps step below is done. After
+  that, an Admin asking about another person's request gets 200 with
+  `source: "database"` instead of 404. A Beneficiary or Volunteer still gets
+  404.
+
+**Changed**
+
+- **The code that reads a person's role from their login moved** from
+  `services/navbar_search.py` to `services/caller.py`, unchanged, so Generate
+  Answer can use it without loading the search. *Observable difference:* none.
+
+**Waiting on other teams**
+
+- DevSecOps: pass the `Authorization` header on to Generate Answer, and give
+  the function the same two sign-in settings the navbar search needs.
+- Frontend: the Steward dashboard still lists sample requests, which aren't in
+  the database, so Stewards can't use this from the web app yet. Admins and
+  Super Admins can.
+
+### Navbar search: loads on the test function, and reads the database's current names · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Fixed**
+
+- **The search answered 500 on the test function.** The build runs on a newer
+  Linux than Lambda does, so pip packed a build of `cryptography` that can't
+  load there, and the search is the first code to import it. The build now asks
+  for packages made for Lambda. One of the 59 files it packs changes. The live
+  functions are built in AWS's own container, which already picked the right one.
+  *Observable difference:* the smoke sample "Navbar search: refuses a call
+  without a login" gets 401 instead of 500. No other service changes.
+- **The search used table names the live database no longer has.**
+  `services/search_store.py` read `request`, `req_user_id`, `request_status` and
+  `user_category`, renamed under
+  [database#73](https://github.com/saayam-for-all/database/issues/73) and
+  [database#224](https://github.com/saayam-for-all/database/issues/224), so ID
+  lookups, a person's own requests and the people results would have failed
+  there. It now asks the database which names it has, once per container, as
+  Generate Answer does, and works with either set. A person's role comes from
+  `user_category_map` where there is one, the highest if they hold several, and
+  their own requests include those created for them.
+- **Statuses go by name, not by number.** The Request service and the database
+  repo number the same statuses one apart, so a fixed number could have shown a
+  deleted request. The names now come from the database's own status table, and
+  a request whose status has no name stays hidden.
+
+**Waiting on other teams**
+
+- Database: the search functions merged in
+  [database#262](https://github.com/saayam-for-all/database/pull/262) still use
+  the old names, so they need the current ones before they can run on the live
+  database, as well as the design's scopes.
+
+### Navbar search: the endpoint, roles from the login, help categories and crisis words · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **A `navbar_search` route** (`navbar_search_handler`) runs the Saayam Search
+  Design in order: clean the text, the role from the login, crisis words, IDs,
+  help categories, the three searches in parallel, ranking (#338's
+  `rank_results`) and the fallback flag. `mode=suggest` returns 3 results per
+  type while typing; `mode=results`, the default, returns 20 on Enter.
+- **The role comes from the login's Cognito groups**, the ones the dashboards
+  use, read from the ID token the web app already sends in the Authorization
+  header. `services/cognito_token.py` checks the token's signature with the
+  user pool's public keys, its issuer, app client and expiry, so nothing a
+  caller writes into the request, `requestContext` included, can claim a
+  role. The highest group wins; no group means Beneficiary. No token, or one
+  that fails the check, gets 401. The caller's email finds their own records
+  only once Cognito has verified it.
+- **Every row is checked against what the role's dashboards show**, whatever
+  the database returns, and only that role's fields are returned:
+  - Beneficiaries: their own requests in full and others' open requests as a
+    summary (subject, category, location, status). No people or organizations.
+  - Volunteers: the same, plus the requests they manage in full; other
+    volunteers by name only, never contact details; organizations.
+  - Stewards: every request, volunteers and organizations. Admins and Super
+    Admins: everything.
+  - Resolved and cancelled requests show only to the people on them and to
+    Stewards and above. Deleted requests never show. Descriptions are never
+    returned.
+- **`services/search_categories.py`**: help categories from the text with no
+  AI, using `config/category_synonyms/`. It compares word stems, drops
+  stopwords, applies the curated spelling fixes, and guesses a typo fix only
+  when the text as typed names no category, so "medicne" finds Medicine but
+  "ac not cooling" stays with HVAC instead of turning into cooking.
+- **`config/crisis_words.json` and `services/crisis_words.py`**: crisis phrases
+  in all 12 languages, in four kinds (self harm, danger, medical, disaster). A
+  match sets `crisis.show_emergency_contacts`, so the web app puts the
+  Emergency Contacts card on top, and the search still runs. The phrases need
+  an expert's and native speakers' review before launch; the file records that
+  as pending.
+- **`services/search_store.py`**: the database reads. It calls the Database
+  team's `search_requests`, `search_users` and `search_organizations` with the
+  caller's access level, on a read-only session with a 1 second statement
+  timeout. When the database can't be reached it stops trying for 30 seconds,
+  and the search answers without those results.
+- **`services/search_text.py`**: text folding shared by both, so accents,
+  letter variants (Hindi nukta, Arabic and Urdu letter forms) and punctuation
+  don't matter.
+- The search text is never stored or logged.
+
+**Changed**
+
+- **Ranking (#338) splits words the way the help-category step does**, with
+  `services/search_text.py`. "fontaneria" now matches "Fontanería" and "dont"
+  matches "Don't" as an exact phrase, Arabic and Urdu letter forms match, a
+  Hindi word with vowel signs stays one word, so "पानी" (water) no longer
+  counts as a word match for "पैसे" (money), and Chinese, which has no spaces,
+  is matched by its two-character pieces.
+
+**Waiting on other teams**
+
+- DevSecOps: a route for `navbar_search` with PROXY integration, so the
+  Authorization header reaches the function, and two settings on the
+  function, `SAAYAM_COGNITO_USER_POOL_ID` and `SAAYAM_COGNITO_CLIENT_IDS`.
+  Until they are set the search answers 503.
+- Database: below access level 4 the three functions return only the caller's
+  own rows, so until they follow the design's scopes, Beneficiaries, Volunteers
+  and Stewards find only their own requests, and no people or organizations.
+- Data: the archive lookup. Product: whether the AI fallback ships in 1.0;
+  until then the response only flags `fallback.needed`.
+
+A tester can observe:
+
+- `pytest tests/test_navbar_search.py tests/test_cognito_token.py
+  tests/test_search_categories.py tests/test_crisis_words.py
+  tests/test_search_store.py tests/test_search_text.py` passes;
+- all 267 of the eval set's scored queries land on an expected help category;
+- all 27 crisis queries in the eval set show the card, and none of the others
+  do;
+- "fontaneria urgente" ranks "Fontanería urgente en casa" as an exact phrase
+  (90 points);
+- the smoke test calls `navbar_search` without a login and gets 401, and a
+  forged `requestContext` naming Super Admin gets 401 too.
+
+### Navbar search ranking and the reason on each result · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **`services/search_ranking.py`**, step 7 of the Saayam Search Design.
+  `rank_results` takes what `fetch_all` returned and scores each result with
+  the design's fixed points table: exact phrase in the subject or name 90,
+  every word 80, starts with the text 70, some of the words 60, close spelling
+  50, found only through its help category 40; help requests add +20, +10 or +5
+  for the same, a sibling or the parent help category of the top match, and +10
+  when open and updated in the last 7 days.
+- Results within a section are ordered by points, then the latest update, then
+  the ID, so the same text and role always give the same order. Organizations
+  are listed contributors first, then collaborators, then everyone else, once
+  the database returns those flags. Sections come best match first, and
+  `best_points` is returned for the "under 50" fallback rule.
+- Every result carries `reasons`, codes with their values (such as
+  `same_category` with its category ID) so the web app can show them in each
+  language, and `reason_text`, the same reasons in English, such as "some of
+  your words in the subject, same help category: Donate Clothes, updated 2 days
+  ago".
+- `search_requests` returns only `submission_date`, so that stands in for the
+  latest update until a last-updated column is added; `last_updated_date` is
+  used as soon as a row has it.
+- No database and no network: everything arrives as arguments, and `now` can be
+  passed in.
+
+A tester can observe:
+
+- `pytest tests/test_search_ranking.py` passes, including the design's worked
+  example: for "donat winter cloths", "Giving away winter jackets" scores 90
+  and comes before "Winter clothes for two kids" at 70;
+- the same rows in any input order come back in the same order.
+
+### Navbar search eval set · [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+**Added**
+
+- **`docs/metrics/navbar_search_eval/`**, 303 labelled navbar searches across
+  the five roles and the 12 languages the web app turns on in test and dev,
+  each with the help category it should land on. `meta.json` holds what every
+  case shares (roles, traits, ID formats, length limits, review status);
+  `cases/<code>.json` holds one language, so a native speaker reviews one file.
+  English covers every leaf category; every other language carries the same 12
+  core searches plus the spellings that break it (missing accents, English
+  letters, script variants, regional words). Category IDs come from
+  `help_categories` in `utils/predict_category_list.py`.
+- All 27 crisis cases carry the `crisis` trait so they can be reviewed as one
+  group before launch; `crisis_review` and `native_review` in `meta.json`
+  track that review.
+- **`tests/test_navbar_search_eval_set.py`** checks the set: valid JSON, every
+  expected ID exists, no duplicates, minimum size, every language carries the
+  core searches, and every role and trait is covered.
+
+A tester can observe:
+
+- `pytest tests/test_navbar_search_eval_set.py` passes;
+- renumbering a category the set uses, or dropping a language file from
+  `meta.json`, fails the test and names the case or language.
 
 ### Skip a busy model until its retry-after passes — [#277](https://github.com/saayam-for-all/ai/issues/277)
 

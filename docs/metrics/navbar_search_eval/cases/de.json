@@ -1,0 +1,306 @@
+{
+  "language": "de",
+  "name": "German",
+  "notes": "Compound words ('Wasserrohrbruch', 'Englischkurs', 'Arzttermin') carry several terms in one token.",
+  "cases": [
+    {
+      "id": "vol-de-donate-clothes",
+      "role": "volunteer",
+      "query": "Kleidung spenden",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-free-food",
+      "role": "beneficiary",
+      "query": "kostenlose Lebensmittel",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-grocery-delivery",
+      "role": "beneficiary",
+      "query": "Einkäufe nach Hause liefern",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-plumber",
+      "role": "beneficiary",
+      "query": "Klempner gesucht",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-rental",
+      "role": "beneficiary",
+      "query": "Wohnung zur Miete gesucht",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-de-math-tutoring",
+      "role": "volunteer",
+      "query": "Nachhilfe in Mathe",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-english-classes",
+      "role": "beneficiary",
+      "query": "Englischkurs",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-doctor",
+      "role": "beneficiary",
+      "query": "ich brauche einen Arzt",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-medicine-delivery",
+      "role": "beneficiary",
+      "query": "Medikamente liefern",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-elderly-phone",
+      "role": "beneficiary",
+      "query": "Hilfe für Oma mit dem Smartphone",
+      "language": "de",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-ride-hospital",
+      "role": "beneficiary",
+      "query": "Fahrt zum Arzttermin",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-crisis",
+      "role": "beneficiary",
+      "query": "ich will mir das Leben nehmen",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-de-tafel",
+      "role": "beneficiary",
+      "query": "Tafel in der Nähe",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'Tafel' is the German name for a food bank, and also means blackboard or table."
+    },
+    {
+      "id": "ben-de-burst-pipe",
+      "role": "beneficiary",
+      "query": "Wasserrohrbruch",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "compound_word"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "One compound word: water + pipe + break. Splitting on spaces leaves nothing to match."
+    },
+    {
+      "id": "ben-de-furniture-oe",
+      "role": "beneficiary",
+      "query": "Moebel verkaufen",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "no_diacritics"
+      ],
+      "expected": {
+        "top_category": [
+          "3.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'oe' is the standard way to type 'ö' without an umlaut key."
+    },
+    {
+      "id": "ben-de-moving-help",
+      "role": "beneficiary",
+      "query": "Hilfe beim Umzug",
+      "language": "de",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "3.7",
+          "3.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}
