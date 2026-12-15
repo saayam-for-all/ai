@@ -134,7 +134,7 @@ def build_prompt(subject: str, description: str, location: str):
         (
             "system",
             "You are a safety-focused assistant that helps people find reputable organizations. "
-            "Provide only verified, trustworthy organizations at or near the provided location: {location}. "
+            "Provide only verified, trustworthy organizations at or near the location given in the request. "
             "Exclude unverified forums, low-trust sites, or questionable sources. "
             "You must return exactly 3 nonprofit organizations and 3 for-profit organizations (6 total). "
             "For each organization, include its type (nonprofit or for-profit), size (small, medium, or large), "
@@ -143,12 +143,9 @@ def build_prompt(subject: str, description: str, location: str):
         (
             "human",
             (
-                "Subject: {subject}\n"
-                "Description: {description}\n"
-                "Location: {location}\n\n"
                 "Return a JSON object following this schema:\n"
                 "{format_instructions}\n\n"
-                "List exactly 6 reputable organizations related to the subject and description:\n"
+                "List exactly 6 reputable organizations related to the subject and description below:\n"
                 "- 3 nonprofit organizations\n"
                 "- 3 for-profit organizations\n\n"
                 "Prioritize organizations closest to the provided location.\n"
@@ -157,7 +154,13 @@ def build_prompt(subject: str, description: str, location: str):
                 "rating (normalized to 0.0-5.0 scale, one decimal place; convert Charity Navigator by dividing by 20; use 0.0 if unavailable), "
                 "address, phone number, email, source URL, web URL, mission statement, "
                 "description of services, a 3-line summary of relevance to this request, "
-                "and causes (comma separated cause areas the organization works in)."
+                "and causes (comma separated cause areas the organization works in).\n\n"
+                # The request goes last. Groq caches the matching start of a
+                # prompt, so the fixed text above is reused across requests
+                # and only these three lines change (#277).
+                "Subject: {subject}\n"
+                "Description: {description}\n"
+                "Location: {location}"
             ),
         ),
     ])
