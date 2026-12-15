@@ -54,6 +54,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 3 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
+| [`tests/test_question_words.py`](../../tests/test_question_words.py) | - | #273 | `config/question_words.json` | 37 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 56 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
@@ -71,7 +72,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1560** |
+| | | | **Total** | **1597** |
 
 ## Every test
 
@@ -923,6 +924,25 @@ Provider key names come from settings, so the test function can use its own key 
 | `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
 | `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
 | `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
+
+### `test_question_words.py`
+
+*- · issue #273 · 37 tests*
+
+Question words per language for the navbar search's fallback rule (#273, step 9).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_only_saayams_languages_are_listed` | Only saayams languages are listed. |
+| `test_each_language_has_words_and_no_duplicates` | Each language has words and no duplicates. |
+| `test_native_review_needs_a_reviewer` | Native review needs a reviewer. |
+| `test_english_matches_the_eval_sets_rule` | The eval set keeps its own copy of the English list; the two must agree. |
+| `test_no_question_word_appears_in_a_category_term` | Otherwise a plain category search would turn on the fallback. |
+| `test_questions` | Questions. |
+| `test_not_questions` | Not questions. |
+| `test_the_file_is_read_once` | The file is read once. |
+
+> 8 test functions expand to 37 cases through parametrisation.
 
 ### `test_request_db_schema.py`
 
