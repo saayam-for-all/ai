@@ -1,0 +1,13 @@
+{
+  "name": "Navbar search: refuses a call without a login",
+  "service": "navbar_search",
+  "query": {
+    "q": "food bank"
+  },
+  "expect": {
+    "status": 401,
+    "body_keys": [
+      "error"
+    ]
+  }
+}

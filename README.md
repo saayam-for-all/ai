@@ -244,6 +244,26 @@ the row is read to fill in what is missing. See issue #169.
 one of the two payload styles must be satisfied: either `subject` **and**
 `description`, or `user_id` **and** `req_id`.
 
+#### Who can ask about a request
+
+`user_id` has to be one of the people the request belongs to: its creator or
+its beneficiary. Stewards, Admins and Super Admins see everyone's requests in
+their dashboards, so they can ask about any of them. For these roles `req_id`
+is enough, and `user_id` doesn't have to match.
+
+Their role comes from the login the web app sends in the `Authorization`
+header, once `services/cognito_token.py` has checked its signature, issuer, app
+client and expiry. A role written anywhere else in the request is ignored. The
+login is checked only when no request is found for that `user_id`. If it is
+missing or fails the check, the answer is the same as without a login.
+
+This needs two things that are set up outside this repository. Without either
+one, everyone gets the answer they would get without a login:
+
+- The API Gateway template for this route passes the `Authorization` header on.
+- The function has the settings `SAAYAM_COGNITO_USER_POOL_ID` and
+  `SAAYAM_COGNITO_CLIENT_IDS` (more than one is separated by commas).
+
 #### Response
 ```json
 { "answer": "<markdown>", "source": "request" }
