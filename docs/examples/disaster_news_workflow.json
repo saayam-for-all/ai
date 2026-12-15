@@ -1,0 +1,785 @@
+{
+  "verification": "Deterministic mock replay only; not live provider verification.",
+  "fixture_provenance": "Explicitly synthetic normalized provider records for deterministic workflow tests; not recordings or live evidence. Recorded USGS/GDACS adapter tests live in their existing fixture directories.",
+  "results": [
+    {
+      "scenario": "earthquake",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan yesterday.",
+        "timezone": "Asia/Tokyo",
+        "published_at": "2026-12-02T12:30:00Z",
+        "reference_at": "2026-12-02T12:00:00Z"
+      },
+      "mock_official_record": {
+        "event_id": "fixture-earthquake-1",
+        "event_type": "earthquake",
+        "severity": "severe",
+        "headline": "Synthetic earthquake fixture; not a real event claim",
+        "started_at": "2026-12-01T06:00:00Z",
+        "expires_at": "2026-12-04T06:00:00Z",
+        "latitude": 35.68,
+        "longitude": 139.69,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "high",
+        "url": "https://example.test/usgs/earthquake",
+        "magnitude": 6.5
+      },
+      "mock_model_calls": 1,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "matched",
+          "disaster_detected": true,
+          "confidence": "high",
+          "events": [
+            {
+              "event_id": "fixture-earthquake-1",
+              "event_type": "earthquake",
+              "severity": "severe",
+              "headline": "Synthetic earthquake fixture; not a real event claim",
+              "started_at": "2026-12-01T06:00:00Z",
+              "expires_at": "2026-12-04T06:00:00Z",
+              "impact_zone": {
+                "type": "Polygon",
+                "coordinates": [
+                  [
+                    [
+                      139.69,
+                      35.9511
+                    ],
+                    [
+                      139.6247,
+                      35.9459
+                    ],
+                    [
+                      139.5619,
+                      35.9304
+                    ],
+                    [
+                      139.5041,
+                      35.9053
+                    ],
+                    [
+                      139.4534,
+                      35.8715
+                    ],
+                    [
+                      139.412,
+                      35.8303
+                    ],
+                    [
+                      139.3813,
+                      35.7834
+                    ],
+                    [
+                      139.3624,
+                      35.7324
+                    ],
+                    [
+                      139.3563,
+                      35.6795
+                    ],
+                    [
+                      139.3629,
+                      35.6267
+                    ],
+                    [
+                      139.3821,
+                      35.5759
+                    ],
+                    [
+                      139.413,
+                      35.5291
+                    ],
+                    [
+                      139.4546,
+                      35.4881
+                    ],
+                    [
+                      139.5051,
+                      35.4544
+                    ],
+                    [
+                      139.5627,
+                      35.4295
+                    ],
+                    [
+                      139.6251,
+                      35.4141
+                    ],
+                    [
+                      139.69,
+                      35.4089
+                    ],
+                    [
+                      139.7549,
+                      35.4141
+                    ],
+                    [
+                      139.8173,
+                      35.4295
+                    ],
+                    [
+                      139.8749,
+                      35.4544
+                    ],
+                    [
+                      139.9254,
+                      35.4881
+                    ],
+                    [
+                      139.967,
+                      35.5291
+                    ],
+                    [
+                      139.9979,
+                      35.5759
+                    ],
+                    [
+                      140.0171,
+                      35.6267
+                    ],
+                    [
+                      140.0237,
+                      35.6795
+                    ],
+                    [
+                      140.0176,
+                      35.7324
+                    ],
+                    [
+                      139.9987,
+                      35.7834
+                    ],
+                    [
+                      139.968,
+                      35.8303
+                    ],
+                    [
+                      139.9266,
+                      35.8715
+                    ],
+                    [
+                      139.8759,
+                      35.9053
+                    ],
+                    [
+                      139.8181,
+                      35.9304
+                    ],
+                    [
+                      139.7553,
+                      35.9459
+                    ],
+                    [
+                      139.69,
+                      35.9511
+                    ]
+                  ]
+                ]
+              },
+              "impact_zone_fallback": {
+                "center": [
+                  35.68,
+                  139.69
+                ],
+                "radius_km": 30.0
+              },
+              "boundary_source": "modelled",
+              "verified_by": [
+                {
+                  "source": "USGS",
+                  "url": "https://example.test/usgs/earthquake",
+                  "retrieved_at": "2026-12-02T18:00:00Z"
+                }
+              ],
+              "llm_cross_check": {
+                "status": "checked",
+                "provider": "gemini",
+                "model": "gemini-fixture",
+                "verdict": "same",
+                "agrees": true,
+                "notes": "Synthetic model verdict; no live check.",
+                "checked_at": "2026-12-02T18:00:00Z"
+              },
+              "volunteer_band_km": 30,
+              "advisory": "Synthetic earthquake fixture; not a real event claim, reported by USGS. The impact zone is a modelled circle of about 30 km, not an observed boundary."
+            }
+          ],
+          "sources_checked": [
+            {
+              "source": "USGS",
+              "event_types": [
+                "earthquake"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "earthquake",
+            "reported_location": "Tokyo, Japan",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-30T15:00:00Z",
+              "end": "2026-12-01T15:00:00Z",
+              "end_exclusive": true,
+              "timezone": "Asia/Tokyo"
+            },
+            "time_text": "yesterday",
+            "magnitude": 6.5,
+            "reported_severity": null,
+            "reference_at": "2026-12-02T12:00:00Z",
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 35.68,
+              "longitude": 139.69
+            }
+          },
+          "cross_check_summary": {
+            "checked": 1,
+            "agreed": 1,
+            "disagreed": 0,
+            "unavailable": 0
+          }
+        }
+      }
+    },
+    {
+      "scenario": "flood",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "Severe flooding was reported in Chennai, India on November 28, 2026.",
+        "timezone": "Asia/Kolkata",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "mock_official_record": {
+        "event_id": "fixture-flood-1",
+        "event_type": "flood",
+        "severity": "severe",
+        "headline": "Synthetic flood fixture; not a real event claim",
+        "started_at": "2026-11-27T00:00:00Z",
+        "expires_at": null,
+        "latitude": 13.0827,
+        "longitude": 80.2707,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "medium",
+        "url": "https://example.test/gdacs/flood",
+        "area": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                80.17070000000001,
+                12.982700000000001
+              ],
+              [
+                80.3707,
+                12.982700000000001
+              ],
+              [
+                80.3707,
+                13.1827
+              ],
+              [
+                80.17070000000001,
+                13.1827
+              ],
+              [
+                80.17070000000001,
+                12.982700000000001
+              ]
+            ]
+          ]
+        }
+      },
+      "mock_model_calls": 1,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "matched",
+          "disaster_detected": true,
+          "confidence": "medium",
+          "events": [
+            {
+              "event_id": "fixture-flood-1",
+              "event_type": "flood",
+              "severity": "severe",
+              "headline": "Synthetic flood fixture; not a real event claim",
+              "started_at": "2026-11-27T00:00:00Z",
+              "expires_at": null,
+              "impact_zone": {
+                "type": "Polygon",
+                "coordinates": [
+                  [
+                    [
+                      80.17070000000001,
+                      12.982700000000001
+                    ],
+                    [
+                      80.3707,
+                      12.982700000000001
+                    ],
+                    [
+                      80.3707,
+                      13.1827
+                    ],
+                    [
+                      80.17070000000001,
+                      13.1827
+                    ],
+                    [
+                      80.17070000000001,
+                      12.982700000000001
+                    ]
+                  ]
+                ]
+              },
+              "impact_zone_fallback": {
+                "center": [
+                  13.0827,
+                  80.2707
+                ],
+                "radius_km": 30.0
+              },
+              "boundary_source": "authoritative",
+              "verified_by": [
+                {
+                  "source": "GDACS",
+                  "url": "https://example.test/gdacs/flood",
+                  "retrieved_at": "2026-12-02T18:00:00Z"
+                }
+              ],
+              "llm_cross_check": {
+                "status": "checked",
+                "provider": "gemini",
+                "model": "gemini-fixture",
+                "verdict": "same",
+                "agrees": true,
+                "notes": "Synthetic model verdict; no live check.",
+                "checked_at": "2026-12-02T18:00:00Z"
+              },
+              "volunteer_band_km": 30,
+              "advisory": "Synthetic flood fixture; not a real event claim, reported by GDACS. The impact zone is the affected area published by GDACS."
+            }
+          ],
+          "sources_checked": [
+            {
+              "source": "GDACS",
+              "event_types": [
+                "flood"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "flood",
+            "reported_location": "Chennai, India",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-27T18:30:00Z",
+              "end": "2026-11-28T18:30:00Z",
+              "end_exclusive": true,
+              "timezone": "Asia/Kolkata"
+            },
+            "time_text": "November 28, 2026",
+            "magnitude": null,
+            "reported_severity": "severe",
+            "reference_at": null,
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 13.0827,
+              "longitude": 80.2707
+            }
+          },
+          "cross_check_summary": {
+            "checked": 1,
+            "agreed": 1,
+            "disagreed": 0,
+            "unavailable": 0
+          }
+        }
+      }
+    },
+    {
+      "scenario": "wildfire",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "A wildfire spread near Los Angeles, California on November 29, 2026.",
+        "timezone": "America/Los_Angeles",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "mock_official_record": {
+        "event_id": "fixture-wildfire-1",
+        "event_type": "wildfire",
+        "severity": "severe",
+        "headline": "Synthetic wildfire fixture; not a real event claim",
+        "started_at": "2026-11-28T00:00:00Z",
+        "expires_at": null,
+        "latitude": 34.1082,
+        "longitude": -118.5336,
+        "radius_km": 30.0,
+        "volunteer_band_km": 30,
+        "confidence": "high",
+        "url": "https://example.test/gdacs/wildfire",
+        "area": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -118.6336,
+                34.008199999999995
+              ],
+              [
+                -118.43360000000001,
+                34.008199999999995
+              ],
+              [
+                -118.43360000000001,
+                34.2082
+              ],
+              [
+                -118.6336,
+                34.2082
+              ],
+              [
+                -118.6336,
+                34.008199999999995
+              ]
+            ]
+          ]
+        }
+      },
+      "mock_model_calls": 1,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "matched",
+          "disaster_detected": true,
+          "confidence": "high",
+          "events": [
+            {
+              "event_id": "fixture-wildfire-1",
+              "event_type": "wildfire",
+              "severity": "severe",
+              "headline": "Synthetic wildfire fixture; not a real event claim",
+              "started_at": "2026-11-28T00:00:00Z",
+              "expires_at": null,
+              "impact_zone": {
+                "type": "Polygon",
+                "coordinates": [
+                  [
+                    [
+                      -118.6336,
+                      34.008199999999995
+                    ],
+                    [
+                      -118.43360000000001,
+                      34.008199999999995
+                    ],
+                    [
+                      -118.43360000000001,
+                      34.2082
+                    ],
+                    [
+                      -118.6336,
+                      34.2082
+                    ],
+                    [
+                      -118.6336,
+                      34.008199999999995
+                    ]
+                  ]
+                ]
+              },
+              "impact_zone_fallback": {
+                "center": [
+                  34.1082,
+                  -118.5336
+                ],
+                "radius_km": 30.0
+              },
+              "boundary_source": "authoritative",
+              "verified_by": [
+                {
+                  "source": "GDACS",
+                  "url": "https://example.test/gdacs/wildfire",
+                  "retrieved_at": "2026-12-02T18:00:00Z"
+                }
+              ],
+              "llm_cross_check": {
+                "status": "checked",
+                "provider": "gemini",
+                "model": "gemini-fixture",
+                "verdict": "same",
+                "agrees": true,
+                "notes": "Synthetic model verdict; no live check.",
+                "checked_at": "2026-12-02T18:00:00Z"
+              },
+              "volunteer_band_km": 30,
+              "advisory": "Synthetic wildfire fixture; not a real event claim, reported by GDACS. The impact zone is the affected area published by GDACS."
+            }
+          ],
+          "sources_checked": [
+            {
+              "source": "GDACS",
+              "event_types": [
+                "wildfire"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "wildfire",
+            "reported_location": "Los Angeles, California",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-29T08:00:00Z",
+              "end": "2026-11-30T08:00:00Z",
+              "end_exclusive": true,
+              "timezone": "America/Los_Angeles"
+            },
+            "time_text": "November 29, 2026",
+            "magnitude": null,
+            "reported_severity": null,
+            "reference_at": null,
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 34.1082,
+              "longitude": -118.5336
+            }
+          },
+          "cross_check_summary": {
+            "checked": 1,
+            "agreed": 1,
+            "disagreed": 0,
+            "unavailable": 0
+          }
+        }
+      }
+    },
+    {
+      "scenario": "earthquake_published_only",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan yesterday.",
+        "published_at": "2026-12-02T12:00:00Z"
+      },
+      "mock_official_record": null,
+      "mock_model_calls": 0,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "unresolved",
+          "reason": "missing_or_ambiguous_occurrence_time",
+          "disaster_detected": null,
+          "confidence": "unverified",
+          "events": [],
+          "sources_checked": [],
+          "extracted": {
+            "event_type": "earthquake",
+            "reported_location": "Tokyo, Japan",
+            "occurred_at": null,
+            "occurrence_time_range": null,
+            "time_text": "yesterday",
+            "magnitude": 6.5,
+            "reported_severity": null,
+            "reference_at": null,
+            "published_at": "2026-12-02T12:00:00Z"
+          },
+          "advisory": "This report is unresolved. This is not an all-clear for the location."
+        }
+      }
+    },
+    {
+      "scenario": "earthquake_no_match",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "A magnitude 6.5 earthquake struck near Tokyo, Japan yesterday.",
+        "timezone": "Asia/Tokyo",
+        "published_at": "2026-12-02T12:30:00Z",
+        "reference_at": "2026-12-02T12:00:00Z"
+      },
+      "mock_official_record": null,
+      "mock_model_calls": 0,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "unresolved",
+          "reason": "no_authoritative_match",
+          "disaster_detected": null,
+          "confidence": "unverified",
+          "events": [],
+          "sources_checked": [
+            {
+              "source": "USGS",
+              "event_types": [
+                "earthquake"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "earthquake",
+            "reported_location": "Tokyo, Japan",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-30T15:00:00Z",
+              "end": "2026-12-01T15:00:00Z",
+              "end_exclusive": true,
+              "timezone": "Asia/Tokyo"
+            },
+            "time_text": "yesterday",
+            "magnitude": 6.5,
+            "reported_severity": null,
+            "reference_at": "2026-12-02T12:00:00Z",
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 35.68,
+              "longitude": 139.69
+            }
+          },
+          "advisory": "This report is unresolved. This is not an all-clear for the location."
+        }
+      }
+    },
+    {
+      "scenario": "flood_no_match",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "Severe flooding was reported in Chennai, India on November 28, 2026.",
+        "timezone": "Asia/Kolkata",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "mock_official_record": null,
+      "mock_model_calls": 0,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "unresolved",
+          "reason": "no_authoritative_match",
+          "disaster_detected": null,
+          "confidence": "unverified",
+          "events": [],
+          "sources_checked": [
+            {
+              "source": "GDACS",
+              "event_types": [
+                "flood"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "flood",
+            "reported_location": "Chennai, India",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-27T18:30:00Z",
+              "end": "2026-11-28T18:30:00Z",
+              "end_exclusive": true,
+              "timezone": "Asia/Kolkata"
+            },
+            "time_text": "November 28, 2026",
+            "magnitude": null,
+            "reported_severity": "severe",
+            "reference_at": null,
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 13.0827,
+              "longitude": 80.2707
+            }
+          },
+          "advisory": "This report is unresolved. This is not an all-clear for the location."
+        }
+      }
+    },
+    {
+      "scenario": "wildfire_no_match",
+      "input": {
+        "service": "disaster_check",
+        "news_snippet": "A wildfire spread near Los Angeles, California on November 29, 2026.",
+        "timezone": "America/Los_Angeles",
+        "published_at": "2026-12-02T12:30:00Z"
+      },
+      "mock_official_record": null,
+      "mock_model_calls": 0,
+      "response": {
+        "statusCode": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        },
+        "body": {
+          "status": "unresolved",
+          "reason": "no_authoritative_match",
+          "disaster_detected": null,
+          "confidence": "unverified",
+          "events": [],
+          "sources_checked": [
+            {
+              "source": "GDACS",
+              "event_types": [
+                "wildfire"
+              ],
+              "status": "ok",
+              "retrieved_at": "2026-12-02T18:00:00Z"
+            }
+          ],
+          "extracted": {
+            "event_type": "wildfire",
+            "reported_location": "Los Angeles, California",
+            "occurred_at": null,
+            "occurrence_time_range": {
+              "start": "2026-11-29T08:00:00Z",
+              "end": "2026-11-30T08:00:00Z",
+              "end_exclusive": true,
+              "timezone": "America/Los_Angeles"
+            },
+            "time_text": "November 29, 2026",
+            "magnitude": null,
+            "reported_severity": null,
+            "reference_at": null,
+            "published_at": "2026-12-02T12:30:00Z",
+            "coordinates": {
+              "latitude": 34.1082,
+              "longitude": -118.5336
+            }
+          },
+          "advisory": "This report is unresolved. This is not an all-clear for the location."
+        }
+      }
+    }
+  ]
+}

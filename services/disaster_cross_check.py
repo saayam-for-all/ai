@@ -93,6 +93,7 @@ WHAT WAS EXTRACTED FROM THE SNIPPET:
 - place: {claim_place}
 - time: {claim_time}
 - magnitude: {claim_magnitude}
+- reported severity: {claim_severity}
 
 NEWS SNIPPET:
 <snippet>
@@ -187,8 +188,12 @@ def build_prompt(claim, event):
         claim_type=claim.get("event_type") or "not stated",
         # Part 4 calls the place reported_location.
         claim_place=claim.get("reported_location") or claim.get("place") or "not stated",
-        claim_time=claim.get("occurred_at") or claim.get("time_text") or "not stated",
+        claim_time=(claim.get("occurred_at")
+                    or (json.dumps(claim["occurrence_time_range"], sort_keys=True)
+                        if claim.get("occurrence_time_range") else None)
+                    or claim.get("time_text") or "not stated"),
         claim_magnitude=claim.get("magnitude") or "not stated",
+        claim_severity=claim.get("reported_severity") or "not stated",
         snippet=snippet,
     )
 

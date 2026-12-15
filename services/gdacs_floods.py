@@ -223,6 +223,8 @@ def _features(payload):
 
 def _flood(feature):
     properties = feature["properties"]
+    if properties["eventtype"] != "FL":
+        raise ValueError("listed event is not a flood")
     longitude, latitude = feature["geometry"]["coordinates"][:2]
     # A flood's own alert level is the highest it has ever reached. The
     # episode's level is where it stands at the latest update, and that is
@@ -264,6 +266,8 @@ def _affected_area(flood):
     polygons = []
     for feature in _features(payload) if payload is not None else []:
         properties = feature["properties"]
+        if properties["eventtype"] != "FL":
+            raise ValueError("affected area is not for a flood")
         if (properties["eventid"], properties["episodeid"]) != wanted:
             raise ValueError(f"asked for flood {wanted}, answered for {(properties['eventid'], properties['episodeid'])}")
         if properties.get("Class") != "Poly_Affected":
