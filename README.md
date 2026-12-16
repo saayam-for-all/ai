@@ -664,6 +664,39 @@ curl -X POST https://<api-gateway-url>/more-organizations \
 
 ---
 
+### Counting failures in CloudWatch
+
+The model-backed routes use **non-proxy** integration, so API Gateway answers
+HTTP 200 even when the handler returns a `502` or `503`. Its 5xx metric and
+access logs do not show those failures. The aggregator's direct calls to More
+Organizations skip API Gateway altogether.
+
+Those handlers therefore log the status they returned, as one line:
+
+```
+HANDLER_RESULT {"service": "search_orgs", "status": 502, "code": "ORG_SEARCH_UNAVAILABLE", "degraded": null, "duration_ms": 1675, "request_id": "..."}
+```
+
+To get the status distribution in CloudWatch Logs Insights, select the log
+groups of the functions and run:
+
+```sql
+fields @timestamp, @message
+| filter @message like /^HANDLER_RESULT /
+| parse @message /"service": "(?<service>[^"]+)"/
+| parse @message /"status": (?<status>\d+|null)/
+| parse @message /"duration_ms": (?<duration_ms>\d+)/
+| stats count(*) as requests, avg(duration_ms) as mean_ms, pct(duration_ms, 95) as p95_ms
+  by service, status
+```
+
+An invocation with a `REPORT` line and no `HANDLER_RESULT` line was stopped
+before it finished, normally by the function's timeout. `duration_ms` leaves out
+Lambda's start-up time. Emergency Contacts and Navbar Search use proxy
+integration, so the gateway already shows their real status.
+
+---
+
 ## Agentic Memory (issue #197)
 
 Generate Answer forwards only the last 20 messages of `conversation_history`
