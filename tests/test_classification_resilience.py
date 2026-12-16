@@ -261,8 +261,7 @@ def test_all_groq_failures_exhaust_the_chain_without_gemini(monkeypatch):
 
 def test_total_chain_failure_is_a_clear_502(monkeypatch):
     monkeypatch.setattr(
-        LF,
-        "predict_categories",
+        "services.classification_service.predict_categories",
         lambda _description: (_ for _ in ()).throw(
             ModelChainExhausted(
                 "predict_category failed: model chain exhausted after 4 attempts"

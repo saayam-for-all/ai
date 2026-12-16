@@ -126,7 +126,7 @@ def database(monkeypatch):
 
 @pytest.fixture
 def model():
-    with mock.patch.object(LF, "generate_ai_answer", return_value="Call a plumber.") as generate:
+    with mock.patch("utils.generate_answer_service.generate_ai_answer", return_value="Call a plumber.") as generate:
         yield generate
 
 

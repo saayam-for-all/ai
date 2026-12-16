@@ -171,10 +171,10 @@ class _FailingChatModel:
 
 
 def _answer(monkeypatch, error):
-    import utils
+    import utils.chat_service
 
     monkeypatch.setattr(
-        utils, "create_chat_model",
+        utils.chat_service, "create_chat_model",
         lambda target, temperature: _FailingChatModel(error),
     )
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
@@ -188,7 +188,7 @@ def test_generate_answer_returns_busy_when_every_model_is_rate_limited(monkeypat
 
 
 def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
-    import utils
+    import utils.chat_service
     from utils.model_fallback import ModelNotConfiguredError
 
     def create(target, temperature):
@@ -196,7 +196,7 @@ def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
             raise ModelNotConfiguredError("Gemini API key is not configured")
         return _FailingChatModel(_groq_error(RateLimitError, 429))
 
-    monkeypatch.setattr(utils, "create_chat_model", create)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", create)
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
 
     _assert_busy(LF.generate_answer_handler({"body": json.dumps(body)}, None))
@@ -215,14 +215,20 @@ _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
 
 
+class _FailingGroqClient:
+    """Raw Groq client fake: chat.completions.create raises ``error``."""
+
+    def __init__(self, error):
+        def create(**_kwargs):
+            raise error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
+
 def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
-    groq = _FailingChatModel(groq_error) if groq_error else None
-    monkeypatch.setattr(
-        sg, "create_chat_model",
-        lambda target, **kwargs: groq,
-    )
+    groq = _FailingGroqClient(groq_error) if groq_error else None
+    monkeypatch.setattr(sg, "get_groq_client", lambda: groq)
 
 
 def _subject(description):
@@ -389,7 +395,7 @@ def test_second_request_returns_busy_without_calling_groq_again(monkeypatch):
 
 
 def test_generate_answer_skips_a_model_still_in_its_retry_after(monkeypatch):
-    import utils
+    import utils.chat_service
 
     made = []
 
@@ -397,7 +403,7 @@ def test_generate_answer_skips_a_model_still_in_its_retry_after(monkeypatch):
         made.append(target.model)
         return _FailingChatModel(_groq_error(RateLimitError, 429, retry_after=45))
 
-    monkeypatch.setattr(utils, "create_chat_model", create)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", create)
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
     LF.generate_answer_handler({"body": json.dumps(body)}, None)
     first = list(made)
@@ -440,11 +446,11 @@ def test_volunteer_skills_is_busy_without_a_call_when_no_model_can_fit(monkeypat
 
 
 def test_generate_answer_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
-    import utils
+    import utils.chat_service
 
     made = []
     monkeypatch.setattr(
-        utils, "create_chat_model",
+        utils.chat_service, "create_chat_model",
         lambda target, temperature: made.append(target.model)
         or _FailingChatModel(_groq_error(RateLimitError, 429)),
     )
