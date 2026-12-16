@@ -395,7 +395,7 @@ class _FakeChatModel:
 def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_FakeChatModel(input_tokens=400, output_tokens=6)))
+    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _FakeChatModel(input_tokens=400, output_tokens=6))
 
     sg.generate_subject_from_description("I need help with my rent this month")
 
@@ -739,7 +739,7 @@ def test_every_subject_branch_records_usage(monkeypatch, capsys, description, br
     import utils.subject_generator as sg
 
     fake = _FakeChatModel(content="A Subject", input_tokens=500, output_tokens=12)
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(fake))
+    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: fake)
 
     sg.generate_subject_from_description(description)
 
@@ -767,21 +767,21 @@ def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
                     raise RuntimeError("bad payload")
             return _M()
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_Broken()))
+    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _Broken())
 
     assert sg.generate_subject_from_description(SHORT) == SHORT
 
     (record,) = _usage_lines(capsys)
     # Groq's tokens were spent even though its answer was unusable.
-    assert [c["provider"] for c in record["calls"]] == ["groq"]
-    assert record["total_tokens"] == 540
+    assert [c["provider"] for c in record["calls"]] == ["groq", "groq"]
+    assert record["total_tokens"] == 1080
 
 
 @pytest.mark.integration
 def test_subject_with_no_provider_logs_nothing_spent(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(None))
+    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: None)
 
     sg.generate_subject_from_description(SHORT)
 
@@ -858,15 +858,15 @@ def test_a_failing_model_on_a_long_description_still_reports(monkeypatch, capsys
                     raise RuntimeError("bad payload")
             return _M()
 
-    monkeypatch.setattr(sg, "get_groq_llm", _returning(_AnswersThenBreaks()))
+    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _AnswersThenBreaks())
 
     subject = sg.generate_subject_from_description(LONG)
 
     assert subject and len(subject) <= 70  # fell back to the description
     (record,) = _usage_lines(capsys)
-    assert [c["provider"] for c in record["calls"]] == ["groq"]
-    assert [c["branch"] for c in record["calls"]] == ["long"]
-    assert record["total_tokens"] == 630  # paid, but no usable answer
+    assert [c["provider"] for c in record["calls"]] == ["groq", "groq"]
+    assert [c["branch"] for c in record["calls"]] == ["long", "long"]
+    assert record["total_tokens"] == 1260  # paid, but no usable answer
 
 
 # ---------------------------------------------------------------------------

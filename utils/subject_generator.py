@@ -1,9 +1,13 @@
 import re
 
 from utils import token_usage
-from utils.model_fallback import busy_error, describe_model_error
-# Groq only until this moves onto the shared model chain (#277).
-from utils.client import GROQ_MODEL, get_groq_llm
+from utils.model_fallback import (
+    ModelChainBusy,
+    ModelChainExhausted,
+    run_model_chain,
+)
+
+from utils.client import GROQ_TEMPERATURE, create_chat_model
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
 # being told not to.
@@ -33,18 +37,6 @@ def _truncate_with_word_boundary(text: str, max_length: int) -> str:
         return truncated[:last_space].strip()
 
     return truncated.strip()
-
-def _raise_if_busy(provider_errors):
-    """Every provider was rate limited or timed out: say so (#277).
-
-    Without this the description's first 70 characters came back as if a model
-    had written them. The handler turns this into the AI_BUSY response, and the
-    web client falls back to its own subject.
-    """
-    busy = busy_error(provider_errors, "generate_subject")
-    if busy is not None:
-        raise busy
-
 
 def _invoke_counted(llm, prompt, provider, model, accumulator, branch):
     """Invoke a LangChain model and record what the call cost.
@@ -93,11 +85,6 @@ def _generate_subject(description: str, max_length: int, usage: dict) -> str:
     
     description = description.strip()
 
-    # declaring prompt
-    # Every provider failure, so the end of each branch can tell "all busy"
-    # apart from "something else went wrong".
-    provider_errors = []
-
     prompt = f"""You are writing the subject line for a help request. Produce ONE concise, specific subject (max {max_length} characters) for the description below. Write it as the person's own request or concern, never as a diagnosis or clinical assessment.
 
 Rules:
@@ -117,55 +104,36 @@ Examples (description -> subject):
 
 Description: {description}"""
 
-    # ---------- CASE 1: Short description ----------
+    branch = "short" if len(description) <= max_length else "long"
 
-    # If description is already short enough, use it directly (with some processing)
-    if len(description) <= max_length:
-        # generate a better summary if possible, but fallback to truncated description
-        truncated = description[:max_length]
+    def invoke(target):
+        llm = create_chat_model(target, temperature=GROQ_TEMPERATURE)
+        return _invoke_counted(
+            llm, prompt, target.provider, target.model, usage, branch
+        )
 
-        # Try Groq (LangChain) first
-        if (groq_llm := get_groq_llm()) is not None:
-            try:
-                content = _invoke_counted(
-                    groq_llm, prompt, "groq", GROQ_MODEL, usage, "short"
-                )
-                generated_subject = _clean_subject(content)
-
-                # Strictly enforce max_length - truncate if necessary
-                if len(generated_subject) <= max_length:
-                    return generated_subject
-                return _truncate_with_word_boundary(generated_subject, max_length)
-            except Exception as e:
-                provider_errors.append(e)
-                print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
-
-        _raise_if_busy(provider_errors)
-
-        # Final fallback: return original description
+    try:
+        content = run_model_chain(
+            invoke=invoke,
+            is_valid=lambda result: isinstance(result, str) and bool(result.strip()),
+            operation="generate_subject",
+        )
+    except ModelChainBusy:
+        raise
+    except ModelChainExhausted:
+        # Preserve the non-busy fallback without logging user text.
         print("Error generating subject, using truncated description")
-        return truncated
+        if branch == "short":
+            return description[:max_length]
+        return _truncate_with_word_boundary(description, max_length)
 
-    # ---------- CASE 2: Long description ----------
+    if branch == "short":
+        generated_subject = _clean_subject(content)
+    else:
+        generated_subject = (
+            str(content).strip().strip('"').strip("'") or "General Inquiry"
+        )
 
-    # Try Groq (LangChain) first
-    if (groq_llm := get_groq_llm()) is not None:
-        try:
-            content = _invoke_counted(
-                groq_llm, prompt, "groq", GROQ_MODEL, usage, "long"
-            )
-            generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
-
-            # Strictly enforce max_length (70 characters)
-            if len(generated_subject) <= max_length:
-                return generated_subject
-            return _truncate_with_word_boundary(generated_subject, max_length)
-        except Exception as e:
-            provider_errors.append(e)
-            print(f"Error generating subject with Groq (LangChain): {describe_model_error(e)}")
-
-    _raise_if_busy(provider_errors)
-
-    # Final fallback: return truncated description (strictly enforce max_length)
-    print("Error generating subject from description, using truncated description")
-    return _truncate_with_word_boundary(description, max_length)
+    if len(generated_subject) <= max_length:
+        return generated_subject
+    return _truncate_with_word_boundary(generated_subject, max_length)
