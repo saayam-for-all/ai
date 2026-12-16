@@ -10,6 +10,28 @@ team works and reviews in.
 
 ## Unreleased
 
+### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
+
+Groq's free plan now allows 100 requests a day per model. Every service starts
+on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
+mostly waits. Moving a service to the other model should be a config change.
+
+**Added**
+
+- **`service_order` in `config/model_routing.json`** sets the model order for
+  each service: More Organizations, Generate Answer, Predict Category,
+  volunteer skills, Generate Subject and Summarize Memory. `model_chain` is
+  unchanged and still holds each model's options. `search_orgs` is set to
+  `gpt-oss-120b` then `gpt-oss-20b`; every other service keeps `gpt-oss-20b`
+  then `gpt-oss-120b`.
+- `run_model_chain` without `targets` uses the order set for its operation's
+  service (the part of the name before the first dot), and the default chain
+  for a service that isn't listed. A model a service doesn't list stays at
+  the end as a fallback. A bad `service_order` fails the cold start.
+
+A tester can observe: nothing yet. Every live service keeps its current
+order. More Organizations reads this order once its own hardcoded order is
+removed.
 
 ### Generate Subject: a faster first call after idle · [#322](https://github.com/saayam-for-all/ai/issues/322)
 
