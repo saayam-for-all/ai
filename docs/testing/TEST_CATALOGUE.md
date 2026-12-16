@@ -46,6 +46,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
+| [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
@@ -86,7 +87,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1895** |
+| | | | **Total** | **1906** |
 
 ## Every test
 
@@ -715,6 +716,24 @@ Tests for grounded organization retrieval - issue #197, stack 3.
 | `test_one_citys_record_never_leaks_into_another_city` | Housing in Houston returns Houston's shelter and never Chicago's: a record must not widen its own service area. |
 | `test_the_demo_prints_matches_with_sources_and_says_when_nothing_matches` | The demo shows the main behaviours in plain text: a local match, a match through the category graph, a national fallback, and two empty answers. |
 | `test_the_demo_flag_runs_the_demo_and_other_arguments_search` | ``--demo`` runs the demo; any other arguments run one search and print JSON. |
+
+### `test_handler_result_log.py`
+
+*Contract · issue #386 · 11 tests*
+
+Every non proxy handler logs the status it really returned (#386).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_handler_logs_one_line_with_its_status` | Each handler logs one line with its status. |
+| `test_a_routed_request_is_logged_once` | A routed request is logged once. |
+| `test_a_search_that_fails_on_every_provider_is_logged_as_502` | The failure that moved the live mean in #245, which logged no status. |
+| `test_busy_and_degraded_answers_can_be_told_apart` | Busy and degraded answers can be told apart. |
+| `test_the_line_never_carries_request_or_response_text` | The line never carries request or response text. |
+| `test_a_handler_that_raises_is_logged_and_still_raises` | A handler that raises is logged and still raises. |
+| `test_a_logging_problem_never_fails_the_request` | Telemetry must not turn an answered request into an error. |
+
+> 7 test functions expand to 11 cases through parametrisation.
 
 ### `test_id_handling.py`
 

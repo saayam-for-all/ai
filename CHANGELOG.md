@@ -68,6 +68,22 @@ removed.
   importing `lambda_function` loads no LangChain or provider SDK, and that
   Generate Subject and Predict Category answer without LangChain.
 
+### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
+
+The model-backed routes use non proxy integration, so a `502` or `503` we
+return reaches the client, the API Gateway metrics and the access logs as HTTP
+200. Nothing recorded the real status, so failures could only be counted by
+hand.
+
+**Added**
+
+- **One `HANDLER_RESULT` line per request** from Predict Category, volunteer
+  skills, Generate Subject, Generate Answer and More Organizations: the
+  service, the status, our error `code` or `degraded` marker, the duration and
+  the Lambda request ID. It never contains the request or the answer.
+
+A tester can observe: a new log line in CloudWatch. Responses are unchanged.
+
 ### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
 **Added**
