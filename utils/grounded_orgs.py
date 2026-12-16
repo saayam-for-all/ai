@@ -354,16 +354,39 @@ def _norm(field, value):
     return text
 
 
+def _parts_within(place, text):
+    """True if every comma-separated part of ``place`` appears in ``text`` as whole words."""
+    parts = [p.strip() for p in place.split(",") if p.strip()]
+    return bool(parts) and all(re.search(rf"\b{re.escape(p)}\b", text) for p in parts)
+
+
 def _location_consistent(record, theirs, ours):
     """True unless another source's location contradicts the record.
 
     A model typically says "Chicago, IL" where the record holds a full address,
-    so a location agrees when the strings match or when the record's service
-    area covers it. A vague "United States" makes no claim either way.
+    so a location agrees when any of these holds (everything is casefolded):
+
+    * the strings match, or the other source is vague ("United States");
+    * the record's own address contains it, so "Chicago, IL" agrees with
+      "12 Main St, Chicago, IL 60601";
+    * it sits inside, or names more than, one of the record's *local* service
+      areas, so "San Jose" agrees with a "San Jose, CA" area.
+
+    A national service area ("US") says nothing about where the organization
+    is, so it never excuses a wrong location: a national record can still be
+    contradicted by a different city.
     """
     if theirs == ours or theirs in _UNSPECIFIED_LOCATIONS:
         return True
-    return location_fit(record, theirs) is not None
+    if _parts_within(theirs, ours):
+        return True
+    for area in record.get("service_area") or []:
+        area = str(area).casefold().strip()
+        if area in _NATIONAL_AREAS:
+            continue
+        if _parts_within(area, theirs) or _parts_within(theirs, area):
+            return True
+    return False
 
 
 def audit(organizations, records=None):
@@ -377,8 +400,10 @@ def audit(organizations, records=None):
     A field the record leaves blank (for example a rating nobody could source)
     makes no claim, so it cannot be contradicted. If the other organization still
     states a value there, the field is listed in ``unsourced_fields``: not wrong,
-    but nobody has verified it. ``location`` is compared against the record's
-    service area, not the whole string.
+    but nobody has verified it. ``location`` is not compared as a whole string:
+    it agrees if the record's own address contains it or one of its local
+    service areas covers it (see ``_location_consistent``). A national service
+    area never makes a location agree.
 
     Known limitation: records are matched by name only. With real data the same
     name can appear in several cities (chains, national charities with local
