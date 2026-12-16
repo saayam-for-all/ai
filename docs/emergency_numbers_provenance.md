@@ -168,7 +168,7 @@ here and changed only in its own pull request, after both readers agree.
 | `suicide_helpline` | `988` | 988 Suicide & Crisis Lifeline, SAMHSA (U.S. Department of Health and Human Services), https://www.samhsa.gov/mental-health/988 | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
 
 The 911.gov page states that 911 is the universal number to reach police, fire
-or emergency medical assistance. The SAMHSA page states "Call or text 988".
+or emergency medical assistance. The SAMHSA page states "Text, call, or chat 988".
 SAMHSA moved the 988 page from `/988` to `/mental-health/988`; the second read
 was made on the new address, and both readers confirmed it there.
 The US has no state or city entries in the dataset, so there is nothing
