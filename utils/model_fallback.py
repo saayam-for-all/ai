@@ -68,10 +68,8 @@ def _non_empty_string(value: Any, field: str, index: int) -> str:
     return value.strip()
 
 
-def _load_model_chain(
-    path: Path = _MODEL_ROUTING_PATH,
-) -> tuple[ModelTarget, ...]:
-    """Load and validate the bounded Groq chain from JSON."""
+def _read_routing_file(path: Path) -> dict[str, Any]:
+    """Read model_routing.json and check the parts every loader relies on."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -89,6 +87,14 @@ def _load_model_chain(
     if raw.get("schema_version") != 1:
         raise ModelRoutingConfigError(
             "Unsupported model routing schema_version")
+    return raw
+
+
+def _load_model_chain(
+    path: Path = _MODEL_ROUTING_PATH,
+) -> tuple[ModelTarget, ...]:
+    """Load and validate the bounded Groq chain from JSON."""
+    raw = _read_routing_file(path)
 
     configured = raw.get("model_chain")
     if not isinstance(configured, list) or not configured:
@@ -143,6 +149,82 @@ def _load_model_chain(
             "all model_chain targets must be Groq")
 
     return tuple(targets)
+
+
+def _load_service_order(
+    path: Path = _MODEL_ROUTING_PATH,
+) -> dict[str, tuple[str, ...]]:
+    """Load each service's model order (#375).
+
+    ``service_order`` maps a service name to the model ids it tries first,
+    for example ``"search_orgs": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]``.
+    Each id must be a model in ``model_chain``, which still holds the
+    per-model options. A service that isn't listed uses ``model_chain`` as is.
+    The key is optional, so a file without it loads as before.
+    """
+    raw = _read_routing_file(path)
+    known_models = {target.model for target in _load_model_chain(path)}
+
+    configured = raw.get("service_order", {})
+    if not isinstance(configured, dict):
+        raise ModelRoutingConfigError("service_order must be an object")
+
+    orders: dict[str, tuple[str, ...]] = {}
+    for service, models in configured.items():
+        if not isinstance(service, str) or not service.strip():
+            raise ModelRoutingConfigError(
+                "service_order names must be non-empty strings")
+        service = service.strip()
+        if "." in service:
+            # Lookups use the part of the operation before the first dot.
+            raise ModelRoutingConfigError(
+                f"service_order name must not contain a dot: {service}")
+        if service in orders:
+            raise ModelRoutingConfigError(
+                f"service_order lists {service} twice")
+        if not isinstance(models, list) or not models:
+            raise ModelRoutingConfigError(
+                f"service_order.{service} must be a non-empty list")
+        if not all(isinstance(m, str) and m.strip() for m in models):
+            raise ModelRoutingConfigError(
+                f"service_order.{service} must list model ids as strings")
+        models = [m.strip() for m in models]
+        unknown = [m for m in models if m not in known_models]
+        if unknown:
+            raise ModelRoutingConfigError(
+                f"service_order.{service} names a model that is not in "
+                f"model_chain: {unknown[0]}")
+        if len(models) != len(set(models)):
+            raise ModelRoutingConfigError(
+                f"service_order.{service} lists a model twice")
+        orders[service] = tuple(models)
+    return orders
+
+
+def service_name(operation: str) -> str:
+    """The service an operation belongs to: the part before the first dot.
+
+    ``predict_category.single.depth_2`` belongs to ``predict_category``.
+    """
+    return str(operation or "").strip().split(".", 1)[0]
+
+
+def targets_for(service: str) -> tuple[ModelTarget, ...]:
+    """The model order for ``service``, from config.
+
+    Models the service doesn't list are kept, after the listed ones and in
+    their ``model_chain`` order, so a service never loses a fallback.
+    """
+    order = _SERVICE_ORDER.get(service_name(service))
+    if not order:
+        return _DEFAULT_MODEL_CHAIN
+    rank = {model: index for index, model in enumerate(order)}
+    return tuple(
+        sorted(
+            _DEFAULT_MODEL_CHAIN,
+            key=lambda target: rank.get(target.model, len(order)),
+        )
+    )
 
 
 def _error_class_from_status(status: int) -> str:
@@ -520,6 +602,9 @@ def run_model_chain(
 ) -> ResultT:
     """Try each configured target once and return the first valid result.
 
+    Without ``targets``, the order is the one set for this operation's
+    service in ``config/model_routing.json`` (see ``targets_for``).
+
     ``estimated_tokens`` is the caller's low estimate of the request size (see
     ``estimate_prompt_tokens``). When given, a model whose recorded per-minute
     budget is below it is skipped like a busy one. Without it, or when a
@@ -536,8 +621,10 @@ def run_model_chain(
     If no target succeeds, ``ModelChainExhausted`` makes the outage explicit to
     the calling service instead of returning an empty success.
     """
-    chain = _DEFAULT_MODEL_CHAIN if targets is None else tuple(targets)
     operation = str(operation or "model_operation").strip()
+    # A caller's own targets win. Otherwise the order comes from config
+    # (service_order, then model_chain), so the split is config only (#375).
+    chain = targets_for(operation) if targets is None else tuple(targets)
     attempted: set[tuple[str, str]] = set()
     attempt_classes: list[str] = []
     retry_after_hints: list[float] = []
@@ -665,3 +752,4 @@ def run_model_chain(
 # deployment;
 # individual requests reuse this immutable tuple without reopening the JSON.
 _DEFAULT_MODEL_CHAIN = _load_model_chain()
+_SERVICE_ORDER = _load_service_order()
