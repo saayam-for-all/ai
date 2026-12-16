@@ -390,6 +390,34 @@ def test_a_models_short_location_agrees_when_the_service_area_covers_it(records)
     assert entry["mismatched_fields"] == ["location"]
 
 
+def test_a_national_service_area_does_not_excuse_a_wrong_location(records):
+    """A record served nationwide says nothing about where the organization is,
+    so a model that puts it in another city has contradicted it. Naming a place
+    in the record's own address is still agreement."""
+    national = next(r for r in records if r["source_id"] == "fx-003")
+    assert national["service_area"] == ["US"]
+    wrong = dict(national, location="Boston, MA")
+    entry = GO.audit([wrong], records=records)["organizations"][0]
+    assert entry["status"] == "contradicted"
+    assert entry["mismatched_fields"] == ["location"]
+    right = dict(national, location="Testville")
+    assert GO.audit([right], records=records)["organizations"][0]["status"] == "supported"
+
+
+def test_a_city_without_its_state_agrees_with_a_city_service_area(records):
+    """"San Jose" is the same place as the "San Jose, CA" service area. A
+    different city, or the same name in another state, is still a contradiction."""
+    local = next(r for r in records if r["source_id"] == "fx-001")
+    assert local["service_area"] == ["San Jose, CA"]
+    short = dict(local, location="San Jose")
+    assert GO.audit([short], records=records)["organizations"][0]["status"] == "supported"
+    for wrong_place in ("San Jose, TX", "San Francisco"):
+        wrong = dict(local, location=wrong_place)
+        entry = GO.audit([wrong], records=records)["organizations"][0]
+        assert entry["status"] == "contradicted", wrong_place
+        assert entry["mismatched_fields"] == ["location"]
+
+
 # -------------------------------------------------------------------
 # End to end through the Lambda handler
 # -------------------------------------------------------------------

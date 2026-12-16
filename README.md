@@ -899,7 +899,7 @@ model to recall them. It returns nothing when nothing matches. It is an
 experiment for issue #197 and is not wired into the deployed handler.
 
 **Why.** `utils/search_orgs.py` asks a model for six "verified" organizations
-with a size and a 0.0-5.0 rating from its own memory (`build_prompt`, line 118),
+with a size and a 0.0-5.0 rating from its own memory (see `build_prompt` there),
 and nothing checks them. Here a record is served only if it is verified and every
 claim has an `https` source. No model is called, so it is deterministic and has
 no provider outage.
@@ -1035,8 +1035,10 @@ are blank unless a source supports them. It is not wired into `find_organization
 `audit()` limits: it matches organizations to records by name only, so with real
 data the same name in several cities (chains, national charities with local
 chapters) would need a smarter key; a field the record leaves blank is reported as
-`unsourced_fields`, not as a contradiction; and `location` is compared with the
-record's service area, not the whole address string. `causes`, `categories`,
+`unsourced_fields`, not as a contradiction; and `location` agrees when the record's
+own address contains it or one of its local service areas covers it (so "San Jose"
+agrees with "San Jose, CA"), while a national service area never makes a wrong
+location agree. `causes`, `categories`,
 `service_area` and `keywords` are labels we assign, not sourced claims (see
 `docs/organizations_provenance.md`).
 
