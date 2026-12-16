@@ -476,6 +476,11 @@ A tester can observe:
 - `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
 - No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
 
+**Changed**
+
+- The second read of the US sources is recorded: @Atharva2223 opened both sources independently on 2026-12-16 and all five entries match. The US table no longer shows any reader as pending.
+- The 988 source now points to `https://www.samhsa.gov/mental-health/988`, where SAMHSA moved the page. No number changed.
+
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
