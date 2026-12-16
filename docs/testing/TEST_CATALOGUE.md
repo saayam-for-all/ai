@@ -46,6 +46,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
+| [`tests/test_id_archive.py`](../../tests/test_id_archive.py) | - | #273 | `services/id_handling.py archive lookup` | 9 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
@@ -86,7 +87,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1873** |
+| | | | **Total** | **1882** |
 
 ## Every test
 
@@ -715,6 +716,24 @@ Tests for grounded organization retrieval - issue #197, stack 3.
 | `test_one_citys_record_never_leaks_into_another_city` | Housing in Houston returns Houston's shelter and never Chicago's: a record must not widen its own service area. |
 | `test_the_demo_prints_matches_with_sources_and_says_when_nothing_matches` | The demo shows the main behaviours in plain text: a local match, a match through the category graph, a national fallback, and two empty answers. |
 | `test_the_demo_flag_runs_the_demo_and_other_arguments_search` | ``--demo`` runs the demo; any other arguments run one search and print JSON. |
+
+### `test_id_archive.py`
+
+*- · issue #273 · 9 tests*
+
+Archive lookup for full Request IDs the database doesn't have (#273, step 7).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_archived_request_is_found_and_marked_archived` | Archived request is found and marked archived. |
+| `test_archive_not_tried_when_database_has_the_request` | Archive not tried when database has the request. |
+| `test_missing_from_both_is_not_found` | Missing from both is not found. |
+| `test_same_role_checks_hide_others_closed_archived_request` | Same role checks hide others closed archived request. |
+| `test_assigned_volunteer_sees_archived_request_in_full` | Assigned volunteer sees archived request in full. |
+| `test_steward_sees_any_archived_request` | Steward sees any archived request. |
+| `test_others_open_archived_request_is_a_summary` | Others open archived request is a summary. |
+| `test_archive_failure_counts_as_not_found` | Archive failure counts as not found. |
+| `test_without_an_archive_behaviour_is_unchanged` | Without an archive behaviour is unchanged. |
 
 ### `test_id_handling.py`
 
