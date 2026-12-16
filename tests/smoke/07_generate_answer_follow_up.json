@@ -1,0 +1,21 @@
+{
+  "name": "Generate Answer: follow-up question with conversation history (#244 Task D)",
+  "service": "generate_answer",
+  "body": {
+    "subject": "Help with groceries",
+    "description": "I am elderly and cannot carry shopping home",
+    "location": "United States",
+    "category": "General",
+    "conversation_history": [
+      {"role": "user", "content": "Are there delivery services that help older people?"},
+      {"role": "assistant", "content": "Many grocery stores and local volunteer groups offer delivery for older adults. Would you like tips on how to request it?"},
+      {"role": "user", "content": "Yes, what do I need to sign up?"}
+    ]
+  },
+  "expect": {
+    "status": 200,
+    "body_keys": [
+      "answer"
+    ]
+  }
+}
