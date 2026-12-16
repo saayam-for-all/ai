@@ -31,6 +31,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms/` | 79 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
+| [`tests/test_classification_rules.py`](../../tests/test_classification_rules.py) | - | #376 | `services/classification_service.py rules first, services/search_categories.py` | 25 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
@@ -86,7 +87,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1895** |
+| | | | **Total** | **1920** |
 
 ## Every test
 
@@ -230,6 +231,33 @@ Guards the two failure modes behind "every request lands in General".
 | `test_total_chain_failure_is_a_clear_502` | Total chain failure is a clear 502. |
 
 > 9 test functions expand to 10 cases through parametrisation.
+
+### `test_classification_rules.py`
+
+*- · issue #376 · 25 tests*
+
+Rules first for Predict Category (#376): a clear synonym match skips the model.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_clear_match_skips_the_model` | Clear match skips the model. |
+| `test_usage_keeps_its_shape_with_zero_calls` | Usage keeps its shape with zero calls. |
+| `test_parent_of_the_top_pick_is_not_a_rival` | Parent of the top pick is not a rival. |
+| `test_wide_margin_over_a_rival_is_clear` | Wide margin over a rival is clear. |
+| `test_unclear_cases_fall_through_to_the_model` | Unclear cases fall through to the model. |
+| `test_long_description_falls_through` | Long description falls through. |
+| `test_elderly_context_falls_through` | Elderly context falls through. |
+| `test_kill_switch_falls_through` | Kill switch falls through. |
+| `test_non_text_or_empty_description_falls_through` | Non text or empty description falls through. |
+| `test_usage_line_says_where_the_answer_came_from` | Usage line says where the answer came from. |
+| `test_usage_line_never_contains_the_description` | Usage line never contains the description. |
+| `test_handler_response_shape_is_unchanged` | Handler response shape is unchanged. |
+| `test_plan_guessed_defaults_to_false` | Plan guessed defaults to false. |
+| `test_elderly_category_hit_goes_to_the_model` | Elderly category hit goes to the model. |
+| `test_confidence_is_capped` | Confidence is capped. |
+| `test_exact_tie_between_unrelated_leaves_goes_to_the_model` | Exact tie between unrelated leaves goes to the model. |
+
+> 16 test functions expand to 25 cases through parametrisation.
 
 ### `test_client_factory.py`
 

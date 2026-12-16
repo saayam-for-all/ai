@@ -225,3 +225,9 @@ def body_of():
         body = response.get("body")
         return json.loads(body) if isinstance(body, str) else body
     return _read
+
+@pytest.fixture(autouse=True)
+def category_rules_off_by_default(monkeypatch):
+    """Existing tests exercise the model path, so the rules start switched off.
+    Tests for the rules turn them on themselves (#376)."""
+    monkeypatch.setenv("category_rules_enabled", "false")
