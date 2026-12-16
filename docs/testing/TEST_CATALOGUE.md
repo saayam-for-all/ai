@@ -27,7 +27,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | --- | --- | --- | --- | ---: |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
-| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 25 |
+| [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 26 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms/` | 79 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
@@ -58,12 +58,13 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
-| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
+| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 3 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
+| [`tests/test_question_words.py`](../../tests/test_question_words.py) | - | #273 | `config/question_words.json` | 37 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 56 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
@@ -83,9 +84,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
-| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
+| [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1837** |
+| | | | **Total** | **1873** |
 
 ## Every test
 
@@ -135,7 +136,7 @@ Tests for memory-aware answer generation.
 
 ### `test_busy_response.py`
 
-*Contract · issue #277 · 25 tests*
+*Contract · issue #277 · 26 tests*
 
 Every model busy: the services answer fast with AI_BUSY (#277).
 
@@ -155,17 +156,18 @@ Every model busy: the services answer fast with AI_BUSY (#277).
 | `test_generate_subject_non_busy_failure_keeps_the_old_fallback` | Generate subject non busy failure keeps the old fallback. |
 | `test_generate_subject_never_logs_the_description` | Generate subject never logs the description. |
 | `test_more_organizations_returns_busy_and_keeps_the_organizations_list` | More organizations returns busy and keeps the organizations list. |
-| `test_more_organizations_busy_when_gemini_is_not_configured` | More organizations busy when gemini is not configured. |
+| `test_more_organizations_busy_when_second_model_is_not_configured` | More organizations busy when second model is not configured. |
 | `test_more_organizations_a_provider_that_answered_empty_is_not_busy` | More organizations a provider that answered empty is not busy. |
 | `test_more_organizations_auth_failure_is_not_busy` | More organizations auth failure is not busy. |
 | `test_busy_org_search_is_still_an_organization_search_error` | Busy org search is still an organization search error. |
+| `test_more_organizations_empty_response_then_busy_is_unavailable` | More organizations empty response then busy is unavailable. |
 | `test_second_request_returns_busy_without_calling_groq_again` | Second request returns busy without calling groq again. |
 | `test_generate_answer_skips_a_model_still_in_its_retry_after` | Generate answer skips a model still in its retry after. |
 | `test_predict_category_is_busy_without_a_call_when_no_model_can_fit` | Predict category is busy without a call when no model can fit. |
 | `test_volunteer_skills_is_busy_without_a_call_when_no_model_can_fit` | Volunteer skills is busy without a call when no model can fit. |
 | `test_generate_answer_is_busy_without_a_call_when_no_model_can_fit` | Generate answer is busy without a call when no model can fit. |
 
-> 23 test functions expand to 25 cases through parametrisation.
+> 24 test functions expand to 26 cases through parametrisation.
 
 ### `test_category_synonyms.py`
 
@@ -1055,7 +1057,7 @@ Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
 
 ### `test_org_search_contract.py`
 
-*Contract · issue #170 · 25 tests*
+*Contract · issue #170 · 24 tests*
 
 Tests for More Organizations / the Organizations tab - issue #170.
 
@@ -1074,13 +1076,12 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_a_bad_rating_from_the_model_does_not_reach_the_sortable_column` | A bad rating from the model does not reach the sortable column. |
 | `test_missing_location_falls_back_to_the_requested_location` | Missing location falls back to the requested location. |
 | `test_causes_is_seeded_from_the_category_when_the_model_omits_it` | Causes is seeded from the category when the model omits it. |
-| `test_the_real_provider_list_is_groq_then_gemini` | The loop above is patched, so pin the production list separately. |
-| `test_gemini_serves_the_request_when_groq_fails` | A Groq outage used to take the whole Organizations tab down. |
-| `test_groq_is_used_alone_when_it_succeeds` | Groq is used alone when it succeeds. |
-| `test_a_provider_returning_no_organizations_falls_through_to_the_next` | A provider returning no organizations falls through to the next. |
-| `test_an_unconfigured_provider_is_skipped_not_fatal` | An unconfigured provider is skipped not fatal. |
-| `test_with_no_groq_key_the_real_loaders_serve_gemini` | With only a Gemini key, the real loaders skip Groq and serve Gemini. |
-| `test_every_provider_failing_raises_rather_than_returning_an_empty_success` | Every provider failing raises rather than returning an empty success. |
+| `test_search_orgs_targets_are_120b_then_20b` | Search orgs targets are 120b then 20b. |
+| `test_second_model_serves_when_first_model_fails` | Second model serves when first model fails. |
+| `test_first_model_is_used_alone_when_it_succeeds` | First model is used alone when it succeeds. |
+| `test_empty_result_falls_through_to_second_model` | Empty result falls through to second model. |
+| `test_unavailable_first_model_does_not_prevent_fallback` | Unavailable first model does not prevent fallback. |
+| `test_every_model_failing_raises_instead_of_returning_empty_success` | Every model failing raises instead of returning empty success. |
 | `test_total_provider_failure_is_a_502_with_a_code_and_a_list` | Total provider failure is a 502 with a code and a list. |
 | `test_description_is_required` | Description is required. |
 | `test_missing_location_defaults_and_missing_subject_is_tolerated` | Missing location defaults and missing subject is tolerated. |
@@ -1158,6 +1159,25 @@ Provider key names come from settings, so the test function can use its own key 
 | `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
 | `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
 | `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
+
+### `test_question_words.py`
+
+*- · issue #273 · 37 tests*
+
+Question words per language for the navbar search's fallback rule (#273, step 9).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_only_saayams_languages_are_listed` | Only saayams languages are listed. |
+| `test_each_language_has_words_and_no_duplicates` | Each language has words and no duplicates. |
+| `test_native_review_needs_a_reviewer` | Native review needs a reviewer. |
+| `test_english_matches_the_eval_sets_rule` | The eval set keeps its own copy of the English list; the two must agree. |
+| `test_no_question_word_appears_in_a_category_term` | Otherwise a plain category search would turn on the fallback. |
+| `test_questions` | Questions. |
+| `test_not_questions` | Not questions. |
+| `test_the_file_is_read_once` | The file is read once. |
+
+> 8 test functions expand to 37 cases through parametrisation.
 
 ### `test_request_db_schema.py`
 
@@ -1684,7 +1704,7 @@ Groq token budget from rate-limit headers (#277, "Fall back without waiting").
 
 ### `test_token_usage.py`
 
-*- · issue #159 · 68 tests*
+*- · issue #159 · 67 tests*
 
 The shared token counter (issue #159).
 
@@ -1716,14 +1736,13 @@ The shared token counter (issue #159).
 | `test_answer_generation_reports_its_usage` | Answer generation reports its usage. |
 | `test_only_successful_model_responses_are_billed` | Only successful model responses contribute recorded token usage. |
 | `test_empty_model_responses_are_billed` | Empty model responses still contribute recorded token usage. |
-| `test_organization_search_reports_its_usage` | The service that could not report usage at all before #159. |
+| `test_organization_search_reports_its_usage` | More Organizations reports usage through the shared model chain. |
 | `test_classification_counts_every_call_in_its_walk` | Classification is a loop, and the loop is the cost. |
 | `test_classification_usage_survives_having_no_provider` | No key configured must still return the published (results, usage) pair. |
 | `test_classification_logs_as_well_as_returns` | Classification is the one service that does both. |
-| `test_invoke_provider_still_parses_after_the_chain_split` | The two-step form must return exactly what `| parser` used to. |
-| `test_invoke_provider_captures_usage_from_the_message` | The whole point of the split: the AIMessage is no longer discarded. |
-| `test_invoke_provider_works_without_an_accumulator` | Counting is opt-in; the default call path must not require it. |
-| `test_model_name_falls_back_when_the_model_has_no_id` | A usage record with a blank model column is not worth logging. |
+| `test_invoke_target_still_parses_the_model_response` | The target invocation parses and normalizes the model response. |
+| `test_invoke_target_captures_usage_from_the_message` | The model response usage is recorded before parsing. |
+| `test_invoke_target_works_without_an_accumulator` | Usage accumulation remains optional. |
 | `test_every_subject_branch_records_usage` | Every subject branch records usage. |
 | `test_a_subject_whose_answer_breaks_is_still_billed` | Groq answered, then failed to parse; its tokens still count. |
 | `test_subject_with_no_provider_logs_nothing_spent` | Subject with no provider logs nothing spent. |
@@ -1743,7 +1762,7 @@ The shared token counter (issue #159).
 | `test_record_without_a_cache_hit_keeps_the_exact_old_shape` | Record without a cache hit keeps the exact old shape. |
 | `test_log_usage_always_reports_cached_tokens` | Log usage always reports cached tokens. |
 
-> 52 test functions expand to 68 cases through parametrisation.
+> 51 test functions expand to 67 cases through parametrisation.
 
 ### `test_webapp_chat_contract.py`
 

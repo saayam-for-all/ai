@@ -17,7 +17,13 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
 from utils import token_usage
-from utils.model_fallback import busy_error
+from utils.client import create_chat_model
+from utils.model_fallback import (
+    ModelChainBusy,
+    ModelChainExhausted,
+    ModelTarget,
+    run_model_chain,
+)
 
 
 # -----------------------------
@@ -89,41 +95,27 @@ class OrganizationSearchBusy(OrganizationSearchError):
 
 
 # -----------------------------
-# 2. Model Loaders
+# 2. Model Configuration
 # -----------------------------
-def load_llm():
-    """Groq chat model, or None when no Groq key is configured."""
-    from utils.client import GROQ_MODEL, create_chat_model, has_groq
-    from utils.model_fallback import ModelTarget
-
-    if not has_groq():
-        return None
-    # gpt-oss reasoning models: keep effort low so the JSON output is fast and reliable.
-    reasoning_effort = "low" if "gpt-oss" in GROQ_MODEL else None
-    return create_chat_model(
-        ModelTarget(provider="groq", model=GROQ_MODEL, reasoning_effort=reasoning_effort),
-        temperature=0.1,
+def _get_search_orgs_targets():
+    """Return the model order for More Organizations."""
+    return (
+        ModelTarget(
+            provider="groq",
+            model="openai/gpt-oss-120b",
+            reasoning_effort="low",
+        ),
+        ModelTarget(
+            provider="groq",
+            model="openai/gpt-oss-20b",
+            reasoning_effort="low",
+        ),
     )
 
 
-def load_fallback_llm():
-    """Gemini chat model, or None when no Gemini key is configured.
-
-    Answer generation has had a Gemini fallback since the Groq model migration
-    in PR #150; organization search did not, so a Groq outage or another
-    retired model id took the whole Organizations tab down. It has one now.
-    """
-    from utils.client import get_gemini_llm
-
-    return get_gemini_llm()
-
-
-def _providers():
-    """(name, model) pairs to try in order. Groq first, Gemini as fallback."""
-    return [
-        ("groq", load_llm),
-        ("gemini", load_fallback_llm),
-    ]
+def _load_model(target: ModelTarget):
+    """Create the configured chat model for a chain target."""
+    return create_chat_model(target, temperature=0.1)
 
 
 # -----------------------------
@@ -255,94 +247,102 @@ def normalize_result(result, location=None, category=None):
 # -----------------------------
 # 5. Main Function
 # -----------------------------
-def _invoke_provider(llm, prompt, subject, description, location, usage=None, name=""):
-    """Run one provider's chain. Split out so the fallback loop is testable.
 
-    The chain is deliberately not `prompt | llm | parser` any more. That form
-    hands the parser's output straight back, and the AIMessage - the only thing
-    carrying the token counts - is discarded in between, which is why
-    organization search was the one service that could not report its usage
-    (issue #159). Invoking the model and the parser as two steps costs nothing
-    and keeps the message in reach.
-    """
+def _invoke_target(
+    target: ModelTarget,
+    prompt,
+    subject,
+    description,
+    location,
+    category,
+    usage=None,
+):
+    """Invoke one model-chain target and return normalized organizations."""
+    llm = _load_model(target)
+
     message = (prompt | llm).invoke({
         "subject": subject,
         "description": description,
         "location": location,
         "format_instructions": parser.get_format_instructions(),
     })
+
+    # Record usage before parsing so even invalid responses are accounted for.
     token_usage.record(
-        usage, message, provider=name or "unknown", model=_model_name(llm)
+        usage,
+        message,
+        provider=target.provider,
+        model=target.model,
     )
-    return parser.invoke(message)
+
+    raw = parser.invoke(message)
+    return normalize_result(raw, location=location, category=category)
 
 
-def _model_name(llm) -> str:
-    """Best-effort model id off a LangChain chat model, for the usage record."""
-    for attribute in ("model_name", "model"):
-        value = getattr(llm, attribute, None)
-        if isinstance(value, str) and value:
-            return value
-    return type(llm).__name__
-
-
-
-def find_organizations(subject: str, description: str, location: str, category: str | None = None):
-    """Return {"organizations": [...]} for the request, trying each provider.
-
-    Raises OrganizationSearchError when every provider fails, so the handler
-    can report a real failure instead of an empty success.
-    """
+def find_organizations(
+    subject: str,
+    description: str,
+    location: str,
+    category: str | None = None,
+):
+    """Return normalized organizations using the shared model fallback chain."""
     prompt = build_prompt(subject, description, location)
-    failures = []
-    # The exceptions themselves, for the busy check. A provider that isn't
-    # configured is skipped and stays out of this list.
-    provider_errors = []
-    answered = False
     usage = token_usage.new_accumulator()
+    attempted_targets = []
 
-    for name, loader in _providers():
-        try:
-            llm = loader()
-        except Exception as e:
-            provider_errors.append(e)
-            failures.append(f"{name}: loader failed: {type(e).__name__}: {e}")
-            continue
+    def invoke(target):
+        attempted_targets.append(target)
+        return _invoke_target(
+            target,
+            prompt,
+            subject,
+            description,
+            location,
+            category,
+            usage,
+        )
 
-        if llm is None:
-            failures.append(f"{name}: not configured")
-            continue
+    try:
+        result = run_model_chain(
+            invoke=invoke,
+            is_valid=lambda response: bool(response.get("organizations")),
+            operation="search_orgs",
+            targets=_get_search_orgs_targets(),
+        )
 
-        try:
-            raw = _invoke_provider(
-                llm, prompt, subject, description, location, usage, name
-            )
-        except Exception as e:
-            print(f"WARN: organization search via {name} failed: {type(e).__name__}: {e}")
-            provider_errors.append(e)
-            failures.append(f"{name}: {type(e).__name__}: {e}")
-            continue
+    except ModelChainBusy as error:
+        token_usage.log_usage(
+            "search_orgs",
+            usage,
+            served_by=None,
+            failures=len(attempted_targets),
+        )
+        raise OrganizationSearchBusy(
+            str(error),
+            error.retry_after_seconds,
+        ) from error
 
-        answered = True
+    except ModelChainExhausted as error:
+        token_usage.log_usage(
+            "search_orgs",
+            usage,
+            served_by=None,
+            failures=len(attempted_targets),
+        )
+        raise OrganizationSearchError(str(error)) from error
 
-        result = normalize_result(raw, location=location, category=category)
-        if result["organizations"]:
-            print(f"LOG: organization search served by {name}, "
-                  f"{len(result['organizations'])} organizations")
-            token_usage.log_usage(
-                "search_orgs", usage, served_by=name,
-                organizations=len(result["organizations"]),
-            )
-            return result
+    served_by = attempted_targets[-1].provider if attempted_targets else None
 
-        failures.append(f"{name}: returned no organizations")
+    print(
+        f"LOG: organization search served by {served_by}, "
+        f"{len(result['organizations'])} organizations"
+    )
 
-    # Every provider failed, and the ones that failed after answering still
-    # cost tokens. Report before raising or that spend goes unrecorded.
-    token_usage.log_usage("search_orgs", usage, served_by=None, failures=len(failures))
-    # A provider that answered (even with nothing) means the models aren't
-    # busy, so only check when none did.
-    busy = None if answered else busy_error(provider_errors, "search_orgs")
-    if busy is not None:
-        raise OrganizationSearchBusy(str(busy), busy.retry_after_seconds)
-    raise OrganizationSearchError("; ".join(failures) or "no provider configured")
+    token_usage.log_usage(
+        "search_orgs",
+        usage,
+        served_by=served_by,
+        organizations=len(result["organizations"]),
+    )
+
+    return result
