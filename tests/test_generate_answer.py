@@ -39,7 +39,7 @@ def _event(payload, envelope="direct"):
 
 
 def _generation(answer="Here is what you can do."):
-    return mock.patch.object(LF, "generate_ai_answer", return_value=answer)
+    return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=answer)
 
 
 def _lookup(result):
@@ -232,8 +232,8 @@ def test_row_with_empty_description_is_400_not_a_generated_answer():
 # -------------------------------------------------------------------
 
 def test_model_exception_is_a_502_not_a_200(capsys):
-    with mock.patch.object(
-        LF, "generate_ai_answer", side_effect=RuntimeError("model_decommissioned")
+    with mock.patch(
+        "utils.generate_answer_service.generate_ai_answer", side_effect=RuntimeError("model_decommissioned")
     ):
         res = LF.generate_answer_handler(
             _event({"subject": "s", "description": "d"}), None
@@ -258,9 +258,9 @@ def test_no_success_response_ever_carries_an_error_string_as_the_answer():
     """The old handler returned 200 with answer='Error: Failed to generate answer'."""
     for outcome in (RuntimeError("groq down"), "", None, "   "):
         patch = (
-            mock.patch.object(LF, "generate_ai_answer", side_effect=outcome)
+            mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=outcome)
             if isinstance(outcome, Exception)
-            else mock.patch.object(LF, "generate_ai_answer", return_value=outcome)
+            else mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=outcome)
         )
         with patch:
             res = LF.generate_answer_handler(
@@ -374,11 +374,11 @@ def test_other_services_survive_a_broken_request_database():
         LF, "_lookup_request",
         side_effect=ImportError("Runtime.ImportModuleError: no module named psycopg2"),
     ):
-        with mock.patch.object(LF, "predict_categories", return_value=([], {})):
+        with mock.patch("services.classification_service.predict_categories", return_value=([], {})):
             res = LF.predict_category_handler(_event({"description": "d"}), None)
         assert res["statusCode"] == 200
 
-        with mock.patch.object(LF, "generate_subject_from_description", return_value="s"):
+        with mock.patch("utils.subject_generator.generate_subject_from_description", return_value="s"):
             res = LF.generate_subject_handler(_event({"description": "d"}), None)
         assert res["statusCode"] == 200
 

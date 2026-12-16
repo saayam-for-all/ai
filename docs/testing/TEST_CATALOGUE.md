@@ -34,6 +34,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
+| [`tests/test_cold_start_imports.py`](../../tests/test_cold_start_imports.py) | Integration | #322 | `lambda_function.py cold start imports` | 3 |
 | [`tests/test_crisis_words.py`](../../tests/test_crisis_words.py) | Dataset | #273 | `services/crisis_words.py` | 26 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
@@ -78,14 +79,14 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
 | [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
-| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 25 |
-| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 23 |
+| [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 26 |
+| [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 29 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
 | [`tests/test_text_scrubber.py`](../../tests/test_text_scrubber.py) | Unit | #273 | `services/text_scrubber.py` | 42 |
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1865** |
+| | | | **Total** | **1875** |
 
 ## Every test
 
@@ -300,6 +301,18 @@ The sign-in check behind the navbar search (#273): Cognito ID tokens are verifie
 | `test_the_token_comes_only_from_the_authorization_header` | The token comes only from the authorization header. |
 
 > 18 test functions expand to 61 cases through parametrisation.
+
+### `test_cold_start_imports.py`
+
+*Integration · issue #322 · 3 tests*
+
+What a cold start loads (#322).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_importing_lambda_function_loads_no_langchain_and_no_provider_sdk` | Init is shared by all five functions, so it must stay this light. |
+| `test_generate_subject_answers_without_langchain_or_gemini` | Generate subject answers without langchain or gemini. |
+| `test_predict_category_answers_without_langchain` | Predict category answers without langchain. |
 
 ### `test_crisis_words.py`
 
@@ -1578,7 +1591,7 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 
 ### `test_smoke_tool.py`
 
-*Unit · issue #252 · 25 tests*
+*Unit · issue #252 · 26 tests*
 
 The smoke test run after every deploy to `test` (#252), checked without AWS.
 
@@ -1595,11 +1608,11 @@ The smoke test run after every deploy to `test` (#252), checked without AWS.
 | `test_a_call_that_raises_is_a_failure_not_a_crash` | A call that raises is a failure not a crash. |
 | `test_main_exits_non_zero_only_when_a_sample_fails` | Main exits non zero only when a sample fails. |
 
-> 10 test functions expand to 25 cases through parametrisation.
+> 10 test functions expand to 26 cases through parametrisation.
 
 ### `test_subject_generator.py`
 
-*Unit · issue - · 23 tests*
+*Unit · issue - · 29 tests*
 
 Unit tests for the Generate Subject service.
 
@@ -1620,12 +1633,18 @@ Unit tests for the Generate Subject service.
 | `test_prompt_forbids_subject_label_in_output` | Prompt forbids subject label in output. |
 | `test_prompt_includes_the_description` | Prompt includes the description. |
 | `test_subject_primary_model_succeeds_without_fallback` | Subject primary model succeeds without fallback. |
+| `test_subject_sends_the_configured_model_settings` | The raw SDK call carries what the LangChain model was built with (#322). |
 | `test_subject_falls_back_to_secondary_model` | Subject falls back to secondary model. |
 | `test_subject_all_models_busy` | Subject all models busy. |
 | `test_subject_empty_primary_response_uses_fallback` | Subject empty primary response uses fallback. |
 | `test_subject_no_configured_models_preserves_description` | Subject no configured models preserves description. |
+| `test_each_request_logs_one_timing_line_without_user_text` | Each request logs one timing line without user text. |
+| `test_timing_shows_no_answer_when_no_provider_is_configured` | Timing shows no answer when no provider is configured. |
+| `test_timing_records_a_failed_model_call` | Timing records a failed model call. |
+| `test_timing_follows_the_fallback_to_the_answering_model` | A request that falls back logs both attempts and names the one that answered. |
+| `test_timing_does_not_credit_an_earlier_empty_answer` | Primary returns blank, secondary fails: nobody answered. |
 
-> 19 test functions expand to 23 cases through parametrisation.
+> 25 test functions expand to 29 cases through parametrisation.
 
 ### `test_taxonomy_config.py`
 

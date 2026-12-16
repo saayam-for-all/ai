@@ -434,7 +434,7 @@ def test_the_handler_can_serve_grounded_results(taxonomy, records):
 
     event = {"subject": "plumbing", "description": "a plumbing leak",
              "location": "San Jose, CA", "category": "PLUMBING"}
-    with mock.patch.object(LF, "find_organizations", side_effect=grounded):
+    with mock.patch.object(SO, "find_organizations", side_effect=grounded):
         response = LF.search_orgs_handler(event, None)
     assert response["statusCode"] == 200
     organizations = response["body"]["organizations"]
