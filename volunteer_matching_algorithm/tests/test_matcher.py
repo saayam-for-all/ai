@@ -262,5 +262,3 @@ def test_add_volunteer_populates_volunteer_id(monkeypatch, tmp_path):
     assert saved_volunteers.iloc[0]["VolunteerId"] == result["volunteer_id"]
     assert saved_volunteers.iloc[0]["VOL_ID"] == result["volunteer_id"]
     assert saved_volunteers.iloc[0]["VolunteerId"] == saved_volunteers.iloc[0]["VOL_ID"]
-
-    
