@@ -29,6 +29,7 @@ pytestmark = pytest.mark.contract
 
 import lambda_function as LF
 from utils import search_orgs as SO
+from utils.model_fallback import ModelNotConfiguredError
 
 
 # Columns the ml-api aggregator selects out of our rows after renaming
@@ -193,125 +194,117 @@ def test_causes_is_seeded_from_the_category_when_the_model_omits_it():
 
 
 # -------------------------------------------------------------------
-# Provider fallback
+# Shared model-chain fallback
 # -------------------------------------------------------------------
 
 ROWS = {"organizations": [_model_org()]}
 
 
-def _two_providers(groq="ok", gemini="ok"):
-    """Patch the provider list and the per-provider invoke.
+def _two_targets(first="ok", second="ok"):
+    """Patch target invocation while exercising the real shared-chain loop."""
+    targets = SO._get_search_orgs_targets()
+    outcomes = {
+        targets[0].model: first,
+        targets[1].model: second,
+    }
 
-    Each provider is a named sentinel, and _invoke_provider dispatches on it,
-    so the fallback loop itself is what gets exercised rather than a mock that
-    swallows the whole chain.
-    """
-    llms = {"groq": object(), "gemini": object()}
-    outcomes = {llms["groq"]: groq, llms["gemini"]: gemini}
-
-    def invoke(llm, *_args):
-        outcome = outcomes[llm]
+    def invoke(target, *_args):
+        outcome = outcomes[target.model]
         if isinstance(outcome, Exception):
             raise outcome
         return ROWS if outcome == "ok" else {"organizations": []}
 
-    providers = [
-        (name, (lambda llm=llms[name]: llm) if outcome != "absent" else (lambda: None))
-        for name, outcome in (("groq", groq), ("gemini", gemini))
-    ]
     return (
-        mock.patch.object(SO, "_providers", return_value=providers),
-        mock.patch.object(SO, "_invoke_provider", side_effect=invoke),
+        mock.patch.object(SO, "_invoke_target", side_effect=invoke),
         mock.patch.object(SO, "build_prompt", return_value=object()),
     )
 
 
-def test_the_real_provider_list_is_groq_then_gemini():
-    """The loop above is patched, so pin the production list separately."""
-    assert [name for name, _ in SO._providers()] == ["groq", "gemini"]
+def test_search_orgs_targets_are_120b_then_20b():
+    targets = SO._get_search_orgs_targets()
+
+    assert [target.model for target in targets] == [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+    ]
 
 
-def test_gemini_serves_the_request_when_groq_fails():
-    """A Groq outage used to take the whole Organizations tab down."""
-    providers, invoke, prompt = _two_providers(
-        groq=RuntimeError("model_decommissioned"), gemini="ok"
+def test_second_model_serves_when_first_model_fails():
+    invoke, prompt = _two_targets(
+        first=RuntimeError("model_unavailable"),
+        second="ok",
     )
-    with providers, invoke as invoked, prompt:
+
+    with invoke as invoked, prompt:
         result = SO.find_organizations("food", "no groceries", "San Jose, CA")
 
-    assert invoked.call_count == 2, "Groq must be tried before Gemini"
+    assert invoked.call_count == 2
+    assert invoked.call_args_list[0].args[0].model == "openai/gpt-oss-120b"
+    assert invoked.call_args_list[1].args[0].model == "openai/gpt-oss-20b"
     assert result["organizations"][0]["organization_name"] == "Second Harvest Food Bank"
 
 
-def test_groq_is_used_alone_when_it_succeeds():
-    providers, invoke, prompt = _two_providers(groq="ok", gemini="ok")
-    with providers, invoke as invoked, prompt:
-        result = SO.find_organizations("food", "no groceries", "San Jose, CA")
+def test_first_model_is_used_alone_when_it_succeeds():
+    invoke, prompt = _two_targets(first="ok", second="ok")
 
-    assert invoked.call_count == 1, "Gemini must not be called when Groq works"
-    assert len(result["organizations"]) == 1
-
-
-def test_a_provider_returning_no_organizations_falls_through_to_the_next():
-    providers, invoke, prompt = _two_providers(groq="empty", gemini="ok")
-    with providers, invoke, prompt:
-        result = SO.find_organizations("food", "no groceries", "San Jose, CA")
-
-    assert len(result["organizations"]) == 1
-
-
-def test_an_unconfigured_provider_is_skipped_not_fatal():
-    providers, invoke, prompt = _two_providers(groq="absent", gemini="ok")
-    with providers, invoke as invoked, prompt:
+    with invoke as invoked, prompt:
         result = SO.find_organizations("food", "no groceries", "San Jose, CA")
 
     assert invoked.call_count == 1
+    assert invoked.call_args.args[0].model == "openai/gpt-oss-120b"
     assert len(result["organizations"]) == 1
 
 
-def test_with_no_groq_key_the_real_loaders_serve_gemini():
-    """With only a Gemini key, the real loaders skip Groq and serve Gemini."""
-    import utils.client as client_module
+def test_empty_result_falls_through_to_second_model():
+    invoke, prompt = _two_targets(first="empty", second="ok")
 
-    gemini_model = object()
-    with mock.patch.object(client_module, "_load_keys",
-                           return_value=(None, "test-gemini-key")), \
-         mock.patch.object(client_module, "ChatGoogleGenerativeAI",
-                           return_value=gemini_model), \
-         mock.patch.object(SO, "_invoke_provider", return_value=ROWS) as invoked, \
-         mock.patch.object(SO, "build_prompt", return_value=object()):
+    with invoke as invoked, prompt:
         result = SO.find_organizations("food", "no groceries", "San Jose, CA")
 
-    assert invoked.call_count == 1
-    assert invoked.call_args.args[0] is gemini_model
-    assert result["organizations"][0]["organization_name"] == "Second Harvest Food Bank"
+    assert invoked.call_count == 2
+    assert len(result["organizations"]) == 1
 
 
-def test_every_provider_failing_raises_rather_than_returning_an_empty_success():
-    with mock.patch.object(SO, "_providers",
-                           return_value=[("groq", lambda: None),
-                                         ("gemini", lambda: None)]):
+def test_unavailable_first_model_does_not_prevent_fallback():
+    invoke, prompt = _two_targets(
+        first=ModelNotConfiguredError("model not configured"),
+        second="ok",
+    )
+
+    with invoke as invoked, prompt:
+        result = SO.find_organizations("food", "no groceries", "San Jose, CA")
+
+    assert invoked.call_count == 2
+    assert len(result["organizations"]) == 1
+
+
+def test_every_model_failing_raises_instead_of_returning_empty_success():
+    invoke, prompt = _two_targets(
+        first=RuntimeError("120b unavailable"),
+        second=RuntimeError("20b unavailable"),
+    )
+
+    with invoke, prompt:
         try:
             SO.find_organizations("food", "no groceries", "San Jose, CA")
         except SO.OrganizationSearchError:
             pass
         else:
-            raise AssertionError("a total provider failure must not look like success")
+            raise AssertionError("a total model failure must not look like success")
 
 
 def test_total_provider_failure_is_a_502_with_a_code_and_a_list(capsys):
     with mock.patch.object(
-        LF, "find_organizations",
-        side_effect=SO.OrganizationSearchError("groq: down; gemini: not configured"),
+        LF,
+        "find_organizations",
+        side_effect=SO.OrganizationSearchError("120b: down; 20b: down"),
     ):
         res = LF.search_orgs_handler(_event(PAYLOAD), None)
 
     assert res["statusCode"] == 502
     assert res["body"]["code"] == "ORG_SEARCH_UNAVAILABLE"
-    # organizations is always a list, so a caller that reads it before checking
-    # the status gets [] rather than a KeyError.
     assert res["body"]["organizations"] == []
-    assert "groq: down" in capsys.readouterr().out
+    assert "120b: down" in capsys.readouterr().out
 
 
 # -------------------------------------------------------------------

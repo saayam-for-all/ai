@@ -5,6 +5,7 @@ module is that no caller has to know which one it was handed. These tests pin
 each shape, and pin the rule that counting never breaks a served request.
 """
 import json
+from unittest import mock
 
 import pytest
 
@@ -506,21 +507,27 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
 
 @pytest.mark.integration
 def test_organization_search_reports_its_usage(monkeypatch, capsys):
-    """The service that could not report usage at all before #159."""
+    """More Organizations reports usage through the shared model chain."""
     import utils.search_orgs as SO
 
     rows = {"organizations": [{"organization_name": "Helping Hands"}]}
-    message = _LangChainMessage(usage_metadata={
-        "input_tokens": 1500, "output_tokens": 800, "total_tokens": 2300,
-    })
+    message_usage = {
+        "input_tokens": 1500,
+        "output_tokens": 800,
+        "total_tokens": 2300,
+    }
 
-    monkeypatch.setattr(SO, "_providers", lambda: [("groq", lambda: _FakeChatModel())])
-    monkeypatch.setattr(SO, "build_prompt", lambda *a: object())
-    monkeypatch.setattr(SO, "_invoke_provider", lambda llm, prompt, sub, desc, loc, usage=None, name="": (
-        token_usage.record(usage, message, provider=name, model="fake") and None
-    ) or rows)
+    monkeypatch.setattr(
+        SO,
+        "_load_model",
+        lambda target: _fake_chain_model(rows, usage=message_usage),
+    )
 
-    result = SO.find_organizations("Rent", "I am behind on rent", "Austin, TX")
+    result = SO.find_organizations(
+        "Rent",
+        "I am behind on rent",
+        "Austin, TX",
+    )
 
     assert result["organizations"]
     (record,) = _usage_lines(capsys)
@@ -659,33 +666,52 @@ def _fake_chain_model(payload, usage=None):
 
 
 @pytest.mark.integration
-def test_invoke_provider_still_parses_after_the_chain_split():
-    """The two-step form must return exactly what `| parser` used to."""
+def test_invoke_target_still_parses_the_model_response():
+    """The target invocation parses and normalizes the model response."""
     import utils.search_orgs as SO
 
-    rows = {"organizations": [{"organization_name": "Helping Hands", "rating": 4.5}]}
+    rows = {
+        "organizations": [
+            {"organization_name": "Helping Hands", "rating": 4.5}
+        ]
+    }
     llm = _fake_chain_model(rows)
-    prompt = SO.build_prompt("Rent", "I am behind on rent", "Austin, TX")
+    target = SO._get_search_orgs_targets()[0]
 
-    result = SO._invoke_provider(
-        llm, prompt, "Rent", "I am behind on rent", "Austin, TX"
-    )
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        result = SO._invoke_target(
+            target,
+            SO.build_prompt("Rent", "I am behind on rent", "Austin, TX"),
+            "Rent",
+            "I am behind on rent",
+            "Austin, TX",
+            None,
+        )
 
-    assert result == rows
+    assert result["organizations"][0]["organization_name"] == "Helping Hands"
+    assert result["organizations"][0]["rating"] == 4.5
 
 
 @pytest.mark.integration
-def test_invoke_provider_captures_usage_from_the_message():
-    """The whole point of the split: the AIMessage is no longer discarded."""
+def test_invoke_target_captures_usage_from_the_message():
+    """The model response usage is recorded before parsing."""
     import utils.search_orgs as SO
 
     llm = _fake_chain_model({"organizations": []})
+    target = SO._get_search_orgs_targets()[0]
     prompt = SO.build_prompt("Rent", "I am behind on rent", "Austin, TX")
     usage = token_usage.new_accumulator()
 
-    SO._invoke_provider(
-        llm, prompt, "Rent", "I am behind on rent", "Austin, TX", usage, "groq"
-    )
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        SO._invoke_target(
+            target,
+            prompt,
+            "Rent",
+            "I am behind on rent",
+            "Austin, TX",
+            None,
+            usage,
+        )
 
     assert usage["total_calls"] == 1
     assert usage["total_prompt_tokens"] == 1200
@@ -694,23 +720,21 @@ def test_invoke_provider_captures_usage_from_the_message():
 
 
 @pytest.mark.integration
-def test_invoke_provider_works_without_an_accumulator():
-    """Counting is opt-in; the default call path must not require it."""
+def test_invoke_target_works_without_an_accumulator():
+    """Usage accumulation remains optional."""
     import utils.search_orgs as SO
 
     llm = _fake_chain_model({"organizations": []})
+    target = SO._get_search_orgs_targets()[0]
     prompt = SO.build_prompt("s", "d", "l")
-    assert SO._invoke_provider(llm, prompt, "s", "d", "l") == {"organizations": []}
 
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        result = SO._invoke_target(
+            target, prompt, "s", "d", "l", None
+        )
 
-@pytest.mark.unit
-def test_model_name_falls_back_when_the_model_has_no_id():
-    """A usage record with a blank model column is not worth logging."""
-    import utils.search_orgs as SO
+    assert result["organizations"] == []
 
-    assert SO._model_name(type("M", (), {"model_name": "groq-1"})()) == "groq-1"
-    assert SO._model_name(type("M", (), {"model": "gemini-1"})()) == "gemini-1"
-    assert SO._model_name(object()) == "object"
 
 
 # ---------------------------------------------------------------------------
