@@ -5,10 +5,17 @@
 - Part of an ID (4 or more digits, such as 0042) matches only inside the role's
   partial ID scope, as an exact digit match, never fuzzily.
 - ID lookups are rate limited per user (30 a minute by default).
+- A full Request ID the database doesn't have is tried in the S3 archive
+  (design step 7) before it counts as not found. The archive is tried only
+  when the database returns nothing, the same role checks apply, and the
+  result is marked archived.
 
 The database is not needed yet: everything goes through the IdStore interface,
-which gets a real implementation once database#262 lands.
+which gets a real implementation once database#262 lands. The archive goes
+through the ArchiveStore interface, which gets a real S3 implementation once
+the Data team shares how an archived request is found.
 """
+import logging
 import re
 import threading
 import time
@@ -29,6 +36,8 @@ OPEN_STATUSES = {"CREATED", "MATCHING_VOLUNTEER", "IN_PROGRESS"}
 REQUEST_ID = re.compile(r"req-\d{2}-\d{3}-\d{3}-\d{4}", re.IGNORECASE)
 SID = re.compile(r"sid-\d{2}-\d{3}-\d{3}-\d{3}", re.IGNORECASE)
 PARTIAL_ID = re.compile(r"\d{4,}")
+
+logger = logging.getLogger(__name__)
 
 
 # ---------- data the database will provide ----------
@@ -55,6 +64,27 @@ class IdStore(Protocol):
     def all_request_ids(self) -> set[str]: ...                     # excludes DELETED
     def volunteer_sids(self) -> set[str]: ...
     def all_sids(self) -> set[str]: ...
+
+
+# ---------- data the archive will provide ----------
+
+@dataclass(frozen=True)
+class ArchivedRequest:
+    """A help request the Data team's LRU job moved to S3. It keeps the people
+    on the request, so the role checks work without the database rows."""
+    id: str
+    status: str
+    creator_sid: str = ""
+    beneficiary_sid: str = ""
+    volunteers_assigned: tuple[str, ...] = ()
+    category: str = ""
+
+
+class ArchiveStore(Protocol):
+    """What ID handling needs from the S3 archive. A full Request ID is one
+    direct lookup. Stubbed until the Data team shares the archive format."""
+
+    def get_archived_request(self, request_id: str) -> Optional[ArchivedRequest]: ...
 
 
 # ---------- rate limiting ----------
@@ -128,6 +158,39 @@ def person_view(person: PersonRecord, user_sid: str, role: str) -> Optional[str]
     return None  # Beneficiaries: people are not in search
 
 
+def archived_request_view(record: ArchivedRequest, user_sid: str,
+                          role: str) -> Optional[str]:
+    """Same rules as request_view, using the people kept with the archived
+    record instead of the database's own and managed request lists."""
+    if record.status == "DELETED":
+        return None
+    if role in STEWARD_AND_ABOVE:
+        return "full"
+    if user_sid and user_sid in (record.creator_sid, record.beneficiary_sid):
+        return "full"
+    if role == VOLUNTEER and user_sid and user_sid in record.volunteers_assigned:
+        return "full"
+    if record.status in OPEN_STATUSES:
+        return "summary"
+    return None
+
+
+def lookup_archive(request_id: str, user_sid: str, role: str,
+                   archive: Optional[ArchiveStore]):
+    """Try the archive for one full Request ID. Returns (record, view), or
+    (None, None) when it is missing, not visible, or the archive fails."""
+    if archive is None:
+        return None, None
+    try:
+        record = archive.get_archived_request(request_id)
+    except Exception as error:  # archive down: count the ID as not found
+        logger.warning("archive lookup skipped: error=%s", type(error).__name__)
+        return None, None
+    if record is None:
+        return None, None
+    return record, archived_request_view(record, user_sid, role)
+
+
 # ---------- partial ID scope ----------
 
 def partial_scope(user_sid: str, role: str, store: IdStore) -> set[str]:
@@ -151,16 +214,19 @@ def match_partial(digits: str, ids: set[str]) -> list[str]:
 
 @dataclass
 class IdResult:
-    open_record: Optional[object] = None  # RequestRecord or PersonRecord
+    open_record: Optional[object] = None  # RequestRecord, ArchivedRequest or PersonRecord
     view: Optional[str] = None            # 'full', 'summary' or 'public'
+    archived: bool = False                # True when open_record came from the archive
     id_matches: list[str] = field(default_factory=list)
     rate_limited: bool = False
 
 
 def handle_ids(q: str, user_sid: str, role: str, store: IdStore,
-               limiter: RateLimiter) -> IdResult:
+               limiter: RateLimiter,
+               archive: Optional[ArchiveStore] = None) -> IdResult:
     """Run on the cleaned text. If open_record is set, the caller opens it and
-    stops; otherwise the normal search continues with id_matches added."""
+    stops; otherwise the normal search continues with id_matches added.
+    archive is optional: without it, ID handling works exactly as before."""
     result = IdResult()
     for token in q.split():
         kind = classify_token(token)
@@ -171,8 +237,14 @@ def handle_ids(q: str, user_sid: str, role: str, store: IdStore,
             break
 
         if kind == "request":
-            record = store.get_request(normalize_id(token))
-            view = record and request_view(record, user_sid, role, store)
+            request_id = normalize_id(token)
+            record = store.get_request(request_id)
+            if record is None:  # only then try the archive (step 7)
+                archived, view = lookup_archive(request_id, user_sid, role, archive)
+                if view:
+                    return IdResult(open_record=archived, view=view, archived=True)
+                continue
+            view = request_view(record, user_sid, role, store)
             if view:
                 return IdResult(open_record=record, view=view)
         elif kind == "sid":
