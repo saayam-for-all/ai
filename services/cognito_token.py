@@ -154,9 +154,9 @@ class CognitoVerifier:
             raise KeysUnavailable(type(error).__name__) from None
         self._keys, self._fetched_at, self._failed_at = keys, now, None
 
-    def _key(self, kid: str, now: float):
+    def _key(self, kid: str, now: float, *, allow_fetch: bool = True):
         with self._lock:
-            if kid not in self._keys and (
+            if allow_fetch and kid not in self._keys and (
                     self._fetched_at is None or now - self._fetched_at >= REFRESH_SECONDS):
                 self._load_keys(now)
             key = self._keys.get(kid)
@@ -164,7 +164,7 @@ class CognitoVerifier:
             raise TokenError("unknown signing key")
         return key
 
-    def verify(self, token: Any) -> dict:
+    def verify(self, token: Any, *, allow_fetch: bool = True) -> dict:
         """The token's claims, if it is a current ID token from this pool for
         one of these app clients. Raises TokenError or KeysUnavailable."""
         if not isinstance(token, str) or not token.isascii() or len(token) > MAX_TOKEN_LENGTH:
@@ -177,7 +177,7 @@ class CognitoVerifier:
             raise TokenError("unsupported algorithm")
         signature = _b64url(parts[2])
         now = self._clock()
-        key = self._key(header["kid"], now)
+        key = self._key(header["kid"], now, allow_fetch=allow_fetch)
         try:
             key.verify(signature, f"{parts[0]}.{parts[1]}".encode("ascii"),
                        padding.PKCS1v15(), hashes.SHA256())
