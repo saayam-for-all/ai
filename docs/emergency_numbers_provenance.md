@@ -161,14 +161,16 @@ here and changed only in its own pull request, after both readers agree.
 
 | Service | Dataset value | Official source | Matches | Read on | Read by | Second reader |
 | --- | --- | --- | --- | --- | --- | --- |
-| `general_emergency` | `911` | National 911 Program (NHTSA, U.S. Department of Transportation), https://www.911.gov/about | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (pending) |
-| `police` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (pending) |
-| `ambulance` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (pending) |
-| `fire` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (pending) |
-| `suicide_helpline` | `988` | 988 Suicide & Crisis Lifeline, SAMHSA (U.S. Department of Health and Human Services), https://www.samhsa.gov/988 | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (pending) |
+| `general_emergency` | `911` | National 911 Program (NHTSA, U.S. Department of Transportation), https://www.911.gov/about | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
+| `police` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
+| `ambulance` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
+| `fire` | `911` | Same source as `general_emergency`. | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
+| `suicide_helpline` | `988` | 988 Suicide & Crisis Lifeline, SAMHSA (U.S. Department of Health and Human Services), https://www.samhsa.gov/mental-health/988 | yes | 2026-12-08 | @Nesh1306 | @Atharva2223 (2026-12-16) |
 
 The 911.gov page states that 911 is the universal number to reach police, fire
 or emergency medical assistance. The SAMHSA page states "Call or text 988".
+SAMHSA moved the 988 page from `/988` to `/mental-health/988`; the second read
+was made on the new address, and both readers confirmed it there.
 The US has no state or city entries in the dataset, so there is nothing
 sub-national to source.
 
