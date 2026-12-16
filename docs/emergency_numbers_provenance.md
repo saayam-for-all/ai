@@ -172,6 +172,82 @@ or emergency medical assistance. The SAMHSA page states "Call or text 988".
 The US has no state or city entries in the dataset, so there is nothing
 sub-national to source.
 
+### India (IN) - source research and pending human review
+
+The following **17 existing entries** are transcribed from the dataset: eight
+national default services and nine entries for Karnataka, Bengaluru, Mysuru,
+and ZIP `560001`. **These are not completed verifications.** The URLs are
+candidate sources found through research, not evidence of a reading by
+@Atharva2223. Human-review fields remain pending until a person opens each
+relevant source, confirms the number **and geographic/service scope**, and
+records their actual reading date. The **Assigned first reviewer** column
+names the person responsible for checking each source; it is **not**
+a claim that the source has already been read or verified.
+
+Every India source requires an independent second reading by @Nesh1306, even
+where both readers agree. Where no eligible official source is established,
+research must continue; do not mark "No official source found" merely because
+initial research was inconclusive.
+
+#### India - national default entries
+
+| Service | Dataset value | Official-source candidate (not yet human verified) | Matches | Read on | Assigned first reviewer | Second reader |
+| --- | --- | --- | --- | --- | --- | --- |
+| `general_emergency` | `112` | National Portal of India, https://www.india.gov.in/directory/helpline | Pending | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `police` | `112` | National Portal of India, https://www.india.gov.in/directory/helpline (ERSS police dispatch) | Pending | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `ambulance` | `108` | National Health Mission, https://nhm.gov.in/nrhm-components/index1.php?lang=1&level=2&lid=189&sublinkid=1217 | Pending; check nationwide coverage | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `fire` | `101` | National Portal of India, https://www.india.gov.in/directory/helpline | Pending | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `disaster_management` | `108` | Government of India tourism emergency directory, https://www.incredibleindia.gov.in/en/emergency | Pending; verify service classification | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `women_helpline` | `1091` | Government of India tourism emergency directory, https://www.incredibleindia.gov.in/en/emergency | Pending; compare national WCD `181` | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `suicide_helpline` | `9152987821` | No eligible official source established by preliminary research; investigate iCALL and source eligibility | Pending; source not established | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| `child_helpline` | `1098` | Ministry of Women and Child Development, https://www.wcd.gov.in/child/child-helpline | Pending | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+
+#### India - Karnataka state and existing local overrides
+
+| Location | Service | Dataset value | Official-source candidate (not yet human verified) | Matches | Read on | Assigned first reviewer | Second reader |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Karnataka | `police` | `112` | National Portal of India, https://www.india.gov.in/directory/helpline | Pending; check statewide applicability | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Karnataka | `ambulance` | `108` | Uttara Kannada district government, https://uttarakannada.nic.in/en/helpline/ | Pending; check statewide applicability | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Karnataka | `fire` | `101` | Uttara Kannada district government, https://uttarakannada.nic.in/en/helpline/ | Pending; check statewide applicability | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Bengaluru | `police` | `112` | Bengaluru Urban district government, https://bengaluruurban.nic.in/en/ | Pending | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Bengaluru | `ambulance` | `108` | National Health Mission, https://nhm.gov.in/nrhm-components/index1.php?lang=1&level=2&lid=189&sublinkid=1217 | Pending; Bengaluru district also lists `102` | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Mysuru | `police` | `112` | National Portal of India, https://www.india.gov.in/directory/helpline | Pending; Mysuru district also lists `100` | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| Mysuru | `ambulance` | `108` | Mysuru district government, https://mysore.nic.in/en/helpline/ | Pending; district lists `102/108` | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| ZIP `560001` | `police` | `112` | Bengaluru Urban district government, https://bengaluruurban.nic.in/en/ | Pending; confirm ZIP applicability | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+| ZIP `560001` | `ambulance` | `108` | National Health Mission, https://nhm.gov.in/nrhm-components/index1.php?lang=1&level=2&lid=189&sublinkid=1217 | Pending; confirm ZIP applicability and `102` distinction | 2026-12-15 | @Atharva2223 | @Nesh1306 (pending) |
+
+#### India - questions and potential discrepancies for independent review
+
+- **Women helpline:** The stored `1091` is listed by the Government of India
+  tourism emergency directory and by some state/district governments. The
+  Ministry of Women and Child Development describes `181` as the universal
+  Women Helpline: https://www.wcd.gov.in/public/women/help. Confirm whether
+  the recorded service is intended to be the WCD national program, a police
+  women-in-distress service, or a regionally scoped hotline. Do not change the
+  value without the separate Issue #257 discrepancy process.
+- **Ambulance:** NHM documents `108` emergency response and `102` primarily
+  for maternal/child transport. The Bengaluru Urban district helpline lists
+  `102`, while Mysuru district lists `102/108`. Compare service function and
+  geographic coverage before determining whether any entry is wrong:
+  https://bengaluruurban.nic.in/en/helpline/ and
+  https://mysore.nic.in/en/helpline/.
+- **Disaster management:** The Government of India tourism emergency directory
+  lists `108` for disaster management, but state disaster-response agencies
+  may list separate control-room numbers such as `1070` or `1077`. Check that
+  `108` really supports the dataset's specific category and national scope.
+- **Suicide helpline:** The dataset stores `9152987821`, associated in past
+  project notes with the iCALL counselling service. A qualifying government,
+  national emergency-service, ITU, or EENA source for the exact stored value
+  has not yet been established. The Government of India's Tele-MANAS service
+  publishes `14416` at https://telemanas.mohfw.gov.in/; this does **not** by
+  itself disprove the iCALL entry, but it warrants independent scope review.
+- **Karnataka overrides:** A national source can support national `112`; a
+  source from one Karnataka district does not automatically establish statewide
+  coverage. Confirm each override's geographic scope, including ZIP `560001`.
+
+**Review status:** Initial source research only; human first review pending;
+human second review pending. No emergency-number data has been changed.
+
 ## Known gaps
 
 These are real and are **not** closed by this change. The general-emergency
