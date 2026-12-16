@@ -79,6 +79,7 @@ FILE_META = {
     "test_search_store.py": ("#273", "services/search_store.py"),
     "test_navbar_search.py": ("#273", "services/navbar_search.py"),
     "test_cognito_token.py": ("#273", "services/cognito_token.py"),
+    "test_handler_result_log.py": ("#386", "lambda_function.py HANDLER_RESULT log line"),
 }
 
 HEADER = """# Test catalogue
