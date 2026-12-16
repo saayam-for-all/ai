@@ -42,6 +42,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
+| [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
@@ -71,7 +72,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1560** |
+| | | | **Total** | **1571** |
 
 ## Every test
 
@@ -581,6 +582,24 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_the_log_names_the_role_and_nobody` | The log names the role and nobody. |
 
 > 20 test functions expand to 32 cases through parametrisation.
+
+### `test_handler_result_log.py`
+
+*Contract · issue #386 · 11 tests*
+
+Every non proxy handler logs the status it really returned (#386).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_handler_logs_one_line_with_its_status` | Each handler logs one line with its status. |
+| `test_a_routed_request_is_logged_once` | A routed request is logged once. |
+| `test_a_search_that_fails_on_every_provider_is_logged_as_502` | The failure that moved the live mean in #245, which logged no status. |
+| `test_busy_and_degraded_answers_can_be_told_apart` | Busy and degraded answers can be told apart. |
+| `test_the_line_never_carries_request_or_response_text` | The line never carries request or response text. |
+| `test_a_handler_that_raises_is_logged_and_still_raises` | A handler that raises is logged and still raises. |
+| `test_a_logging_problem_never_fails_the_request` | Telemetry must not turn an answered request into an error. |
+
+> 7 test functions expand to 11 cases through parametrisation.
 
 ### `test_id_handling.py`
 

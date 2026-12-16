@@ -1,5 +1,7 @@
+import functools
 import json
 import logging
+import time
 from utils.subject_generator import generate_subject_from_description
 from services.classification_service import predict_categories
 from services.skill_suggestion_service import (
@@ -277,11 +279,62 @@ def _proxy_response(status_code, body):
     }
 
 
+def _log_handler_result(service, response, context, started):
+    """Print one HANDLER_RESULT line: the status a handler really returned.
+
+    Only our own constants go in (the service name, the status, and the `code`
+    and `degraded` markers we set), never the request or the answer. Like
+    token_usage, this is telemetry, so it must not fail a request.
+    """
+    try:
+        # No response means the handler raised, which Lambda reports itself.
+        response = response if isinstance(response, dict) else {}
+        body = response.get("body")
+        body = body if isinstance(body, dict) else {}
+        print("HANDLER_RESULT " + json.dumps({
+            "service": service,
+            "status": response.get("statusCode"),
+            "code": body.get("code"),
+            "degraded": body.get("degraded"),
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "request_id": getattr(context, "aws_request_id", None),
+        }))
+    except Exception as e:
+        print(f"WARN: could not log the {service} result: {type(e).__name__}")
+
+
+def _logs_result(service):
+    """Log the outcome of every call to a non proxy handler (#386).
+
+    With non proxy integration API Gateway answers 200 whatever statusCode
+    says, so its 5xx metric and access logs never see a failure we return, and
+    search_orgs is also invoked directly, with no gateway at all. This line is
+    the only record of the real status. An invocation without one was killed
+    before it finished, normally by the function's timeout.
+
+    Emergency Contacts and Navbar Search don't need it: they use proxy
+    integration, where the gateway passes the real status through.
+    """
+    def decorate(handler):
+        @functools.wraps(handler)
+        def logged(event, context):
+            started = time.perf_counter()
+            response = None
+            try:
+                response = handler(event, context)
+                return response
+            finally:
+                _log_handler_result(service, response, context, started)
+        return logged
+    return decorate
+
+
 # -------------------------------------------------------------
 # Dedicated AWS Lambda Entry Point Handlers
 # -------------------------------------------------------------
 
 # 1. Predict Category
+@_logs_result("predict_category")
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
     try:
@@ -399,6 +452,7 @@ def _suggest_skills_response(body):
         return _response(500, {"error": "Skill suggestion failed"})
 
 
+@_logs_result("suggest_skills")
 def suggest_skills_handler(event, context):
     """AWS Lambda entry point for volunteer skill suggestions.
 
@@ -419,6 +473,7 @@ def suggest_skills_handler(event, context):
 
 
 # 2. More Organizations (Search Orgs)
+@_logs_result("search_orgs")
 def search_orgs_handler(event, context):
     """AWS Lambda entry point for search_orgs service.
 
@@ -504,6 +559,7 @@ def emergency_contacts_handler(event, context):
 
 
 # 4. Generate Answer
+@_logs_result("generate_answer")
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
 
@@ -714,6 +770,7 @@ def generate_answer_handler(event, context):
 
 
 # 5. Generate Subject
+@_logs_result("generate_subject")
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
     # The event carries the user's free text description and the request headers.
