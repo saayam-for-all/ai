@@ -54,7 +54,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 96 |
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
@@ -86,7 +86,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1875** |
+| | | | **Total** | **1897** |
 
 ## Every test
 
@@ -869,7 +869,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 74 tests*
+*Unit · issue #193 · 96 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -916,8 +916,18 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_timeouts_are_not_cooled_down` | Timeouts are not cooled down. |
 | `test_skipped_busy_model_is_logged_with_its_own_reason` | Skipped busy model is logged with its own reason. |
 | `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
+| `test_more_organizations_starts_on_120b_then_falls_back_to_20b` | More organizations starts on 120b then falls back to 20b. |
+| `test_other_services_keep_starting_on_20b` | Other services keep starting on 20b. |
+| `test_every_known_service_has_its_order_in_config` | Every known service has its order in config. |
+| `test_an_operation_is_looked_up_by_the_part_before_the_first_dot` | An operation is looked up by the part before the first dot. |
+| `test_an_unlisted_service_uses_the_default_chain` | An unlisted service uses the default chain. |
+| `test_a_callers_own_targets_win_over_config` | A callers own targets win over config. |
+| `test_models_a_service_does_not_list_stay_as_fallbacks` | Models a service does not list stay as fallbacks. |
+| `test_a_config_without_service_order_still_loads` | A config without service order still loads. |
+| `test_a_service_order_loads_in_the_order_given` | A service order loads in the order given. |
+| `test_an_invalid_service_order_is_refused` | An invalid service order is refused. |
 
-> 41 test functions expand to 74 cases through parametrisation.
+> 51 test functions expand to 96 cases through parametrisation.
 
 ### `test_navbar_search.py`
 
