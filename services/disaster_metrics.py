@@ -57,6 +57,7 @@ METRICS = (
     ("DurationMs", "Milliseconds"),
     ("FeedsUnavailable", "Count"),
     ("FeedsStale", "Count"),
+    ("CrossCheckChecked", "Count"),
     ("CrossCheckDisagreed", "Count"),
     ("CrossCheckUnavailable", "Count"),
 )
@@ -90,12 +91,26 @@ def _request_body(event):
     return event
 
 
+def _asks_news(body):
+    """The handler's own rule for the news path, kept in step with it.
+
+    disaster_check_handler takes the news path when ``news_snippet`` is in
+    the body and is neither None nor blank text. Any other value, such as
+    [], 0, false or {}, still goes there and fails validation with a 400, so
+    it is a news request too. test_path_agrees_with_the_handler pins this.
+    """
+    if "news_snippet" not in body:
+        return False
+    snippet = body["news_snippet"]
+    return not (snippet is None or (isinstance(snippet, str) and not snippet.strip()))
+
+
 def path_of(event):
     """Which query the request made: coordinates, news_snippet or invalid."""
     body = _request_body(event)
     if body is None:
         return "invalid"
-    if str(body.get("news_snippet") or "").strip():
+    if _asks_news(body):
         return "news_snippet"
     if body.get("latitude") not in (None, "") or body.get("longitude") not in (None, ""):
         return "coordinates"
@@ -178,6 +193,10 @@ def build_record(event, response, duration_ms, timestamp_ms):
         "DurationMs": round(duration_ms, 1),
         "FeedsUnavailable": sum(s["status"] == "unavailable" for s in sources),
         "FeedsStale": sum(s["status"] == "stale" for s in sources),
+        # Checked and unavailable together are the events a cross-check was
+        # tried on, so unavailable / (checked + unavailable) is a rate that
+        # cannot pass 100%, whatever the number of events per request.
+        "CrossCheckChecked": int(summary.get("checked") or 0),
         "CrossCheckDisagreed": int(summary.get("disagreed") or 0),
         "CrossCheckUnavailable": int(summary.get("unavailable") or 0),
         # Searchable in Logs Insights, not metrics

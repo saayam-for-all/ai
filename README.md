@@ -1249,10 +1249,14 @@ Metrics, in the namespace `Saayam/GenAI/DisasterCheck`, by `Path` and
 | `DurationMs` | time in the handler, in milliseconds |
 | `FeedsUnavailable` | feeds in `sources_checked` with `status: "unavailable"` |
 | `FeedsStale` | feeds answered from an earlier list (`status: "stale"`) |
+| `CrossCheckChecked` | events the cross-check gave a verdict on (news path) |
 | `CrossCheckDisagreed` | events the cross-check disagreed with (news path) |
 | `CrossCheckUnavailable` | events no model answered in time (news path) |
 
-`Path` is `coordinates`, `news_snippet` or `invalid`. `Outcome` is `detected`,
+`Path` is `coordinates`, `news_snippet` or `invalid`, by the handler's own
+rule: a request is a news request when `news_snippet` is present and is not
+null or blank text, so a value such as `[]` or `0` counts as news, as it does
+in the handler, where it fails with a 400. `Outcome` is `detected`,
 `not_detected`, `unresolved`, `unavailable` (502), `bad_request` (400),
 `not_supported` (501), `error` (500, or the handler raised) or `other` (a
 status nobody mapped yet). Both stay low-cardinality on purpose: every
@@ -1283,10 +1287,14 @@ The thresholds are first-pass and **awaiting review**:
 | Feeds down | `Outcome=unavailable` is more than 20% of `Requests`, over 15 minutes | a feed is unreachable, or the request deadline is too short |
 | Bug | any `Outcome=error`, over 5 minutes | an exception the handler did not expect |
 | Near the gateway limit | p95 `DurationMs` above 20,000, over 15 minutes | requests are close to API Gateway's 29 s, and some will become 504s |
-| Cross-check not running | `CrossCheckUnavailable` above 50% of matched news requests, over 30 minutes | a model provider is down or retired, the Mission 3 failure |
+| Cross-check not running | `CrossCheckUnavailable` / (`CrossCheckChecked` + `CrossCheckUnavailable`) above 50%, over 30 minutes | a model provider is down or retired, the Mission 3 failure |
 | Stale floods or fires | `FeedsStale` above 0 for 6 hours | GDACS has been unreachable for most of a day |
 
-A day with no `detected` is normal and is not an alarm.
+A day with no `detected` is normal and is not an alarm. At low traffic a
+period with no requests has no data, so every alarm should **treat missing
+data as not breaching**. The cross-check rate counts events, not requests:
+checked and unavailable together are the events a cross-check was tried on,
+so the rate never passes 100%.
 
 #### Regression tests covering this service
 

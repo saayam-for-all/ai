@@ -335,3 +335,67 @@ def test_a_bad_request_is_counted(capsys):
     assert res["statusCode"] == 400
     line = _one(capsys)
     assert line["Outcome"] == "bad_request" and line["Path"] == "coordinates"
+
+
+# -------------------------------------------------------------------------
+# Review of #355: Path follows the handler's own rule
+# -------------------------------------------------------------------------
+
+ODD_SNIPPETS = [[], 0, False, {}, 7, ["text"], {"text": "x"}]
+
+
+@pytest.mark.parametrize("snippet", ODD_SNIPPETS)
+def test_a_non_text_snippet_is_a_news_request(snippet):
+    """The handler sends these to the news path, where they fail with a 400."""
+    event = {"body": json.dumps({"news_snippet": snippet, "latitude": 1, "longitude": 2})}
+    assert M.path_of(event) == "news_snippet"
+
+
+@pytest.mark.parametrize("snippet", [None, "", "   ", "\n\t"])
+def test_a_missing_or_blank_snippet_is_a_coordinate_request(snippet):
+    event = {"body": json.dumps({"news_snippet": snippet, "latitude": 1, "longitude": 2})}
+    assert M.path_of(event) == "coordinates"
+
+
+@pytest.mark.parametrize("snippet", ODD_SNIPPETS + [None, "", "   ", "A flood hit Chennai.", "absent"])
+def test_path_agrees_with_the_handler(snippet):
+    """Whichever path the real handler takes, the line names the same one."""
+    body = {"latitude": 1, "longitude": 2}
+    if snippet != "absent":
+        body["news_snippet"] = snippet
+    event = {"body": json.dumps(body)}
+
+    with mock.patch.object(LF, "check_news", return_value={"status": "unresolved"}) as news, \
+         mock.patch.object(LF, "cross_check_news_result", side_effect=lambda r, *a, **k: r), \
+         mock.patch.object(LF, "check_location", return_value={"disaster_detected": False}) as coords:
+        LF.disaster_check_handler(event, None)
+
+    took = "news_snippet" if news.called else "coordinates" if coords.called else None
+    assert took is not None
+    assert M.path_of(event) == took
+
+
+def test_the_reviewers_example():
+    assert M.path_of({"news_snippet": [], "latitude": 1, "longitude": 2}) == "news_snippet"
+
+
+# -------------------------------------------------------------------------
+# Review of #355: a denominator for the cross-check alarm
+# -------------------------------------------------------------------------
+
+def test_checked_events_are_counted_so_the_alarm_has_a_denominator(capsys):
+    body = {"status": "matched", "disaster_detected": True, "events": [{"event_type": "flood"}] * 4,
+            "cross_check_summary": {"checked": 2, "agreed": 1, "disagreed": 1, "unavailable": 1}}
+    _handler(200, body)(SNIPPET, None)
+    line = _one(capsys)
+    assert line["CrossCheckChecked"] == 2
+    assert line["CrossCheckUnavailable"] == 1
+    rate = line["CrossCheckUnavailable"] / (line["CrossCheckChecked"] + line["CrossCheckUnavailable"])
+    assert 0 <= rate <= 1
+
+
+def test_cross_check_checked_is_a_published_metric():
+    record = M.build_record(SNIPPET, {"statusCode": 200, "body": {"disaster_detected": True}}, 1, 1)
+    names = [m["Name"] for m in record["_aws"]["CloudWatchMetrics"][0]["Metrics"]]
+    assert "CrossCheckChecked" in names
+    assert record["CrossCheckChecked"] == 0

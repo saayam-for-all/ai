@@ -36,7 +36,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_disaster_cross_check.py`](../../tests/test_disaster_cross_check.py) | Unit | #191 | `services/disaster_cross_check.py` | 84 |
 | [`tests/test_disaster_deadline_integration.py`](../../tests/test_disaster_deadline_integration.py) | Integration | #191 | `bounded geocoding and SSM I/O` | 2 |
 | [`tests/test_disaster_geocoding.py`](../../tests/test_disaster_geocoding.py) | Unit | #191 | `services/disaster_geocoding.py` | 25 |
-| [`tests/test_disaster_metrics.py`](../../tests/test_disaster_metrics.py) | Unit | #191 | `services/disaster_metrics.py` | 40 |
+| [`tests/test_disaster_metrics.py`](../../tests/test_disaster_metrics.py) | Unit | #191 | `services/disaster_metrics.py` | 66 |
 | [`tests/test_disaster_news.py`](../../tests/test_disaster_news.py) | Unit | #191 | `services/disaster_news.py extraction and USGS matching` | 55 |
 | [`tests/test_disaster_news_contract.py`](../../tests/test_disaster_news_contract.py) | Contract | #191 | `news routing and provider response contracts` | 17 |
 | [`tests/test_disaster_news_gdacs.py`](../../tests/test_disaster_news_gdacs.py) | Integration | #191 | `news matching against GDACS polygons and intervals` | 77 |
@@ -59,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 13 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 57 |
 | [`tests/test_usgs_earthquakes.py`](../../tests/test_usgs_earthquakes.py) | Unit | #191 | `services/usgs_earthquakes.py` | 71 |
-| | | | **Total** | **1405** |
+| | | | **Total** | **1431** |
 
 ## Every test
 
@@ -422,7 +422,7 @@ Geocoding transport, ambiguity and credential isolation.
 
 ### `test_disaster_metrics.py`
 
-*Unit · issue #191 · 40 tests*
+*Unit · issue #191 · 66 tests*
 
 Monitoring for the disaster check - issue #191, part 10.
 
@@ -451,8 +451,14 @@ Monitoring for the disaster check - issue #191, part 10.
 | `test_a_real_feed_outage_is_counted_as_unavailable` | A real feed outage is counted as unavailable. |
 | `test_the_router_leaves_exactly_one_line_too` | The router leaves exactly one line too. |
 | `test_a_bad_request_is_counted` | A bad request is counted. |
+| `test_a_non_text_snippet_is_a_news_request` | The handler sends these to the news path, where they fail with a 400. |
+| `test_a_missing_or_blank_snippet_is_a_coordinate_request` | A missing or blank snippet is a coordinate request. |
+| `test_path_agrees_with_the_handler` | Whichever path the real handler takes, the line names the same one. |
+| `test_the_reviewers_example` | The reviewers example. |
+| `test_checked_events_are_counted_so_the_alarm_has_a_denominator` | Checked events are counted so the alarm has a denominator. |
+| `test_cross_check_checked_is_a_published_metric` | Cross check checked is a published metric. |
 
-> 23 test functions expand to 40 cases through parametrisation.
+> 29 test functions expand to 66 cases through parametrisation.
 
 ### `test_disaster_news.py`
 
