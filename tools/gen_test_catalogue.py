@@ -67,6 +67,7 @@ FILE_META = {
     "test_disaster_geocoding.py": ("#191", "services/disaster_geocoding.py"),
     "test_deadline.py": ("#191", "services/deadline.py"),
     "test_disaster_deadline_integration.py": ("#191", "bounded geocoding and SSM I/O"),
+    "test_disaster_metrics.py": ("#191", "services/disaster_metrics.py"),
 }
 
 HEADER = """# Test catalogue
