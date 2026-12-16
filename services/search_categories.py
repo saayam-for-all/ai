@@ -9,8 +9,8 @@ How a query becomes help categories, following the design's pseudocode:
 1. Fold the text (services/search_text.py), so accents, letter variants and
    punctuation don't matter.
 2. Note whether it is a question: it ends with a question mark, starts with
-   "¿", or starts with an English question word. A question turns on the
-   fallback later.
+   "¿", or has a question word from `config/question_words.json` (first, or
+   anywhere for Hindi and Telugu). A question turns on the fallback later.
 3. Drop stopwords ("for", "help", "de", ...) and apply the curated spelling
    fixes in the synonyms files ("grocries" to "groceries").
 4. Compare word stems, so "clothes", "cloths" and "clothing" are one word.
@@ -58,10 +58,10 @@ MIN_SCORE = 0.5
 # Typos are guessed only in words this long; see step 7 above.
 GUESS_MIN_LETTERS = 6
 
-# English question words, as the eval set defines them. Other languages count
-# as a question only with a question mark, until native speakers settle their
-# lists (an open question on #273).
-QUESTION_WORDS = frozenset("how what where who when why which is are".split())
+# Question words per language: "lead" words count when they come first,
+# "anywhere" words count wherever they appear. Languages without a list count
+# as a question only with a question mark, until native speakers add theirs.
+QUESTION_WORDS_FILE = Path(__file__).resolve().parent.parent / "config" / "question_words.json"
 QUESTION_MARKS = ("?", "？", "؟")
 
 # Words that say nothing about the help category. Removed from the text and
@@ -99,6 +99,7 @@ class Plan:
     scores: dict[str, float] = field(default_factory=dict)
     words: list[str] = field(default_factory=list)
     is_question: bool = False
+    guessed: bool = False #true when step7 guessed a spelling #wrote for #issue376
 
 
 @dataclass(frozen=True)
@@ -235,12 +236,27 @@ def _depth(category: str) -> int:
     return category.count(".") + 1
 
 
+@lru_cache(maxsize=1)
+def question_words() -> tuple[frozenset, frozenset]:
+    """The folded (lead, anywhere) question words of every language."""
+    with open(QUESTION_WORDS_FILE, encoding="utf-8") as f:
+        languages = json.load(f)["languages"]
+    lead, anywhere = set(), set()
+    for entry in languages.values():
+        lead.update(fold(w) for w in entry.get("lead", []))
+        anywhere.update(fold(w) for w in entry.get("anywhere", []))
+    return frozenset(lead), frozenset(anywhere)
+
+
 def is_question(text: str) -> bool:
     stripped = str(text).strip()
     if stripped.endswith(QUESTION_MARKS) or stripped.startswith("¿"):
         return True
     words = fold(stripped).split()
-    return bool(words) and words[0] in QUESTION_WORDS
+    if not words:
+        return False
+    lead, anywhere = question_words()
+    return words[0] in lead or not anywhere.isdisjoint(words)
 
 
 def _match(keys: set, joined: str) -> tuple[dict, dict]:
@@ -276,12 +292,14 @@ def to_help_categories(query: str) -> Plan:
     fixed = [_fix_spelling(w) for w in content]
     joined = folded.replace(" ", "")
     best, explained = _match({_stem(w) for w in fixed}, joined)
+    guessed_used=False #wrote for #issue376
     if not best:
         guessed = [_guess_spelling(w) for w in fixed]
         if guessed != fixed:
             best, explained = _match({_stem(w) for w in guessed}, joined)
             if best:
                 fixed = guessed
+                guessed_used=True #wrote for #issue376
 
     def coverage(category: str) -> int:
         words = set(explained[category])
@@ -300,5 +318,6 @@ def to_help_categories(query: str) -> Plan:
         scores={c: round(best[c], 3) for c in ranked},
         words=fixed,
         is_question=question,
+        guessed=guessed_used,#wrote for #issue376
     )
 

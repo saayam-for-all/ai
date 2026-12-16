@@ -159,8 +159,8 @@ def fake_answer():
     """Patch the answer model. Yields a helper taking text or an exception."""
     def _patch(returns="A generated answer.", raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "generate_ai_answer", side_effect=raises)
-        return mock.patch.object(LF, "generate_ai_answer", return_value=returns)
+            return mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=raises)
+        return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=returns)
     return _patch
 
 
@@ -205,11 +205,8 @@ def fake_organizations():
     """Patch organization search with a result, or with a provider failure."""
     def _patch(organizations=None, raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "find_organizations", side_effect=raises)
-        return mock.patch.object(
-            LF, "find_organizations",
-            return_value={"organizations": list(organizations or [])},
-        )
+            return mock.patch("utils.search_orgs.find_organizations", side_effect=raises)
+        return mock.patch("utils.search_orgs.find_organizations", return_value={"organizations": list(organizations or [])})
     return _patch
 
 
@@ -228,3 +225,9 @@ def body_of():
         body = response.get("body")
         return json.loads(body) if isinstance(body, str) else body
     return _read
+
+@pytest.fixture(autouse=True)
+def category_rules_off_by_default(monkeypatch):
+    """Existing tests exercise the model path, so the rules start switched off.
+    Tests for the rules turn them on themselves (#376)."""
+    monkeypatch.setenv("category_rules_enabled", "false")

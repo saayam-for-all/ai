@@ -1,24 +1,12 @@
+import os
+import re
+from pathlib import Path
 import json
 import logging
-from utils.subject_generator import generate_subject_from_description
-from services.classification_service import predict_categories
-from services.skill_suggestion_service import (
-    MAX_DESCRIPTION_CHARS,
-    suggest_skills,
-    suggest_skills_for_session,
-)
-from utils.categories import help_categories
-from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
     ModelChainExhausted,
-)
-from services.emergency import get_emergency_services
-from utils.search_orgs import (
-    OrganizationSearchBusy,
-    OrganizationSearchError,
-    find_organizations,
 )
 
 logger = logging.getLogger(__name__)
@@ -284,6 +272,7 @@ def _proxy_response(status_code, body):
 # 1. Predict Category
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
+    from services.classification_service import predict_categories
     try:
         raw_body = event.get("body")
         if raw_body is None:
@@ -357,6 +346,7 @@ def _suggest_skills_response(body):
     nor is the `session`, which carries earlier descriptions: only the body's
     keys, the description's length and the number of session entries.
     """
+    from services.skill_suggestion_service import MAX_DESCRIPTION_CHARS, suggest_skills, suggest_skills_for_session
     try:
         description = body.get("description")
         if not isinstance(description, str) or not description.strip():
@@ -428,6 +418,7 @@ def search_orgs_handler(event, context):
     is why the body stays an object and the field names are a contract. See
     issue #170.
     """
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError, find_organizations
     try:
         raw_body = event.get("body")
         if isinstance(raw_body, str):
@@ -484,6 +475,7 @@ def search_orgs_handler(event, context):
 # 3. Emergency Contacts
 def emergency_contacts_handler(event, context):
     """AWS Lambda entry point for emergency_contacts service"""
+    from services.emergency import get_emergency_services
     try:
         # Proxy integration gives us the query string and the caller IP, so a
         # call with no parameters is resolved from the IP rather than guessed.
@@ -503,6 +495,176 @@ def emergency_contacts_handler(event, context):
         return _proxy_response(500, {"error": "Emergency services lookup failed"})
 
 
+class _MemoryRequestRejected(Exception):
+    """A session-memory error the caller must see, with its HTTP status.
+
+    Defined here, not in services/, so generate_answer_handler can catch it
+    without importing the memory modules on requests where the demo is off.
+    """
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _local_session_memory(body, conversation_history):
+    """Retrieve session memory for the local SQLite demo only."""
+
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    # A local SQLite file is not safe as shared Lambda persistence.
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    session_id = body.get("session_id")
+
+    if session_id is None:
+        return None
+
+    if (
+        not isinstance(session_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", session_id)
+    ):
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    if conversation_history is None:
+        return None
+
+    # Lazy imports preserve behavior for unrelated Lambda services.
+    from services.memory_validation import InvalidMemoryRequest
+    from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
+    from services.session_memory import update_session_memory
+    from services.memory_summarizer import summarize_memory
+
+    try:
+        db_path = Path(
+            os.getenv(
+                "SAAYAM_MEMORY_SQLITE_PATH",
+                ".local/session_memory.db",
+            )
+        )
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        store = SQLiteMemoryStore(db_path)
+
+        memory, _ = update_session_memory(
+            store,
+            session_id,
+            conversation_history,
+            summarize_memory,
+        )
+
+    except SessionDeleted:
+        raise _MemoryRequestRejected(410, "Session deleted. Start a new session.")
+
+    except InvalidMemoryRequest:
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    except Exception as e:
+        # Memory is optional context. A model chain outage, a broken route,
+        # a VersionConflict from two tabs on one session or a locked SQLite
+        # file costs the answer its memory, not the answer itself.
+        print(
+            "WARNING: generate_answer session memory unavailable, "
+            f"answering without it: {type(e).__name__}: {e}"
+        )
+        return None
+
+    return memory or None
+
+def _local_memory_controls_store():
+    """Return the SQLite demo store only outside AWS Lambda."""
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    from services.sqlite_memory_store import SQLiteMemoryStore
+
+    db_path = Path(
+        os.getenv(
+            "SAAYAM_MEMORY_SQLITE_PATH",
+            ".local/session_memory.db",
+        )
+    )
+
+    return SQLiteMemoryStore(db_path)
+
+
+def local_memory_controls_handler(event, context):
+    """Local-only, non-routed handler for viewing or deleting memory."""
+    try:
+        # The store constructor creates directories and opens SQLite, so a bad
+        # SAAYAM_MEMORY_SQLITE_PATH must land in the 503 branch below.
+        store = _local_memory_controls_store()
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
+    if store is None:
+        return _response(404, {"error": "Memory controls unavailable"})
+
+    try:
+        body = _parse_event_body(event)
+
+        if not isinstance(body, dict):
+            raise ValueError("Invalid request")
+
+        session_id = body.get("session_id")
+        action = body.get("action")
+
+        if not isinstance(session_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{8,128}", session_id
+        ):
+            raise ValueError("Invalid session identifier")
+
+        if action == "view":
+            state, _ = store.load(session_id)
+
+            return _response(
+                200,
+                {
+                    "session_id": session_id,
+                    "memory": state.get("memory", ""),
+                },
+            )
+
+        if action == "delete":
+            store.delete(session_id)
+
+            return _response(
+                200,
+                {
+                    "message": "Session memory deleted",
+                    "new_session_required": True,
+                },
+            )
+
+        return _response(400, {"error": "Unsupported memory action"})
+
+    except ValueError as error:
+        from services.sqlite_memory_store import SessionDeleted
+
+        if isinstance(error, SessionDeleted):
+            return _response(
+                410,
+                {"error": "Session deleted. Start a new session."},
+            )
+
+        return _response(400, {"error": "Invalid memory request"})
+
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
 # 4. Generate Answer
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
@@ -516,6 +678,8 @@ def generate_answer_handler(event, context):
     Super Admins can also ask about anyone's request, once their login has been
     checked.
     """
+    from utils.categories import help_categories
+    from utils.generate_answer_service import generate_ai_answer
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
     # never its content.
@@ -663,17 +827,34 @@ def generate_answer_handler(event, context):
                 f"{description}\n\n"
                 f"Additional details provided with this request:\n{additional_info}"
             )
+        # Only a client error in the memory lookup may answer 400. A ValueError
+        # raised while generating the answer - "Gemini client not initialized"
+        # when Groq has already failed - is a provider outage, not a bad
+        # request, and server-side memory failures degrade to no memory.
+        try:
+            memory_context = _local_session_memory(
+                body,
+                conversation_history,
+            )
+
+        except _MemoryRequestRejected as rejected:
+            return _response(rejected.status, {"error": rejected.message})
 
         try:
-            answer = generate_ai_answer(
-                category=category,
-                subject=subject,
-                description=description,
-                location=location,
-                gender=body.get("gender"),
-                age=body.get("age"),
-                conversation_history=conversation_history,
-            )
+            answer_kwargs = {
+                "category": category,
+                "subject": subject,
+                "description": description,
+                "location": location,
+                "gender": body.get("gender"),
+                "age": body.get("age"),
+                "conversation_history": conversation_history,
+            }
+
+            if memory_context:
+                answer_kwargs["memory_context"] = memory_context
+
+            answer = generate_ai_answer(**answer_kwargs)
         except ModelChainBusy as e:
             # Every model is rate limited or timed out (#277). The chat shows
             # "busy, try again" instead of an empty reply.
@@ -716,6 +897,9 @@ def generate_answer_handler(event, context):
 # 5. Generate Subject
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
+    # Imported here, not at module scope: all five functions share this file,
+    # and a cold start should load only the service it serves (#322).
+    from utils.subject_generator import generate_subject_from_description
     # The event carries the user's free text description and the request headers.
     # Help request descriptions routinely contain health, housing and financial
     # details, and the headers carry the caller's authorization token, so the

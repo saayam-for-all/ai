@@ -10,6 +10,64 @@ team works and reviews in.
 
 ## Unreleased
 
+### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
+
+Groq's free plan now allows 100 requests a day per model. Every service starts
+on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
+mostly waits. Moving a service to the other model should be a config change.
+
+**Added**
+
+- **`service_order` in `config/model_routing.json`** sets the model order for
+  each service: More Organizations, Generate Answer, Predict Category,
+  volunteer skills, Generate Subject and Summarize Memory. `model_chain` is
+  unchanged and still holds each model's options. `search_orgs` is set to
+  `gpt-oss-120b` then `gpt-oss-20b`; every other service keeps `gpt-oss-20b`
+  then `gpt-oss-120b`.
+- `run_model_chain` without `targets` uses the order set for its operation's
+  service (the part of the name before the first dot), and the default chain
+  for a service that isn't listed. A model a service doesn't list stays at
+  the end as a fallback. A bad `service_order` fails the cold start.
+
+A tester can observe: nothing yet. Every live service keeps its current
+order. More Organizations reads this order once its own hardcoded order is
+removed.
+
+### Generate Subject: a faster first call after idle · [#322](https://github.com/saayam-for-all/ai/issues/322)
+
+**Changed**
+
+- **A cold start loads only the service it serves.** All five functions share
+  `lambda_function.py`, which imported every service at module scope, so each
+  cold start paid for all of them, LangChain included. Each handler now
+  imports its own service, the way `_lookup_request` already imported the
+  database driver.
+- **`utils/__init__.py` no longer loads LangChain.** The chat answer service
+  moved to `utils/chat_service.py`. Every service imports something from
+  `utils`, so Predict Category was loading `langchain_core` without using it.
+- **Generate Subject calls Groq through the raw SDK**, like Predict Category,
+  instead of LangChain's `ChatGroq`. Same model, temperature, reasoning effort,
+  prompt, 70-character limit, fallbacks and `AI_BUSY` behaviour.
+  *Observable difference:* the first Generate Subject call after the function
+  has been idle is faster. Locally, the cold path (import plus first client
+  build, no model call) went from 10.65 s to 4.55 s and peak memory from
+  55.3 MB to 34.2 MB; importing `lambda_function` went from 7.9 s to 1.0 s.
+  Deployed numbers are recorded on the issue. Responses and warm-call times
+  are unchanged. More Organizations and Generate Answer still use LangChain.
+
+**Added**
+
+- **One `SUBJECT_TIMING` log line per Generate Subject request**, next to
+  `TOKEN_USAGE`: `key_load_ms`, `client_build_ms`, `model_call_ms`, `total_ms`,
+  `attempts`, the last model tried, and `answered_by` (`groq`, or `null` when
+  no model answered). When the model chain falls back, `model_call_ms` adds up
+  every attempt and the key and client times are the first attempt's. It
+  never contains the description or the subject.
+  *Observable difference:* CloudWatch shows where a slow call spent its time.
+- **`tests/test_cold_start_imports.py`** checks, in a fresh interpreter, that
+  importing `lambda_function` loads no LangChain or provider SDK, and that
+  Generate Subject and Predict Category answer without LangChain.
+
 ### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
 **Added**
@@ -46,70 +104,6 @@ team works and reviews in.
 
 A tester can observe: nothing in normal use. Groq calls behave as before; a
 redirect from Groq would now be followed instead of failing.
-
-### Put fixed prompt text first so Groq can cache it — [#277](https://github.com/saayam-for-all/ai/issues/277)
-
-Groq caches the matching start of a prompt on `gpt-oss-20b` and `gpt-oss-120b`,
-in 512-token blocks, and cached tokens don't count toward the rate limit. That
-only helps when the fixed text comes first and the user's text comes last.
-
-**Changed**
-
-- **More Organizations** no longer puts `{location}` in the system message,
-  and the Subject, Description and Location lines moved from the top of the
-  user message to the end. About 1,100 tokens of fixed text now come first.
-  The wording is unchanged. In a live check with 5 different requests, 2 got
-  1,024 cached tokens each, which the old order could not get.
-- **Predict Category is unchanged.** Its fixed text was already past 512 tokens
-  before the description, so a reorder got no more cache hits (1 in 8 calls
-  against 2 in 8 with the current order) and would only risk accuracy.
-
-**Added**
-
-- **Cached tokens in `TOKEN_USAGE` logs.** `token_usage.extract_cached_tokens()`
-  reads them from both `ChatGroq` and the raw Groq client. Every log line has
-  `total_cached_tokens` (0 when nothing was cached). `cached_tokens` and
-  `total_cached_tokens` are added to `body.token_usage` only on a cache hit,
-  so a response without one looks exactly as before.
-
-A tester can observe:
-
-- More Organizations requests show `total_cached_tokens` of 1024 on some
-  `TOKEN_USAGE` lines, even when the subject and location differ. Hits depend
-  on which Groq server takes the request, so not every call gets one
-- Predict Category prompts read exactly as before this change
-
-### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
-
-**Added**
-
-- **Groq's per-minute token budget is now recorded per model.** Both Groq
-  clients (`ChatGroq` and the raw `Groq` client) send through one shared
-  `httpx` client, `utils.client.groq_http_client()`, whose response hook reads
-  `x-ratelimit-remaining-tokens` and `x-ratelimit-reset-tokens` from every
-  response, `429`s included. `ChatGroq` drops those headers itself. A reading
-  is trusted only until its refill time (at most 60 seconds), and an unreadable
-  header is ignored without affecting the call. #263's timeout and no-retry
-  limits are unchanged.
-- **`run_model_chain(..., estimated_tokens=...)`** skips a model whose known
-  remaining budget is below the estimate, the same way it skips a model that
-  is cooling down after a `429`. The skip counts as rate limited, so when no
-  model can fit the request it returns `AI_BUSY` at once, with the time until
-  the first refill as `retry_after_seconds`. Without an estimate, or with an
-  unknown budget, every model is tried as before.
-- **`estimate_prompt_tokens()`**, about four characters per token and the
-  prompt only, so the estimate stays low and a model is skipped only when it
-  is clearly short. Predict Category, volunteer skills and Generate Answer
-  pass it. Generate Subject and More Organizations pick it up once they move
-  onto the shared chain.
-
-A tester can observe:
-
-- after a response shows a model nearly out of tokens, the next request logs
-  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_no_tokens remaining=N estimate=M`
-  for that model instead of calling it;
-- when every model is short, the request returns `503 AI_BUSY` with no model
-  call until the soonest refill.
 
 ### Generate Answer: Stewards and above can ask about any request · [#169](https://github.com/saayam-for-all/ai/issues/169)
 
@@ -292,6 +286,70 @@ A tester can observe:
   and comes before "Winter clothes for two kids" at 70;
 - the same rows in any input order come back in the same order.
 
+### Put fixed prompt text first so Groq can cache it — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+Groq caches the matching start of a prompt on `gpt-oss-20b` and `gpt-oss-120b`,
+in 512-token blocks, and cached tokens don't count toward the rate limit. That
+only helps when the fixed text comes first and the user's text comes last.
+
+**Changed**
+
+- **More Organizations** no longer puts `{location}` in the system message,
+  and the Subject, Description and Location lines moved from the top of the
+  user message to the end. About 1,100 tokens of fixed text now come first.
+  The wording is unchanged. In a live check with 5 different requests, 2 got
+  1,024 cached tokens each, which the old order could not get.
+- **Predict Category is unchanged.** Its fixed text was already past 512 tokens
+  before the description, so a reorder got no more cache hits (1 in 8 calls
+  against 2 in 8 with the current order) and would only risk accuracy.
+
+**Added**
+
+- **Cached tokens in `TOKEN_USAGE` logs.** `token_usage.extract_cached_tokens()`
+  reads them from both `ChatGroq` and the raw Groq client. Every log line has
+  `total_cached_tokens` (0 when nothing was cached). `cached_tokens` and
+  `total_cached_tokens` are added to `body.token_usage` only on a cache hit,
+  so a response without one looks exactly as before.
+
+A tester can observe:
+
+- More Organizations requests show `total_cached_tokens` of 1024 on some
+  `TOKEN_USAGE` lines, even when the subject and location differ. Hits depend
+  on which Groq server takes the request, so not every call gets one
+- Predict Category prompts read exactly as before this change
+
+### Skip a model that can't fit the request in its token budget — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Added**
+
+- **Groq's per-minute token budget is now recorded per model.** Both Groq
+  clients (`ChatGroq` and the raw `Groq` client) send through one shared
+  `httpx` client, `utils.client.groq_http_client()`, whose response hook reads
+  `x-ratelimit-remaining-tokens` and `x-ratelimit-reset-tokens` from every
+  response, `429`s included. `ChatGroq` drops those headers itself. A reading
+  is trusted only until its refill time (at most 60 seconds), and an unreadable
+  header is ignored without affecting the call. #263's timeout and no-retry
+  limits are unchanged.
+- **`run_model_chain(..., estimated_tokens=...)`** skips a model whose known
+  remaining budget is below the estimate, the same way it skips a model that
+  is cooling down after a `429`. The skip counts as rate limited, so when no
+  model can fit the request it returns `AI_BUSY` at once, with the time until
+  the first refill as `retry_after_seconds`. Without an estimate, or with an
+  unknown budget, every model is tried as before.
+- **`estimate_prompt_tokens()`**, about four characters per token and the
+  prompt only, so the estimate stays low and a model is skipped only when it
+  is clearly short. Predict Category, volunteer skills and Generate Answer
+  pass it. Generate Subject and More Organizations pick it up once they move
+  onto the shared chain.
+
+A tester can observe:
+
+- after a response shows a model nearly out of tokens, the next request logs
+  `MODEL_FAILOVER ... error_class=rate_limited reason=skipped_no_tokens remaining=N estimate=M`
+  for that model instead of calling it;
+- when every model is short, the request returns `503 AI_BUSY` with no model
+  call until the soonest refill.
+
 ### Navbar search eval set · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**
@@ -342,48 +400,29 @@ A tester can observe:
 - once every model has answered `429`, further requests return `503 AI_BUSY`
   with no model call until the soonest retry-after passes.
 
-### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+### Generate Subject shared model fallback — [#277](https://github.com/saayam-for-all/ai/issues/277)
+
+**Changed**
+
+- Generate Subject now uses the shared `run_model_chain` implementation
+  with `openai/gpt-oss-20b` as the primary model and
+  `openai/gpt-oss-120b` as the fallback.
+- Reuses the existing client timeouts, provider error classification
+  and failover logging without changing the shared fallback engine.
+- Preserves subject formatting, character limits, token usage tracking,
+  the `AI_BUSY` response and the existing non-busy description fallback.
+
+  *Observable difference:* when the primary model is rate limited or
+  times out, Generate Subject tries the secondary model before returning
+  `AI_BUSY`. Empty model responses also trigger fallback.
 
 **Added**
 
-- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
-  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
-  skips that provider. The deployed functions keep today's names, so nothing
-  changes for them. The test function points at its own test-only Groq key and
-  runs Groq-only.
-  *Observable difference:* none on `dev`. On `test`, model-backed requests
-  succeed once the function's settings and role are in place.
-- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
-  each sample in `tests/smoke/` to the test function and fails the run on a
-  server error or a missing field. Contributors add their own samples.
-  *Observable difference:* the deploy run on `test` lists one line per sample
-  with its status, time and a preview of the response.
-- **A "Sync dev into test" pull request after every merge into `dev`**, and
-  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
-  `test` does not check.
+- Nine automated test cases covering primary success, secondary fallback,
+  rate limits, timeouts, empty responses and missing provider configuration.
+- Updated regression tests for busy responses and token usage across
+  both model attempts.
 
-**Fixed**
-
-- **One unreadable provider key no longer blocks the other.** If the function
-  can't read one provider's key because of a permission error, it logs a
-  warning naming that parameter and keeps working with the other provider.
-  Before, one denied parameter failed the whole read, so neither provider
-  loaded. The key names are read when the keys first load, not at import.
-  *Observable difference:* none on `dev`, where the model-backed functions
-  can read both keys.
-
-### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
-
-**Fixed**
-
-- **A coordinate too large for a float no longer crashes the request.** JSON
-  allows an integer of any length, and `float()` raises `OverflowError` on one
-  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
-  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
-  500. Both now treat it as an unusable coordinate, like any other.
-  *Observable difference:* that request now answers from the caller's IP and
-  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
-  The web app sends a query string, so it never sent such a value.
 
 ### Answer prompts no longer name emergency numbers — [#258](https://github.com/saayam-for-all/ai/issues/258) (Task A)
 
@@ -414,6 +453,13 @@ A tester can observe:
   well-known hotline, or any other run of three or more digits. It also fails
   if an urgent prompt stops pointing to Emergency Contacts.
 
+### Official sources for US emergency numbers · [#257](https://github.com/saayam-for-all/ai/issues/257)
+
+**Added**
+
+- `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
+- No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
@@ -429,7 +475,7 @@ A tester can observe:
   Answer make at most two model attempts and never call Gemini. The `502` and
   `AI_BUSY` responses are unchanged.
 - **Generate Subject no longer falls back to Gemini.** It runs on
-  `openai/gpt-oss-20b` only until it moves onto the shared chain.
+  `openai/gpt-oss-20b` only at this stage (superseded by the Generate Subject shared fallback change above).
   *Observable difference:* with Groq down, it returns the truncated
   description, or `AI_BUSY` if Groq was rate limited or timed out.
 
@@ -449,19 +495,6 @@ A tester can observe:
   5–7 s per target and the chain moves on (or returns an explicit error)
   instead of a gateway `504`. Worst case across the four configured targets
   stays under the 29 s API Gateway limit.
-
-### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
-
-**Changed**
-
-- Provider keys and provider SDKs (`groq`, `google.genai`, `langchain_groq`, `langchain_google_genai`) are loaded on first model use, not at import, so cold starts (including Emergency Contacts) skip SSM and provider SDK imports.
-- Import-time singletons replaced by accessors: `get_groq_client()`, `get_gemini_client()`, `get_groq_llm()`, `get_gemini_llm()`, `has_groq()`.
-- The `INIT LOG: ... Key Found` lines now appear on first model use, not at cold start.
-
-**Fixed**
-
-- A failed SSM read is no longer cached for the container's lifetime; it is retried after 30s.
-- The SSM client uses 2s connect/read timeouts and at most 2 attempts, staying under API Gateway's 29s limit.
 
 ### Busy response when every model is busy — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
@@ -518,13 +551,71 @@ A tester can observe:
   with `cached: true`.
 
 
-### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
 
 **Changed**
 
-- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
-- Each failed model attempt logs a `MODEL_FAILOVER` warning.
-- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+- `GROQ_PARAM_NAME` and `GEMINI_PARAM_NAME` (#252) are read when the keys are first loaded, not at import. Unset uses `/dev/saayam/GenAI/groq/key` and `/dev/saayam/GenAI/gemini/key`; an empty name still skips that provider. The warning for a parameter missing from SSM now reads `Parameters not found in SSM, continuing without them`. Caching, the 30s retry backoff and the short SSM timeouts are unchanged.
+
+**Fixed**
+
+- If the function can't read one provider's key because of a permission error (`AccessDeniedException`), it logs a warning naming that parameter and keeps working with the other provider. Previously one denied parameter failed the whole read, so neither provider loaded.
+
+### Provider keys loaded on first use — [#237](https://github.com/saayam-for-all/ai/issues/237) (Part A)
+
+**Changed**
+
+- Provider keys and provider SDKs (`groq`, `google.genai`, `langchain_groq`, `langchain_google_genai`) are loaded on first model use, not at import, so cold starts (including Emergency Contacts) skip SSM and provider SDK imports.
+- Import-time singletons replaced by accessors: `get_groq_client()`, `get_gemini_client()`, `get_groq_llm()`, `get_gemini_llm()`, `has_groq()`.
+- The `INIT LOG: ... Key Found` lines now appear on first model use, not at cold start.
+
+**Fixed**
+
+- A failed SSM read is no longer cached for the container's lifetime; it is retried after 30s.
+- The SSM client uses 2s connect/read timeouts and at most 2 attempts, staying under API Gateway's 29s limit.
+
+### Test environment: its own key and a smoke test after every deploy · [#252](https://github.com/saayam-for-all/ai/issues/252)
+
+**Added**
+
+- **Provider key names come from settings.** `GROQ_PARAM_NAME` and
+  `GEMINI_PARAM_NAME` override the Parameter Store names, and an empty name
+  skips that provider. The deployed functions keep today's names, so nothing
+  changes for them. The test function points at its own test-only Groq key and
+  runs Groq-only.
+  *Observable difference:* none on `dev`. On `test`, model-backed requests
+  succeed once the function's settings and role are in place.
+- **A smoke test after every deploy to `test`.** `tools/smoke_check.py` sends
+  each sample in `tests/smoke/` to the test function and fails the run on a
+  server error or a missing field. Contributors add their own samples.
+  *Observable difference:* the deploy run on `test` lists one line per sample
+  with its status, time and a preview of the response.
+- **A "Sync dev into test" pull request after every merge into `dev`**, and
+  `CONTRIBUTING.md`, which writes down the `test`-then-`dev` flow and what
+  `test` does not check.
+
+**Fixed**
+
+- **One unreadable provider key no longer blocks the other.** If the function
+  can't read one provider's key because of a permission error, it logs a
+  warning naming that parameter and keeps working with the other provider.
+  Before, one denied parameter failed the whole read, so neither provider
+  loaded. The key names are read when the keys first load, not at import.
+  *Observable difference:* none on `dev`, where the model-backed functions
+  can read both keys.
+
+### Emergency Contacts: an oversized coordinate is ignored, not a 500 · [#146](https://github.com/saayam-for-all/ai/issues/146) · follow-up to PR [#229](https://github.com/saayam-for-all/ai/pull/229)
+
+**Fixed**
+
+- **A coordinate too large for a float no longer crashes the request.** JSON
+  allows an integer of any length, and `float()` raises `OverflowError` on one
+  with hundreds of digits. `_coarse()` and `_reverse_geocode()` caught only
+  `TypeError` and `ValueError`, so a body like `{"lat": 1000...0}` returned a
+  500. Both now treat it as an unusable coordinate, like any other.
+  *Observable difference:* that request now answers from the caller's IP and
+  logs `GPS coordinates ignored: lat/lng are not numbers`, instead of a 500.
+  The web app sends a query string, so it never sent such a value.
 
 ### Volunteer skill suggestions — [#216](https://github.com/saayam-for-all/ai/issues/216)
 
@@ -616,6 +707,15 @@ A tester can observe:
 
 - A request without `mode`, or with `mode` null or `""`, returns exactly what
   it did before. `tests/test_skill_suggestion.py` pins the full response.
+
+### Configured model fallback — [#193](https://github.com/saayam-for-all/ai/issues/193)
+
+**Changed**
+
+- When a model returns an empty response or fails, answer generation now tries the next configured model instead of immediately returning an error.
+- Each failed model attempt logs a `MODEL_FAILOVER` warning.
+- Removed unused model-name arguments from `GroqAnswerGenerationService`.
+
 
 ### Emergency Contacts: request logging and location fields — [#146](https://github.com/saayam-for-all/ai/issues/146) · PR [#229](https://github.com/saayam-for-all/ai/pull/229)
 

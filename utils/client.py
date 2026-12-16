@@ -152,9 +152,21 @@ def _fetch_keys() -> tuple[str | None, str | None]:
     return keys
 
 
+def _with_local_keys(groq_key, gemini_key) -> tuple[str | None, str | None]:
+    """Off Lambda, SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from the environment."""
+    if (
+        os.getenv("SAAYAM_LOCAL_MODEL_KEYS") == "1"
+        and not os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+        and not os.getenv("AWS_EXECUTION_ENV")
+    ):
+        groq_key = groq_key or os.getenv("GROQ_API_KEY")
+        gemini_key = gemini_key or os.getenv("GEMINI_API_KEY")
+    return groq_key, gemini_key
+
+
 def _load_keys() -> tuple[str | None, str | None]:
     """Return (groq_key, gemini_key), or (None, None) if SSM is failing."""
-    return _load_ssm_keys()
+    return _with_local_keys(*_load_ssm_keys())
 
 
 def _load_ssm_keys() -> tuple[str | None, str | None]:

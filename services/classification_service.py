@@ -1,4 +1,7 @@
 import json
+import logging
+import os 
+
 from utils.client import get_gemini_client, get_groq_client
 from utils.model_fallback import (
     ModelNotConfiguredError,
@@ -24,11 +27,19 @@ from config.all_prompts import (
     SINGLE_CLASSIFICATION_OUTPUT,
     RANKED_CLASSIFICATION_OUTPUT,
 )
+from services.search_categories import to_help_categories
+
+logger = logging.getLogger(__name__)
 
 # Minimum confidence for a lower-ranked specific category to beat a General top pick.
 # A specific category ranked first is accepted regardless of this threshold.
 MIN_SPECIFIC_CONFIDENCE = 0.9
-
+# Rules first (#376). A clear synonym match skips the model. Starting values,
+# to be tuned with the comparison in the pull request.
+rules_max_words = 12
+rules_min_score = 1.0
+rules_min_margin = 0.25
+rules_max_confidence = 0.95
 
 class GroqClassificationService:
     def __init__(self, temperature=0.8, top_p=0.3):
@@ -321,24 +332,107 @@ class GroqClassificationService:
             operation=f"predict_category.ranked.depth_{depth}",
             estimated_tokens=estimate_prompt_tokens(prompt),
         )
+    #issue 376 modified
+    def _try_rules(self, description) -> list[dict] | None:
+        """A category from the search synonyms when they give a clear answer,
+        otherwise None so the model is asked as before (#376).
+
+        Every doubt returns None: a wrong rule hit is worse than a model call.
+        """
+        if os.getenv("category_rules_enabled", "true").strip().lower() != "true":
+            return None
+        if not isinstance(description, str):
+            return None
+        text = description.strip()
+        if not text or len(text.split()) > rules_max_words:
+            return None
+        # The elderly route forces the walk into category 6, so leave it alone.
+        if is_elderly_context(text):
+            return None
+
+        plan = to_help_categories(text)
+        if plan.guessed or not plan.categories:
+            return None
+
+        top = plan.categories[0]
+        # Only a real leaf: the model never returns a parent or General here.
+        if (
+            top not in help_categories
+            or top in get_top_level_categories()
+            or get_direct_children(top)
+        ):
+            return None
+        # Categories under 6 are for elderly requests. The elderly check above
+        # already sends those to the model, so a 6.x hit on any other text is
+        # not trusted and the model decides.
+        if top.split(".")[0] == "6":
+            return None
+
+        top_score = plan.scores.get(top, 0.0)
+        if top_score < rules_min_score:
+            return None
+
+        # A parent or child of the top pick is not a rival. Anything else
+        # that scores close means the text is not clear.
+        rivals = [
+            c for c in plan.categories[1:]
+            if not (c.startswith(top + ".") or top.startswith(c + "."))
+        ]
+        if rivals and top_score - plan.scores.get(rivals[0], 0.0) < rules_min_margin:
+            return None
+
+        return [
+            {
+                "category_number": top,
+                "category_name": help_categories[top],
+                "confidence": min(top_score, rules_max_confidence),
+                "hierarchy": get_category_hierarchy(top),
+            }
+        ]
 
     def predict_categories(self, description: str) -> tuple:
-        """Walk the taxonomy, returning (ranked results, usage).
+        """Return (ranked results, usage), asking the rules before the model.
 
-        The accumulator is built and logged here rather than inside the walk,
-        which has four exit points. Classification is the one service whose
-        usage is also returned to the caller - `body.token_usage` predates this
-        module - so it both logs and returns.
+        The accumulator is built and logged here, so a rule hit still writes
+        one usage line (zero calls) tagged source=rules.
         """
         usage_accumulator = token_usage.new_accumulator()
+        source = "model"
         try:
+            ruled = self._try_rules(description)
+            if ruled is not None:
+                source = "rules"
+                logger.info(
+                    "predict_category source=rules category=%s",
+                    ruled[0]["category_number"],
+                )
+                return ruled, usage_accumulator
             return self._walk_taxonomy(description, usage_accumulator)
         finally:
             token_usage.log_usage(
                 "predict_category",
                 usage_accumulator,
-                description_chars=len(description or ""),
+                description_chars=len(description) if isinstance(description, str) else 0,
+                source=source,
             )
+    #end of modification
+    # def predict_categories(self, description: str) -> tuple:
+    #     """Walk the taxonomy, returning (ranked results, usage).
+
+    #     The accumulator is built and logged here rather than inside the walk,
+    #     which has four exit points. Classification is the one service whose
+    #     usage is also returned to the caller - `body.token_usage` predates this
+    #     module - so it both logs and returns.
+    #     """
+    #     usage_accumulator = token_usage.new_accumulator()
+    #     try:
+    #         return self._walk_taxonomy(description, usage_accumulator)
+    #     finally:
+    #         token_usage.log_usage(
+    #             "predict_category",
+    #             usage_accumulator,
+    #             description_chars=len(description or ""),
+    #         )
 
     @staticmethod
     def _format_leaf_results(ranked_level: list[dict]) -> list[dict]:
