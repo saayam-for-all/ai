@@ -8,7 +8,7 @@ import pytest
 from services.memory_store import VersionConflict
 from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
-from utils import MAX_HISTORY_CHARS, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS
+from utils.chat_service import MAX_HISTORY_CHARS, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS
 
 pytestmark = pytest.mark.integration
 
@@ -58,7 +58,7 @@ def test_summary_is_durable_but_raw_turns_are_not(tmp_path):
     "n", range(MAX_HISTORY_MESSAGES + 1, MAX_HISTORY_MESSAGES + 11)
 )
 def test_every_turn_is_in_the_summary_or_the_prompt_window(tmp_path, n):
-    from utils import GroqAnswerGenerationService
+    from utils.chat_service import GroqAnswerGenerationService
 
     store = SQLiteMemoryStore(tmp_path / "coverage.db")
     summarized = []
@@ -86,7 +86,7 @@ def test_turns_cut_by_the_character_budget_are_summarized(tmp_path, count):
     alone kept the dropped turns out of the summary as well, so they reached
     the model by neither route.
     """
-    from utils import GroqAnswerGenerationService
+    from utils.chat_service import GroqAnswerGenerationService
 
     store = SQLiteMemoryStore(tmp_path / "budget.db")
     summarized = []

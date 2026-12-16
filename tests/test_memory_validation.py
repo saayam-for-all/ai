@@ -9,7 +9,7 @@ from services.memory_validation import (
 )
 from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore
-from utils import MAX_HISTORY_MESSAGES
+from utils.chat_service import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.unit
 
@@ -68,7 +68,7 @@ def test_memory_and_prompt_normalizers_agree(history):
     answer service builds the prompt from its own, so any disagreement drops
     a turn from both.
     """
-    from utils import MAX_HISTORY_MESSAGES, GroqAnswerGenerationService
+    from utils.chat_service import MAX_HISTORY_MESSAGES, GroqAnswerGenerationService
 
     memory = normalize_memory_history(history)
     prompt = GroqAnswerGenerationService._normalize_history(history)
@@ -81,7 +81,7 @@ def test_memory_and_prompt_normalizers_agree(history):
 
 
 def test_long_messages_are_truncated():
-    from utils import MAX_MESSAGE_CHARS
+    from utils.chat_service import MAX_MESSAGE_CHARS
 
     history = [{"role": "user", "content": "x" * (MAX_MESSAGE_CHARS + 1000)}]
 

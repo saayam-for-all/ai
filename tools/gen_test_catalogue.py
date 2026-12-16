@@ -41,6 +41,7 @@ FILE_META = {
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
     "test_generate_answer.py": ("#169", "generate_answer_handler"),
+    "test_generate_answer_login.py": ("#169", "generate_answer_handler, services/caller.py"),
     "test_request_db_schema.py": ("#169", "utils/request_db.py"),
     "test_answer_conversation.py": ("#183", "utils/__init__.py prompt assembly"),
     "test_import_blast_radius.py": ("#169, #171", "module-scope imports"),
@@ -59,6 +60,7 @@ FILE_META = {
     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
+    "test_prompt_prefix.py": ("#277", "stable prompt prefix for Groq prompt caching"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),
@@ -78,12 +80,20 @@ FILE_META = {
     "test_search_service.py": ("#273", "services/search_service.py"),
     "test_id_handling.py": ("#273", "services/id_handling.py"),
     "test_text_scrubber.py": ("#273", "services/text_scrubber.py"),
-    "test_category_synonyms.py": ("#273", "config/category_synonyms.json"),
+    "test_category_synonyms.py": ("#273", "config/category_synonyms/"),
+    "test_search_ranking.py": ("#273", "services/search_ranking.py"),
+    "test_search_text.py": ("#273", "services/search_text.py"),
+    "test_search_categories.py": ("#273", "services/search_categories.py"),
+    "test_question_words.py": ("#273", "config/question_words.json"),
+    "test_crisis_words.py": ("#273", "services/crisis_words.py"),
+    "test_search_store.py": ("#273", "services/search_store.py"),
+    "test_navbar_search.py": ("#273", "services/navbar_search.py"),
+    "test_cognito_token.py": ("#273", "services/cognito_token.py"),
     "test_navbar_search_eval_set.py": ("#273", "docs/metrics/navbar_search_eval/"),
     "test_grounded_orgs.py": ("#197", "utils/grounded_orgs.py"),
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
     "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
-
+    "test_cold_start_imports.py": ("#322", "lambda_function.py cold start imports"),
 }
 
 HEADER = """# Test catalogue

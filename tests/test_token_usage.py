@@ -5,6 +5,8 @@ module is that no caller has to know which one it was handed. These tests pin
 each shape, and pin the rule that counting never breaks a served request.
 """
 import json
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 
@@ -390,12 +392,56 @@ class _FakeChatModel:
     def invoke(self, _prompt):
         return self._message
 
+def _groq_response(content, prompt_tokens=120, completion_tokens=8):
+    """A raw Groq ChatCompletion: .choices[0].message.content and .usage."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        ),
+    )
 
+
+class _ExplodingMessage:
+    """A message whose `.content` blows up, like an unparseable payload."""
+
+    @property
+    def content(self):
+        raise RuntimeError("bad payload")
+
+
+def _broken_groq_response(prompt_tokens, completion_tokens):
+    """Groq answered and reported usage, but the content can't be read."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=_ExplodingMessage())],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        ),
+    )
+
+
+class _FakeGroqClient:
+    """Stands in for groq.Groq: every model in the chain gets ``response``."""
+
+    def __init__(self, response):
+        self.calls = []
+        self._response = response
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        return self._response
+
+    
 @pytest.mark.integration
 def test_subject_generation_reports_its_usage(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _FakeChatModel(input_tokens=400, output_tokens=6))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(_FakeGroqClient(_groq_response("Fake Subject", 400, 6))))
 
     sg.generate_subject_from_description("I need help with my rent this month")
 
@@ -418,9 +464,9 @@ def test_answer_generation_reports_its_usage(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fake_model
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    utils.GroqAnswerGenerationService().generate_answer(
+    utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -451,9 +497,9 @@ def test_only_successful_model_responses_are_billed(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fallback if target == last else _Down()
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    utils.GroqAnswerGenerationService().generate_answer(
+    utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -488,9 +534,9 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         return fallback if target == _DEFAULT_MODEL_CHAIN[-1] else _Empty()
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
-    answer = utils.GroqAnswerGenerationService().generate_answer(
+    answer = utils.chat_service.GroqAnswerGenerationService().generate_answer(
         category="Housing",
         subject="Rent",
         description="I am behind on rent",
@@ -506,21 +552,27 @@ def test_empty_model_responses_are_billed(monkeypatch, capsys):
 
 @pytest.mark.integration
 def test_organization_search_reports_its_usage(monkeypatch, capsys):
-    """The service that could not report usage at all before #159."""
+    """More Organizations reports usage through the shared model chain."""
     import utils.search_orgs as SO
 
     rows = {"organizations": [{"organization_name": "Helping Hands"}]}
-    message = _LangChainMessage(usage_metadata={
-        "input_tokens": 1500, "output_tokens": 800, "total_tokens": 2300,
-    })
+    message_usage = {
+        "input_tokens": 1500,
+        "output_tokens": 800,
+        "total_tokens": 2300,
+    }
 
-    monkeypatch.setattr(SO, "_providers", lambda: [("groq", lambda: _FakeChatModel())])
-    monkeypatch.setattr(SO, "build_prompt", lambda *a: object())
-    monkeypatch.setattr(SO, "_invoke_provider", lambda llm, prompt, sub, desc, loc, usage=None, name="": (
-        token_usage.record(usage, message, provider=name, model="fake") and None
-    ) or rows)
+    monkeypatch.setattr(
+        SO,
+        "_load_model",
+        lambda target: _fake_chain_model(rows, usage=message_usage),
+    )
 
-    result = SO.find_organizations("Rent", "I am behind on rent", "Austin, TX")
+    result = SO.find_organizations(
+        "Rent",
+        "I am behind on rent",
+        "Austin, TX",
+    )
 
     assert result["organizations"]
     (record,) = _usage_lines(capsys)
@@ -659,33 +711,52 @@ def _fake_chain_model(payload, usage=None):
 
 
 @pytest.mark.integration
-def test_invoke_provider_still_parses_after_the_chain_split():
-    """The two-step form must return exactly what `| parser` used to."""
+def test_invoke_target_still_parses_the_model_response():
+    """The target invocation parses and normalizes the model response."""
     import utils.search_orgs as SO
 
-    rows = {"organizations": [{"organization_name": "Helping Hands", "rating": 4.5}]}
+    rows = {
+        "organizations": [
+            {"organization_name": "Helping Hands", "rating": 4.5}
+        ]
+    }
     llm = _fake_chain_model(rows)
-    prompt = SO.build_prompt("Rent", "I am behind on rent", "Austin, TX")
+    target = SO._get_search_orgs_targets()[0]
 
-    result = SO._invoke_provider(
-        llm, prompt, "Rent", "I am behind on rent", "Austin, TX"
-    )
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        result = SO._invoke_target(
+            target,
+            SO.build_prompt("Rent", "I am behind on rent", "Austin, TX"),
+            "Rent",
+            "I am behind on rent",
+            "Austin, TX",
+            None,
+        )
 
-    assert result == rows
+    assert result["organizations"][0]["organization_name"] == "Helping Hands"
+    assert result["organizations"][0]["rating"] == 4.5
 
 
 @pytest.mark.integration
-def test_invoke_provider_captures_usage_from_the_message():
-    """The whole point of the split: the AIMessage is no longer discarded."""
+def test_invoke_target_captures_usage_from_the_message():
+    """The model response usage is recorded before parsing."""
     import utils.search_orgs as SO
 
     llm = _fake_chain_model({"organizations": []})
+    target = SO._get_search_orgs_targets()[0]
     prompt = SO.build_prompt("Rent", "I am behind on rent", "Austin, TX")
     usage = token_usage.new_accumulator()
 
-    SO._invoke_provider(
-        llm, prompt, "Rent", "I am behind on rent", "Austin, TX", usage, "groq"
-    )
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        SO._invoke_target(
+            target,
+            prompt,
+            "Rent",
+            "I am behind on rent",
+            "Austin, TX",
+            None,
+            usage,
+        )
 
     assert usage["total_calls"] == 1
     assert usage["total_prompt_tokens"] == 1200
@@ -694,23 +765,21 @@ def test_invoke_provider_captures_usage_from_the_message():
 
 
 @pytest.mark.integration
-def test_invoke_provider_works_without_an_accumulator():
-    """Counting is opt-in; the default call path must not require it."""
+def test_invoke_target_works_without_an_accumulator():
+    """Usage accumulation remains optional."""
     import utils.search_orgs as SO
 
     llm = _fake_chain_model({"organizations": []})
+    target = SO._get_search_orgs_targets()[0]
     prompt = SO.build_prompt("s", "d", "l")
-    assert SO._invoke_provider(llm, prompt, "s", "d", "l") == {"organizations": []}
 
+    with mock.patch.object(SO, "_load_model", return_value=llm):
+        result = SO._invoke_target(
+            target, prompt, "s", "d", "l", None
+        )
 
-@pytest.mark.unit
-def test_model_name_falls_back_when_the_model_has_no_id():
-    """A usage record with a blank model column is not worth logging."""
-    import utils.search_orgs as SO
+    assert result["organizations"] == []
 
-    assert SO._model_name(type("M", (), {"model_name": "groq-1"})()) == "groq-1"
-    assert SO._model_name(type("M", (), {"model": "gemini-1"})()) == "gemini-1"
-    assert SO._model_name(object()) == "object"
 
 
 # ---------------------------------------------------------------------------
@@ -738,8 +807,8 @@ LONG = (
 def test_every_subject_branch_records_usage(monkeypatch, capsys, description, branch):
     import utils.subject_generator as sg
 
-    fake = _FakeChatModel(content="A Subject", input_tokens=500, output_tokens=12)
-    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: fake)
+    fake = _FakeGroqClient(_groq_response("A Subject", 500, 12))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(fake))
 
     sg.generate_subject_from_description(description)
 
@@ -755,19 +824,8 @@ def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
     """Groq answered, then failed to parse; its tokens still count."""
     import utils.subject_generator as sg
 
-    class _Broken:
-        """Returns a message, then blows up on `.content` access."""
-        def invoke(self, _prompt):
-            class _M:
-                usage_metadata = {
-                    "input_tokens": 500, "output_tokens": 40, "total_tokens": 540,
-                }
-                @property
-                def content(self):
-                    raise RuntimeError("bad payload")
-            return _M()
-
-    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _Broken())
+    client = _FakeGroqClient(_broken_groq_response(500, 40))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
 
     assert sg.generate_subject_from_description(SHORT) == SHORT
 
@@ -781,7 +839,7 @@ def test_a_subject_whose_answer_breaks_is_still_billed(monkeypatch, capsys):
 def test_subject_with_no_provider_logs_nothing_spent(monkeypatch, capsys):
     import utils.subject_generator as sg
 
-    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: None)
+    monkeypatch.setattr(sg, "get_groq_client", _returning(None))
 
     sg.generate_subject_from_description(SHORT)
 
@@ -824,10 +882,10 @@ def test_answer_generation_with_no_provider_at_all(monkeypatch, capsys):
     def fake_create_chat_model(target, *, temperature):
         raise ValueError(f"{target.provider} API key is not configured")
 
-    monkeypatch.setattr(utils, "create_chat_model", fake_create_chat_model)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", fake_create_chat_model)
 
     with pytest.raises(ModelChainExhausted):
-        utils.GroqAnswerGenerationService().generate_answer(
+        utils.chat_service.GroqAnswerGenerationService().generate_answer(
             category="Housing",
             subject="Rent",
             description="behind on rent",
@@ -847,18 +905,8 @@ def test_a_failing_model_on_a_long_description_still_reports(monkeypatch, capsys
     """
     import utils.subject_generator as sg
 
-    class _AnswersThenBreaks:
-        def invoke(self, _prompt):
-            class _M:
-                usage_metadata = {
-                    "input_tokens": 600, "output_tokens": 30, "total_tokens": 630,
-                }
-                @property
-                def content(self):
-                    raise RuntimeError("bad payload")
-            return _M()
-
-    monkeypatch.setattr(sg, "create_chat_model", lambda target, **kwargs: _AnswersThenBreaks())
+    client = _FakeGroqClient(_broken_groq_response(600, 30))
+    monkeypatch.setattr(sg, "get_groq_client", _returning(client))
 
     subject = sg.generate_subject_from_description(LONG)
 
@@ -936,3 +984,103 @@ def test_an_unserialisable_record_degrades_to_totals_rather_than_vanishing(capsy
     assert payload["degraded"] is True
     assert payload["total_tokens"] == 120, "the countable part was lost too"
     assert "could not serialise" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Cached prompt tokens (#277, prompt caching)
+# ---------------------------------------------------------------------------
+
+class _GroqDetails:
+    def __init__(self, cached):
+        self.cached_tokens = cached
+
+
+class _GroqCachedResponse(_GroqResponse):
+    """A raw Groq response where part of the prompt came from the cache."""
+    def __init__(self, prompt=1000, completion=20, total=1020, cached=None):
+        super().__init__(prompt, completion, total)
+        if cached is not None:
+            self.usage.prompt_tokens_details = _GroqDetails(cached)
+
+
+def _langchain_cached(cached):
+    return _LangChainMessage(usage_metadata={
+        "input_tokens": 1000, "output_tokens": 20, "total_tokens": 1020,
+        "input_token_details": {"cache_read": cached},
+    })
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_the_raw_groq_sdk():
+    assert token_usage.extract_cached_tokens(_GroqCachedResponse(cached=768)) == 768
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_the_raw_groq_sdk_as_a_dict():
+    response = _GroqCachedResponse()
+    response.usage.prompt_tokens_details = {"cached_tokens": 512}
+
+    assert token_usage.extract_cached_tokens(response) == 512
+
+
+@pytest.mark.unit
+def test_cached_tokens_from_langchain():
+    assert token_usage.extract_cached_tokens(_langchain_cached(640)) == 640
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(None, id="none"),
+        pytest.param(_GroqResponse(), id="groq-without-details"),
+        pytest.param(_GroqCachedResponse(cached=None), id="groq-details-missing"),
+        pytest.param(_LangChainMessage(usage_metadata={"input_tokens": 5, "output_tokens": 1}),
+                     id="langchain-without-details"),
+        pytest.param(_GeminiResponse(), id="gemini"),
+        pytest.param(object(), id="unknown-shape"),
+    ],
+)
+def test_no_cache_information_means_zero(response):
+    assert token_usage.extract_cached_tokens(response) == 0
+
+
+@pytest.mark.unit
+def test_record_adds_cached_tokens_to_the_call_and_the_total():
+    accumulator = token_usage.new_accumulator()
+
+    token_usage.record(accumulator, _GroqCachedResponse(cached=768),
+                       provider="groq", model="m")
+    token_usage.record(accumulator, _langchain_cached(256),
+                       provider="groq", model="m")
+
+    assert accumulator["total_cached_tokens"] == 1024
+    assert [call["cached_tokens"] for call in accumulator["calls"]] == [768, 256]
+
+
+@pytest.mark.unit
+def test_record_without_a_cache_hit_keeps_the_exact_old_shape():
+    # predict_category returns this accumulator to the browser, so a request
+    # with no cache hit must look exactly as it did before.
+    accumulator = token_usage.new_accumulator()
+
+    token_usage.record(accumulator, _GroqResponse(100, 20, 120),
+                       provider="groq", model="m")
+
+    assert "total_cached_tokens" not in accumulator
+    assert "cached_tokens" not in accumulator["calls"][0]
+
+
+@pytest.mark.unit
+def test_log_usage_always_reports_cached_tokens(capsys):
+    hit = token_usage.new_accumulator()
+    token_usage.record(hit, _GroqCachedResponse(cached=768), provider="groq", model="m")
+    miss = token_usage.new_accumulator()
+    token_usage.record(miss, _GroqResponse(100, 20, 120), provider="groq", model="m")
+
+    token_usage.log_usage("predict_category", hit)
+    token_usage.log_usage("predict_category", miss)
+
+    lines = capsys.readouterr().out.strip().splitlines()
+    payloads = [json.loads(line[len("TOKEN_USAGE "):]) for line in lines]
+    assert [p["total_cached_tokens"] for p in payloads] == [768, 0]

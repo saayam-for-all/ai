@@ -5,7 +5,7 @@ import json
 
 from services.memory_privacy import redact_sensitive
 from services.memory_validation import normalize_memory_history
-from utils import MAX_SUMMARY_CHARS, GroqAnswerGenerationService
+from utils.chat_service import MAX_SUMMARY_CHARS, GroqAnswerGenerationService
 
 BATCH_SIZE = 5
 MAX_BATCHES_PER_REQUEST = 3

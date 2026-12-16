@@ -5,7 +5,7 @@ import pytest
 
 from services.session_memory import BATCH_SIZE, update_session_memory
 from services.sqlite_memory_store import SQLiteMemoryStore
-from utils import MAX_HISTORY_MESSAGES
+from utils.chat_service import MAX_HISTORY_MESSAGES
 
 pytestmark = pytest.mark.integration
 
