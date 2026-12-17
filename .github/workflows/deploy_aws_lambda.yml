@@ -122,7 +122,7 @@ jobs:
       # One function failing must not cancel the deploy of the others.
       fail-fast: false
       matrix:
-        # All five functions deploy with the shared AWS_AI_* credentials.
+        # All six functions deploy with the shared AWS_AI_* credentials.
         # Only the Lambda ARN differs per function.
         include:
           - name: Predict Category
@@ -136,6 +136,12 @@ jobs:
             arn_secret: EMR_CON_AWS_LAMBDA_ARN
           - name: More Organizations
             arn_secret: MORE_ORG_LAMBDA_ARN
+          # The first search after a cold start fetches the Cognito signing
+          # keys and opens a database connection, so the 3 second default
+          # is too short.
+          - name: Navbar Search
+            arn_secret: NAV_SEARCH_AWS_LAMBDA_ARN
+            timeout: 10
 
     steps:
       - name: Checkout repository
