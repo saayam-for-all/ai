@@ -10,6 +10,105 @@ team works and reviews in.
 
 ## Unreleased
 
+### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
+
+Groq's free plan now allows 100 requests a day per model. Every service starts
+on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
+mostly waits. Moving a service to the other model should be a config change.
+
+**Added**
+
+- **`service_order` in `config/model_routing.json`** sets the model order for
+  each service: More Organizations, Generate Answer, Predict Category,
+  volunteer skills, Generate Subject and Summarize Memory. `model_chain` is
+  unchanged and still holds each model's options. `search_orgs` is set to
+  `gpt-oss-120b` then `gpt-oss-20b`; every other service keeps `gpt-oss-20b`
+  then `gpt-oss-120b`.
+- `run_model_chain` without `targets` uses the order set for its operation's
+  service (the part of the name before the first dot), and the default chain
+  for a service that isn't listed. A model a service doesn't list stays at
+  the end as a fallback. A bad `service_order` fails the cold start.
+
+A tester can observe: nothing yet. Every live service keeps its current
+order. More Organizations reads this order once its own hardcoded order is
+removed.
+
+### Generate Subject: a faster first call after idle · [#322](https://github.com/saayam-for-all/ai/issues/322)
+
+**Changed**
+
+- **A cold start loads only the service it serves.** All five functions share
+  `lambda_function.py`, which imported every service at module scope, so each
+  cold start paid for all of them, LangChain included. Each handler now
+  imports its own service, the way `_lookup_request` already imported the
+  database driver.
+- **`utils/__init__.py` no longer loads LangChain.** The chat answer service
+  moved to `utils/chat_service.py`. Every service imports something from
+  `utils`, so Predict Category was loading `langchain_core` without using it.
+- **Generate Subject calls Groq through the raw SDK**, like Predict Category,
+  instead of LangChain's `ChatGroq`. Same model, temperature, reasoning effort,
+  prompt, 70-character limit, fallbacks and `AI_BUSY` behaviour.
+  *Observable difference:* the first Generate Subject call after the function
+  has been idle is faster. Locally, the cold path (import plus first client
+  build, no model call) went from 10.65 s to 4.55 s and peak memory from
+  55.3 MB to 34.2 MB; importing `lambda_function` went from 7.9 s to 1.0 s.
+  Deployed numbers are recorded on the issue. Responses and warm-call times
+  are unchanged. More Organizations and Generate Answer still use LangChain.
+
+**Added**
+
+- **One `SUBJECT_TIMING` log line per Generate Subject request**, next to
+  `TOKEN_USAGE`: `key_load_ms`, `client_build_ms`, `model_call_ms`, `total_ms`,
+  `attempts`, the last model tried, and `answered_by` (`groq`, or `null` when
+  no model answered). When the model chain falls back, `model_call_ms` adds up
+  every attempt and the key and client times are the first attempt's. It
+  never contains the description or the subject.
+  *Observable difference:* CloudWatch shows where a slow call spent its time.
+- **`tests/test_cold_start_imports.py`** checks, in a fresh interpreter, that
+  importing `lambda_function` loads no LangChain or provider SDK, and that
+  Generate Subject and Predict Category answer without LangChain.
+
+### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
+
+The model-backed routes use non proxy integration, so a `502` or `503` we
+return reaches the client, the API Gateway metrics and the access logs as HTTP
+200. Nothing recorded the real status, so failures could only be counted by
+hand.
+
+**Added**
+
+- **One `HANDLER_RESULT` line per request** from Predict Category, volunteer
+  skills, Generate Subject, Generate Answer and More Organizations: the
+  service, the status, our error `code` or `degraded` marker, the duration and
+  the Lambda request ID. It never contains the request or the answer.
+
+A tester can observe: a new log line in CloudWatch. Responses are unchanged.
+
+### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
+
+**Added**
+
+- **`docs/metrics/GENAI_COST_MODEL.md`**: what a help request costs, what it
+  would cost at higher volumes, what the free plan covers, when self-hosting
+  would pay off, and a monthly review. Documentation only, no service changes.
+- **A full help request costs about $0.0011** ($1.09 per 1,000) at Groq's
+  December 2026 prices, or up to $0.0015 when `gpt-oss-120b` answers the two
+  services that can fall back to it. The same request cost $0.00068 at
+  October's prices.
+- **Groq's free plan covers about 19 full help requests a day.** From
+  14 December 2026 it allows 100 requests a day per model, and one help request
+  makes 5.25 model calls. Past the limit the API answers `503 AI_BUSY`.
+- **Self-hosting breaks even at about 347,000 help requests a month.**
+
+**Changed**
+
+- **The token baseline is measured again**, on `271a402` after #212 and #213.
+  A help request uses 4,850 tokens on Groq alone, down from 8,116 in the
+  September run. The live logs for 1 to 14 December average 4,834.
+- **The CloudWatch query in `TOKEN_BASELINE.md`** now pulls `service` and
+  `total_tokens` out of the log line with patterns. The `TOKEN_USAGE` prefix
+  stops CloudWatch from reading them as fields.
+
 ### Keep the Groq SDK's HTTP defaults on the shared client — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Fixed**
@@ -161,8 +260,7 @@ A tester can observe:
 - `pytest tests/test_navbar_search.py tests/test_cognito_token.py
   tests/test_search_categories.py tests/test_crisis_words.py
   tests/test_search_store.py tests/test_search_text.py` passes;
-- 265 of the eval set's 267 scored queries land on an expected help category.
-  The 2 misses need synonyms (cooking for Diwali, diabetic meals);
+- all 267 of the eval set's scored queries land on an expected help category;
 - all 27 crisis queries in the eval set show the card, and none of the others
   do;
 - "fontaneria urgente" ranks "Fontanería urgente en casa" as an exact phrase
@@ -170,7 +268,7 @@ A tester can observe:
 - the smoke test calls `navbar_search` without a login and gets 401, and a
   forged `requestContext` naming Super Admin gets 401 too.
 
-### Navbar search ranking and the reason on each result — [#273](https://github.com/saayam-for-all/ai/issues/273)
+### Navbar search ranking and the reason on each result · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**
 
@@ -268,7 +366,7 @@ A tester can observe:
 - when every model is short, the request returns `503 AI_BUSY` with no model
   call until the soonest refill.
 
-### Navbar search eval set — [#273](https://github.com/saayam-for-all/ai/issues/273)
+### Navbar search eval set · [#273](https://github.com/saayam-for-all/ai/issues/273)
 
 **Added**
 
@@ -393,6 +491,11 @@ A tester can observe:
 
 - `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
 - No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
+**Changed**
+
+- The second read of the US sources is recorded: @Atharva2223 opened both sources independently on 2026-12-16 and all five entries match. The US table no longer shows any reader as pending.
+- The 988 source now points to `https://www.samhsa.gov/mental-health/988`, where SAMHSA moved the page. No number changed.
 
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 

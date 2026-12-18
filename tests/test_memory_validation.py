@@ -67,7 +67,7 @@ def test_memory_and_prompt_normalizers_agree(history):
     answer service builds the prompt from its own, so any disagreement drops
     a turn from both.
     """
-    from utils import MAX_HISTORY_MESSAGES, GroqAnswerGenerationService
+    from utils.chat_service import MAX_HISTORY_MESSAGES, GroqAnswerGenerationService
 
     memory = normalize_memory_history(history)
     prompt = GroqAnswerGenerationService._normalize_history(history)

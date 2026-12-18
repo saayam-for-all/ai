@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from utils import GroqAnswerGenerationService
+from utils.chat_service import GroqAnswerGenerationService
 from utils.generate_answer_service import generate_ai_answer
 
 pytestmark = pytest.mark.unit
