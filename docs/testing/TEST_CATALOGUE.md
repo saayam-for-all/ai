@@ -36,6 +36,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
 | [`tests/test_cold_start_imports.py`](../../tests/test_cold_start_imports.py) | Integration | #322 | `lambda_function.py cold start imports` | 3 |
 | [`tests/test_crisis_words.py`](../../tests/test_crisis_words.py) | Dataset | #273 | `services/crisis_words.py` | 26 |
+| [`tests/test_elderly_context.py`](../../tests/test_elderly_context.py) | Unit | #321 | `utils/routing_for_categories.py` | 21 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
@@ -87,7 +88,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1906** |
+| | | | **Total** | **1927** |
 
 ## Every test
 
@@ -332,6 +333,21 @@ Crisis words for the navbar search (#273, design step 3).
 | `test_the_file_is_read_once` | The file is read once. |
 
 > 7 test functions expand to 26 cases through parametrisation.
+
+### `test_elderly_context.py`
+
+*Unit · issue #321 · 21 tests*
+
+The elderly check matches whole words (#321).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_issue_descriptions_are_not_elderly` | Issue descriptions are not elderly. |
+| `test_clear_elderly_requests_still_match` | Clear elderly requests still match. |
+| `test_elderly_request_is_limited_to_category_6` | Elderly request is limited to category 6. |
+| `test_false_positive_is_not_forced_into_category_6` | False positive is not forced into category 6. |
+
+> 4 test functions expand to 21 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
