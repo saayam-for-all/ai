@@ -627,6 +627,150 @@ owes for `orgAggregatorList` is this one, `search_orgs`.
 The service is reachable under `search_orgs`, `search_org` and
 `find_nonprofits`.
 
+---
+
+### 6. Navbar Search
+
+Searches help requests, people and organizations the signed-in role is allowed
+to see. It also recognises help categories, flags crisis-related searches for
+the Emergency Contacts card, and opens an accessible full request or person ID.
+Search text is neither stored nor logged. The `Authorization` header must carry
+the caller's Cognito ID token as `Bearer <token>`; the role is derived from its
+verified groups, never from a `role` field or request context. Missing or
+invalid sign-in returns `401`. Until sign-in verification is configured, a
+validly formatted request can return `503`.
+
+#### Request
+
+Send `q`, the search text, and optional `mode` either in the JSON body or as
+query-string parameters. JSON body values override query-string values when
+both are supplied. `mode` is `results` by default when the user presses Enter,
+or `suggest` while they type. Queries must contain 2–200 characters after
+normalization. Results mode asks for up to 20 matches per result type. Suggest
+mode asks for up to 3.
+
+```json
+{
+  "q": "winter coats",
+  "mode": "results"
+}
+```
+
+#### Response
+
+The endpoint uses API Gateway proxy integration. The HTTP response body is a
+JSON object. For ordinary searches it contains these fields:
+
+```json
+{
+  "query": "winter coats",
+  "mode": "results",
+  "role": "Volunteer",
+  "crisis": {"show_emergency_contacts": false, "kinds": []},
+  "question": false,
+  "categories": [{"id": "2.3", "name": "EMERGENCY_CLOTHING_ASSISTANCE", "score": 1.0}],
+  "id_matches": [],
+  "rate_limited": false,
+  "sections": [
+    {
+      "type": "help_requests",
+      "best_points": 90,
+      "results": [
+        {
+          "id": "REQ-00-000-001-0042",
+          "points": 90,
+          "reasons": [{"code": "exact_phrase", "field": "subject"}],
+          "reason_text": "Exact phrase in subject",
+          "updated_at": "2026-12-10T12:00:00+00:00",
+          "subject": "Winter coats for two children",
+          "category_id": "2.3",
+          "category": "EMERGENCY_CLOTHING_ASSISTANCE",
+          "location": "Raleigh",
+          "status": "CREATED",
+          "view": "summary"
+        }
+      ]
+    }
+  ],
+  "best_points": 90,
+  "skipped": [],
+  "fallback": {"needed": false, "reason": null}
+}
+```
+
+`query` is the normalized text and `mode` is the accepted mode. `role` is one
+of `Beneficiary`, `Volunteer`, `Steward`, `Admin` or `Super Admin`. `crisis`
+contains a boolean `show_emergency_contacts` and the detected `kinds` list.
+`question` says whether the text is a question. `categories` contains up to
+five `{id, name, score}` category suggestions. `id_matches` lists visible
+partial ID matches, and `rate_limited` says whether partial-ID lookup reached
+its limit. Each `sections` entry has a `type`, its `best_points`, and ranked
+`results`. A result has `id`, `points`, `reasons`, English `reason_text` and
+`updated_at`. Request results also have `subject`, `category_id`, `category`,
+`location`, `status` and `view`. Person results have `name`, `view`, and
+`email` only when that role may see it. Organization results have `name`,
+`city` and `state`. `best_points` is the strongest match across sections.
+`skipped` lists result types whose database lookup timed out or failed.
+`fallback.needed` is true for a question or when the best score is under 50.
+`fallback.reason` is `question`, `low_score`, or null. The service marks this
+for the client; it does not generate an AI answer.
+
+When a full request ID or SID is visible to the caller, the response returns
+early with `open` and omits `question`, `categories`, `id_matches`,
+`rate_limited`, `sections`, `best_points`, `skipped` and `fallback`:
+
+```json
+{
+  "query": "req-00-000-001-0042",
+  "mode": "results",
+  "role": "Volunteer",
+  "crisis": {"show_emergency_contacts": false, "kinds": []},
+  "open": {"type": "help_request", "id": "REQ-00-000-001-0042", "view": "summary"}
+}
+```
+
+| Role | Search results returned |
+| --- | --- |
+| Beneficiary | Help requests only. Their own requests are full; other open requests are summaries. They can open only visible request IDs. |
+| Volunteer | Help requests, other volunteers and organizations. Assigned requests are full, other open requests are summaries. Other volunteers' profiles are public. |
+| Steward | Help requests, volunteers and organizations. Visible request results are full; volunteer results include email. |
+| Admin | Help requests, people and organizations, with full request and person fields. |
+| Super Admin | Same search result visibility as Admin. |
+
+The role comes from the highest recognised group in the verified login. No
+recognised group defaults to Beneficiary. `open.view` is `full`, `summary` or
+`public` according to the record and caller's access. Unavailable database
+lookups appear in `skipped`; the other result types can still be returned.
+
+#### Status codes
+
+| Status | Meaning and web app behavior |
+| --- | --- |
+| 200 | Search succeeded. Render the returned fields. `fallback.needed` is a signal for the UI to handle, not an answer generated by this endpoint. |
+| 400 | Query is missing, shorter than 2 or longer than 200 characters, or `mode` is not `results` or `suggest`. Show the validation error and let the user edit the query. |
+| 401 | Authorization token is absent or invalid. Prompt the user to sign in again. |
+| 503 | Sign-in verification keys are unavailable, or verification is not configured. Show a temporary unavailable message and allow retry. |
+| 500 | Unexpected search failure. Show a generic failure message and allow retry. Internal exception details are not returned. |
+
+#### Example
+
+```bash
+curl -X POST 'https://<api-gateway-url>/navbar-search' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <login-id-token>' \
+  -d '{"q":"winter coats","mode":"results"}'
+```
+
+The same `q` and `mode` can be sent in the query string. For example,
+`?q=winter%20coats&mode=suggest`. Do not put the login token in the URL.
+
+#### Regression tests covering this service
+
+| File | Proves |
+| --- | --- |
+| `tests/test_navbar_search.py` | Query normalization and validation, suggest/results limits, crisis flags, full and partial IDs, rate limiting, role-based fields and visibility, timeouts, fallback flags, Authorization verification, 400/401/503/500 responses, proxy response shape and router dispatch. |
+| `tests/test_response_contract.py` | Shared API Gateway response contracts and the proxy response envelope on error paths. |
+
 #### Normalisation rules and their edges
 
 Model output is prose, so every row is coerced before it leaves:
