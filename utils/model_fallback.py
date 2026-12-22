@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,11 +24,20 @@ logger = logging.getLogger(__name__)
 ResultT = TypeVar("ResultT")
 
 
-_MODEL_ROUTING_PATH = (
-    Path(__file__).resolve().parent.parent / "config" / "model_routing.json"
-)
-_SUPPORTED_PROVIDERS = frozenset({"groq", "gemini"})
+_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+_MODEL_ROUTING_PATH = _CONFIG_DIR / "model_routing.json"
+_SUPPORTED_PROVIDERS = frozenset({"groq", "gemini", "nvidia"})
 _SUPPORTED_REASONING_EFFORTS = frozenset({"low", "medium", "high"})
+_ALLOWED_SERVICE_CHAINS = frozenset({"search_orgs"})
+_HOMOGENEOUS_CHAIN_PROVIDERS = frozenset({"groq", "nvidia"})
+
+
+def _default_routing_path() -> Path:
+    """Checked-in Groq file, or ``MODEL_ROUTING_PATH`` when the env var is set."""
+    override = os.environ.get("MODEL_ROUTING_PATH", "").strip()
+    if override:
+        return Path(override)
+    return _MODEL_ROUTING_PATH
 
 
 class ModelRoutingConfigError(ValueError):
@@ -60,18 +70,118 @@ class ModelTarget:
     reasoning_effort: str | None = None
 
 
-def _non_empty_string(value: Any, field: str, index: int) -> str:
+def _non_empty_string(
+    value: Any, field: str, index: int, *, chain_name: str = "model_chain"
+) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ModelRoutingConfigError(
-            f"model_chain[{index}].{field} must be a non-empty string"
+            f"{chain_name}[{index}].{field} must be a non-empty string"
         )
     return value.strip()
 
 
-def _load_model_chain(
-    path: Path = _MODEL_ROUTING_PATH,
+def _parse_target_list(
+    configured: Any, *, chain_name: str = "model_chain"
 ) -> tuple[ModelTarget, ...]:
-    """Load and validate the bounded Groq chain from JSON."""
+    """Validate one chain list into ``ModelTarget`` values."""
+    if not isinstance(configured, list) or not configured:
+        raise ModelRoutingConfigError(f"{chain_name} must be a non-empty list")
+
+    targets: list[ModelTarget] = []
+    for index, entry in enumerate(configured):
+        if not isinstance(entry, dict):
+            raise ModelRoutingConfigError(
+                f"{chain_name}[{index}] must be an object"
+            )
+
+        provider = _non_empty_string(
+            entry.get("provider"), "provider", index, chain_name=chain_name
+        ).lower()
+        model = _non_empty_string(
+            entry.get("model"), "model", index, chain_name=chain_name
+        )
+        if provider not in _SUPPORTED_PROVIDERS:
+            raise ModelRoutingConfigError(
+                f"{chain_name}[{index}].provider is unsupported: {provider}"
+            )
+
+        reasoning_effort = entry.get("reasoning_effort")
+        if reasoning_effort is not None:
+            reasoning_effort = _non_empty_string(
+                reasoning_effort,
+                "reasoning_effort",
+                index,
+                chain_name=chain_name,
+            ).lower()
+            if reasoning_effort not in _SUPPORTED_REASONING_EFFORTS:
+                raise ModelRoutingConfigError(
+                    f"{chain_name}[{index}].reasoning_effort is unsupported: "
+                    f"{reasoning_effort}"
+                )
+        if provider != "groq" and reasoning_effort is not None:
+            raise ModelRoutingConfigError(
+                f"{chain_name}[{index}].reasoning_effort is only valid for Groq"
+            )
+
+        targets.append(
+            ModelTarget(
+                provider=provider,
+                model=model,
+                reasoning_effort=reasoning_effort,
+            )
+        )
+
+    identities = [(target.provider, target.model) for target in targets]
+    if len(identities) != len(set(identities)):
+        raise ModelRoutingConfigError(
+            f"{chain_name} contains a duplicate target")
+    return tuple(targets)
+
+
+def _assert_homogeneous_chain(
+    targets: Sequence[ModelTarget], *, chain_name: str = "model_chain"
+) -> None:
+    """A file is valid when every target is Groq, or every target is nvidia (#277)."""
+    providers = {target.provider for target in targets}
+    if providers <= _HOMOGENEOUS_CHAIN_PROVIDERS and len(providers) == 1:
+        return
+    # Keep the historical Groq message so existing invalid-config tests match.
+    raise ModelRoutingConfigError(
+        f"all {chain_name} targets must be Groq or all must be nvidia"
+    )
+
+
+def _parse_service_chains(
+    raw_services: Any, *, file_provider: str
+) -> dict[str, tuple[ModelTarget, ...]]:
+    """Optional per-service orders; only ``search_orgs`` is allowed today."""
+    if raw_services is None:
+        return {}
+    if not isinstance(raw_services, dict):
+        raise ModelRoutingConfigError("service_chains must be an object")
+
+    parsed: dict[str, tuple[ModelTarget, ...]] = {}
+    for name, chain in raw_services.items():
+        if name not in _ALLOWED_SERVICE_CHAINS:
+            raise ModelRoutingConfigError(
+                f"unknown service_chains name: {name}"
+            )
+        chain_name = f"service_chains.{name}"
+        targets = _parse_target_list(chain, chain_name=chain_name)
+        _assert_homogeneous_chain(targets, chain_name=chain_name)
+        if any(target.provider != file_provider for target in targets):
+            raise ModelRoutingConfigError(
+                f"all {chain_name} targets must be Groq or all must be nvidia"
+            )
+        parsed[name] = targets
+    return parsed
+
+
+def _load_routing_config(
+    path: Path | None = None,
+) -> tuple[tuple[ModelTarget, ...], dict[str, tuple[ModelTarget, ...]]]:
+    """Load the default chain and any per-service overrides from JSON."""
+    path = _default_routing_path() if path is None else path
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -90,59 +200,28 @@ def _load_model_chain(
         raise ModelRoutingConfigError(
             "Unsupported model routing schema_version")
 
-    configured = raw.get("model_chain")
-    if not isinstance(configured, list) or not configured:
-        raise ModelRoutingConfigError("model_chain must be a non-empty list")
+    default_chain = _parse_target_list(raw.get("model_chain"))
+    _assert_homogeneous_chain(default_chain)
+    file_provider = default_chain[0].provider
+    service_chains = _parse_service_chains(
+        raw.get("service_chains"), file_provider=file_provider
+    )
+    return default_chain, service_chains
 
-    targets: list[ModelTarget] = []
-    for index, entry in enumerate(configured):
-        if not isinstance(entry, dict):
-            raise ModelRoutingConfigError(
-                f"model_chain[{index}] must be an object"
-            )
 
-        provider = _non_empty_string(
-            entry.get("provider"), "provider", index).lower()
-        model = _non_empty_string(entry.get("model"), "model", index)
-        if provider not in _SUPPORTED_PROVIDERS:
-            raise ModelRoutingConfigError(
-                f"model_chain[{index}].provider is unsupported: {provider}"
-            )
+def _load_model_chain(
+    path: Path | None = None,
+) -> tuple[ModelTarget, ...]:
+    """Load and validate the default model chain from JSON."""
+    default_chain, _ = _load_routing_config(
+        _MODEL_ROUTING_PATH if path is None else path
+    )
+    return default_chain
 
-        reasoning_effort = entry.get("reasoning_effort")
-        if reasoning_effort is not None:
-            reasoning_effort = _non_empty_string(
-                reasoning_effort, "reasoning_effort", index
-            ).lower()
-            if reasoning_effort not in _SUPPORTED_REASONING_EFFORTS:
-                raise ModelRoutingConfigError(
-                    f"model_chain[{index}].reasoning_effort is unsupported: "
-                    f"{reasoning_effort}"
-                )
-        if provider != "groq" and reasoning_effort is not None:
-            raise ModelRoutingConfigError(
-                f"model_chain[{index}].reasoning_effort is only valid for Groq"
-            )
 
-        targets.append(
-            ModelTarget(
-                provider=provider,
-                model=model,
-                reasoning_effort=reasoning_effort,
-            )
-        )
-
-    identities = [(target.provider, target.model) for target in targets]
-    if len(identities) != len(set(identities)):
-        raise ModelRoutingConfigError(
-            "model_chain contains a duplicate target")
-    # Groq only for now (#277). Gemini can go back as the last target once
-    # there is a paid key.
-    if any(target.provider != "groq" for target in targets):
-        raise ModelRoutingConfigError(
-            "all model_chain targets must be Groq")
-
-    return tuple(targets)
+def get_service_chain(service: str) -> tuple[ModelTarget, ...]:
+    """Return the model order for ``service``, or the default shared chain."""
+    return _SERVICE_CHAINS.get(service, _DEFAULT_MODEL_CHAIN)
 
 
 def _error_class_from_status(status: int) -> str:
@@ -664,4 +743,6 @@ def run_model_chain(
 # function has been defined.  Lambda cold starts fail early on a bad
 # deployment;
 # individual requests reuse this immutable tuple without reopening the JSON.
-_DEFAULT_MODEL_CHAIN = _load_model_chain()
+# ``MODEL_ROUTING_PATH`` selects an alternate file (NVIDIA for test) before
+# import; unset keeps the Groq defaults.
+_DEFAULT_MODEL_CHAIN, _SERVICE_CHAINS = _load_routing_config()

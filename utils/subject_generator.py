@@ -17,6 +17,7 @@ from utils.client import (
     GROQ_TEMPERATURE,
     get_gemini_client,
     get_groq_client,
+    get_nvidia_client,
     has_groq,
 )
 
@@ -74,9 +75,9 @@ def _timed_client(get_client, timing: dict):
 
 def _call_model(target, client, prompt):
     """Make one raw SDK call. Returns (response, content reader)."""
-    if target.provider == "groq":
+    if target.provider in ("groq", "nvidia"):
         kwargs = {}
-        if target.reasoning_effort:
+        if target.provider == "groq" and target.reasoning_effort:
             kwargs["reasoning_effort"] = target.reasoning_effort
         response = client.chat.completions.create(
             model=target.model,
@@ -110,6 +111,8 @@ def _invoke_counted(target, prompt, accumulator, branch, timing):
     """
     if target.provider == "groq":
         client = _timed_client(get_groq_client, timing)
+    elif target.provider == "nvidia":
+        client = _timed_client(get_nvidia_client, timing)
     elif target.provider == "gemini":
         client = _timed_client(get_gemini_client, timing)
     else:

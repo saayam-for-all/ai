@@ -46,7 +46,7 @@ from __future__ import annotations
 import json
 import os
 
-from utils.client import get_gemini_client, get_groq_client
+from utils.client import get_gemini_client, get_groq_client, get_nvidia_client
 from utils.model_fallback import (
     ModelNotConfiguredError,
     ModelResponseError,
@@ -282,11 +282,16 @@ class SkillSuggestionService:
         Error messages name the provider only. They are logged by the model
         chain, and the content they could quote is the volunteer's text.
         """
-        if target.provider == "groq":
-            client = get_groq_client()
+        if target.provider in ("groq", "nvidia"):
+            client = (
+                get_groq_client() if target.provider == "groq" else get_nvidia_client()
+            )
             if client is None:
-                raise ModelNotConfiguredError("Groq client not initialized")
+                raise ModelNotConfiguredError(
+                    f"{target.provider} client not initialized"
+                )
 
+            extra = self._groq_extra_kwargs(target) if target.provider == "groq" else {}
             try:
                 response = client.chat.completions.create(
                     model=target.model,
@@ -296,7 +301,7 @@ class SkillSuggestionService:
                     ],
                     temperature=self.temperature,
                     response_format={"type": "json_object"},
-                    **self._groq_extra_kwargs(target),
+                    **extra,
                 )
             except Exception as error:
                 raise _provider_error(target.provider, error) from None
