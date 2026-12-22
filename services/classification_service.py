@@ -1,5 +1,5 @@
 import json
-from utils.client import get_gemini_client, get_groq_client
+from utils.client import get_gemini_client, get_groq_client, get_nvidia_client
 from utils.model_fallback import (
     ModelNotConfiguredError,
     ModelResponseError,
@@ -167,18 +167,23 @@ class GroqClassificationService:
         depth: int,
     ) -> dict:
         """Call one configured model and decode its classification JSON."""
-        if target.provider == "groq":
-            client = get_groq_client()
+        if target.provider in ("groq", "nvidia"):
+            client = (
+                get_groq_client() if target.provider == "groq" else get_nvidia_client()
+            )
             if client is None:
-                raise ModelNotConfiguredError("Groq client not initialized")
+                raise ModelNotConfiguredError(
+                    f"{target.provider} client not initialized"
+                )
 
+            extra = self._groq_extra_kwargs(target) if target.provider == "groq" else {}
             response = client.chat.completions.create(
                 model=target.model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=self.temperature,
                 top_p=self.top_p,
                 response_format={"type": "json_object"},
-                **self._groq_extra_kwargs(target),
+                **extra,
             )
             token_usage.record(
                 accumulator,

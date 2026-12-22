@@ -31,7 +31,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms/` | 79 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
+| [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 21 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
 | [`tests/test_cold_start_imports.py`](../../tests/test_cold_start_imports.py) | Integration | #322 | `lambda_function.py cold start imports` | 3 |
@@ -60,6 +60,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
+| [`tests/test_nvidia_provider.py`](../../tests/test_nvidia_provider.py) | Unit | #277 | `NVIDIA test/eval/local provider` | 8 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
@@ -235,7 +236,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_client_factory.py`
 
-*Unit · issue #193 · 20 tests*
+*Unit · issue #193 · 21 tests*
 
 Unit tests for target-aware LangChain client construction.
 
@@ -243,6 +244,7 @@ Unit tests for target-aware LangChain client construction.
 | --- | --- |
 | `test_groq_factory_uses_the_target_model_temperature_and_credentials` | Groq factory uses the target model temperature and credentials. |
 | `test_groq_factory_omits_unconfigured_reasoning_effort` | Groq factory omits unconfigured reasoning effort. |
+| `test_nvidia_factory_uses_base_url_and_skips_reasoning_effort` | Nvidia factory uses base url and skips reasoning effort. |
 | `test_gemini_factory_uses_the_target_model_temperature_and_credentials` | Gemini factory uses the target model temperature and credentials. |
 | `test_factory_reuses_cached_model_for_same_configuration` | Factory reuses cached model for same configuration. |
 | `test_factory_does_not_reuse_model_for_different_configuration` | Factory does not reuse model for different configuration. |
@@ -261,7 +263,7 @@ Unit tests for target-aware LangChain client construction.
 | `test_shared_groq_model_is_built_with_low_reasoning_effort` | get_groq_llm serves subject generation; it must request low effort. |
 | `test_accessors_reuse_one_client_per_container` | Accessors reuse one client per container. |
 
-> 19 test functions expand to 20 cases through parametrisation.
+> 20 test functions expand to 21 cases through parametrisation.
 
 ### `test_client_imports.py`
 
@@ -910,6 +912,8 @@ Unit contract for the shared model fallback chain (issue #193).
 | --- | --- |
 | `test_checked_in_chain_is_groq_production_models_only` | No Gemini and no Groq Preview models for now (#277). |
 | `test_a_groq_only_routing_configuration_loads` | A groq only routing configuration loads. |
+| `test_search_orgs_service_chain_is_120b_then_20b` | More Organizations order comes from service_chains (#277 / #375). |
+| `test_nvidia_routing_file_loads_with_no_groq_targets` | Nvidia routing file loads with no groq targets. |
 | `test_gpt_oss_targets_request_low_reasoning_effort` | Gpt oss targets request low reasoning effort. |
 | `test_primary_success_stops_the_chain` | Primary success stops the chain. |
 | `test_primary_failure_tries_the_next_groq_model` | Primary failure tries the next groq model. |
@@ -920,6 +924,7 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_warning_names_the_failed_model_and_reason` | Warning names the failed model and reason. |
 | `test_an_invalid_routing_configuration_is_refused` | A bad model_routing.json fails the cold start, not a request later. |
 | `test_a_missing_routing_configuration_is_refused` | A missing routing configuration is refused. |
+| `test_a_nvidia_only_routing_configuration_loads` | A nvidia only routing configuration loads. |
 | `test_a_duplicate_target_in_a_supplied_chain_is_tried_once` | The one-attempt-per-model bound also holds for a caller's own chain. |
 | `test_a_validator_that_raises_advances_the_chain` | A result that crashes validation is a failed attempt, not an outage. |
 | `test_groq_error_classification` | Groq error classification. |
@@ -1099,6 +1104,23 @@ Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
 | `test_normalize_jsonl_direct_call_rejects_input_alias` | Normalize jsonl direct call rejects input alias. |
 
 > 16 test functions expand to 32 cases through parametrisation.
+
+### `test_nvidia_provider.py`
+
+*Unit · issue #277 · 8 tests*
+
+NVIDIA as the opt-in test/eval/local provider (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_empty_nvidia_param_name_does_not_ask_parameter_store` | Empty nvidia param name does not ask parameter store. |
+| `test_local_nvidia_api_key_fills_when_enabled` | Local nvidia api key fills when enabled. |
+| `test_named_nvidia_param_is_read_from_ssm` | Named nvidia param is read from ssm. |
+| `test_create_chat_model_for_nvidia_uses_nvidia_key_and_base_url` | Create chat model for nvidia uses nvidia key and base url. |
+| `test_create_chat_model_nvidia_does_not_use_groq_key` | Create chat model nvidia does not use groq key. |
+| `test_predict_category_accepts_an_nvidia_target` | Predict category accepts an nvidia target. |
+| `test_volunteer_skills_accepts_an_nvidia_target` | Volunteer skills accepts an nvidia target. |
+| `test_generate_subject_accepts_an_nvidia_target` | Generate subject accepts an nvidia target. |
 
 ### `test_org_search_contract.py`
 

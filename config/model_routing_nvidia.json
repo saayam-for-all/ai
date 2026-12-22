@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "model_chain": [
+    {
+      "provider": "nvidia",
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "provider": "nvidia",
+      "model": "openai/gpt-oss-120b"
+    }
+  ],
+  "service_chains": {
+    "search_orgs": [
+      {
+        "provider": "nvidia",
+        "model": "openai/gpt-oss-120b"
+      },
+      {
+        "provider": "nvidia",
+        "model": "openai/gpt-oss-20b"
+      }
+    ]
+  }
+}

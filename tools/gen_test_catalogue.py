@@ -61,6 +61,7 @@ FILE_META = {
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
     "test_prompt_prefix.py": ("#277", "stable prompt prefix for Groq prompt caching"),
+    "test_nvidia_provider.py": ("#277", "NVIDIA test/eval/local provider"),
     "test_client_factory.py": ("#193", "utils/client.py create_chat_model"),
     "test_prompt_emergency_numbers.py": ("#258", "config/all_prompts.py answer prompts"),
     "test_gardening_category.py": ("#217", "services/classification_service.py"),

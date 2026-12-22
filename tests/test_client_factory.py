@@ -35,14 +35,19 @@ def clear_chat_model_cache():
     client_module._create_chat_model_cached.cache_clear()
     client_module._build_groq_client.cache_clear()
     client_module._build_gemini_client.cache_clear()
+    client_module._build_nvidia_client.cache_clear()
+    client_module._fetch_nvidia_key.cache_clear()
     yield
     client_module._create_chat_model_cached.cache_clear()
     client_module._build_groq_client.cache_clear()
     client_module._build_gemini_client.cache_clear()
+    client_module._build_nvidia_client.cache_clear()
+    client_module._fetch_nvidia_key.cache_clear()
 
 
-def _set_keys(monkeypatch, groq=None, gemini=None):
+def _set_keys(monkeypatch, groq=None, gemini=None, nvidia=None):
     monkeypatch.setattr(client_module, "_load_keys", lambda: (groq, gemini))
+    monkeypatch.setattr(client_module, "_load_nvidia_key", lambda: nvidia)
 
 
 def _recording_constructor(calls, result):
@@ -145,6 +150,33 @@ def test_groq_factory_omits_unconfigured_reasoning_effort(monkeypatch):
     )
 
     assert "reasoning_effort" not in calls[0]
+
+
+def test_nvidia_factory_uses_base_url_and_skips_reasoning_effort(monkeypatch):
+    calls = []
+    expected = object()
+    _set_keys(monkeypatch, nvidia="test-nvidia-key")
+    monkeypatch.setattr(
+        client_module,
+        "ChatGroq",
+        _recording_constructor(calls, expected),
+    )
+    target = ModelTarget(provider="nvidia", model="openai/gpt-oss-20b")
+
+    actual = client_module.create_chat_model(target, temperature=0.17)
+
+    assert actual is expected
+    assert calls == [
+        {
+            "api_key": "test-nvidia-key",
+            "model": "openai/gpt-oss-20b",
+            "temperature": 0.17,
+            "request_timeout": client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
+            "max_retries": client_module.DEFAULT_MODEL_MAX_RETRIES,
+            "http_client": client_module.nvidia_http_client(),
+            "base_url": client_module.NVIDIA_BASE_URL,
+        }
+    ]
 
 
 def test_gemini_factory_uses_the_target_model_temperature_and_credentials(monkeypatch):

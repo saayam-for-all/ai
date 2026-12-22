@@ -49,8 +49,11 @@ from utils.model_fallback import (
     ModelResponseError,
     ModelRoutingConfigError,
     ModelTarget,
+    _CONFIG_DIR,
     _load_model_chain,
+    _load_routing_config,
     classify_provider_error,
+    get_service_chain,
     run_model_chain,
 )
 
@@ -95,6 +98,33 @@ def test_a_groq_only_routing_configuration_loads(tmp_path):
     }
     targets = _load_model_chain(_routing_file(tmp_path, payload))
     assert [t.model for t in targets] == ["g1", "g2"]
+
+
+def test_search_orgs_service_chain_is_120b_then_20b():
+    """More Organizations order comes from service_chains (#277 / #375)."""
+    targets = get_service_chain("search_orgs")
+    assert [(t.provider, t.model) for t in targets] == [
+        ("groq", "openai/gpt-oss-120b"),
+        ("groq", "openai/gpt-oss-20b"),
+    ]
+
+
+def test_nvidia_routing_file_loads_with_no_groq_targets():
+    default_chain, service_chains = _load_routing_config(
+        _CONFIG_DIR / "model_routing_nvidia.json"
+    )
+    assert all(t.provider == "nvidia" for t in default_chain)
+    assert not any(t.provider == "groq" for t in default_chain)
+    assert [t.model for t in default_chain] == [
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ]
+    orgs = service_chains["search_orgs"]
+    assert all(t.provider == "nvidia" for t in orgs)
+    assert [t.model for t in orgs] == [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+    ]
 
 
 def test_gpt_oss_targets_request_low_reasoning_effort():
@@ -294,6 +324,7 @@ def test_warning_names_the_failed_model_and_reason(
 # ---------------------------------------------------------------------------
 _GROQ = {"provider": "groq", "model": "g1"}
 _GEMINI = {"provider": "gemini", "model": "m1"}
+_NVIDIA = {"provider": "nvidia", "model": "n1"}
 
 
 def _routing_file(tmp_path, payload):
@@ -359,11 +390,41 @@ def _routing_file(tmp_path, payload):
         ),
         (
             {"schema_version": 1, "model_chain": [_GROQ, _GEMINI]},
-            "all model_chain targets must be Groq",
+            "all model_chain targets must be Groq or all must be nvidia",
         ),
         (
             {"schema_version": 1, "model_chain": [_GEMINI, _GROQ]},
-            "all model_chain targets must be Groq",
+            "all model_chain targets must be Groq or all must be nvidia",
+        ),
+        (
+            {"schema_version": 1, "model_chain": [_GROQ, _NVIDIA]},
+            "all model_chain targets must be Groq or all must be nvidia",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+                "service_chains": {"unknown_service": [_GROQ]},
+            },
+            "unknown service_chains name",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+                "service_chains": {"search_orgs": []},
+            },
+            "must be a non-empty list",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+                "service_chains": {
+                    "search_orgs": [_NVIDIA, {**_NVIDIA, "model": "n2"}],
+                },
+            },
+            "all service_chains.search_orgs targets must be Groq or all must be nvidia",
         ),
     ],
     ids=[
@@ -379,6 +440,10 @@ def _routing_file(tmp_path, payload):
         "duplicate",
         "gemini-last",
         "gemini-first",
+        "mixed-groq-nvidia",
+        "unknown-service",
+        "empty-service-chain",
+        "service-chain-provider-mismatch",
     ],
 )
 def test_an_invalid_routing_configuration_is_refused(
@@ -396,6 +461,18 @@ def test_an_invalid_routing_configuration_is_refused(
 def test_a_missing_routing_configuration_is_refused(tmp_path):
     with pytest.raises(ModelRoutingConfigError, match="not found"):
         _load_model_chain(tmp_path / "absent.json")
+
+
+def test_a_nvidia_only_routing_configuration_loads(tmp_path):
+    payload = {
+        "schema_version": 1,
+        "model_chain": [_NVIDIA, {**_NVIDIA, "model": "n2"}],
+    }
+    targets = _load_model_chain(_routing_file(tmp_path, payload))
+    assert [(t.provider, t.model) for t in targets] == [
+        ("nvidia", "n1"),
+        ("nvidia", "n2"),
+    ]
 
 
 def test_a_duplicate_target_in_a_supplied_chain_is_tried_once(caplog):
