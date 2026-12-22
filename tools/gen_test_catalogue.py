@@ -95,6 +95,8 @@ FILE_META = {
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
     "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
     "test_cold_start_imports.py": ("#322", "lambda_function.py cold start imports"),
+    "test_handler_result_log.py": ("#386", "lambda_function.py HANDLER_RESULT log line"),
+    "test_elderly_context.py": ("#321", "utils/routing_for_categories.py"),
 }
 
 HEADER = """# Test catalogue

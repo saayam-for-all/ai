@@ -12,18 +12,30 @@
       "reasoning_effort": "low"
     }
   ],
-  "service_chains": {
+  "service_order": {
     "search_orgs": [
-      {
-        "provider": "groq",
-        "model": "openai/gpt-oss-120b",
-        "reasoning_effort": "low"
-      },
-      {
-        "provider": "groq",
-        "model": "openai/gpt-oss-20b",
-        "reasoning_effort": "low"
-      }
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b"
+    ],
+    "generate_answer": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
+    ],
+    "predict_category": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
+    ],
+    "suggest_skills": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
+    ],
+    "generate_subject": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
+    ],
+    "summarize_memory": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
     ]
   }
 }
