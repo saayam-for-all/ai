@@ -4,15 +4,16 @@ import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 import lambda_function as LF
 from services.caller import Caller, caller_from_claims, parse_groups, role_from_groups
-from services.cognito_token import KeysUnavailable, TokenError
 from services.id_handling import RateLimiter, RequestRecord, PersonRecord
 from services.navbar_search import search
 from services.search_service import InvalidQuery
+from tools import smoke_check as smoke
 
 pytestmark = pytest.mark.integration
 
@@ -411,34 +412,22 @@ def test_the_search_text_is_never_logged(caplog):
 
 # ---------- the Lambda route ----------
 
-class FakeVerifier:
-    """Stands in for services/cognito_token.CognitoVerifier: each token maps to claims."""
-
-    def __init__(self, tokens):
-        self.tokens = tokens
-        self.seen = []
-
-    def verify(self, token):
-        self.seen.append(token)
-        if token == "keys-down":
-            raise KeysUnavailable("down")
-        if token not in self.tokens:
-            raise TokenError("bad signature")
-        return self.tokens[token]
-
-
-TOKENS = {
-    "volunteer-token": {"cognito:groups": ["Volunteers"], "email": "me@example.org", "email_verified": True},
-    "beneficiary-token": {"email": "me@example.org", "email_verified": True},
+DEFAULT_CLAIMS = {
+    "sub": "user-sub-1",
+    "cognito:groups": "Volunteers",
+    "email": "me@example.org",
+    "email_verified": "true",
 }
-FORGED_CONTEXT = {"authorizer": {"claims": {"cognito:groups": "SuperAdmins", "email": "boss@example.org"}}}
+SMOKE_SAMPLE_PATH = Path(__file__).resolve().parent / "smoke" / "07_navbar_search.json"
 
 
-def _event(q="donat winter cloths", mode=None, token="volunteer-token", header="Authorization"):
+def _event(q="donat winter cloths", mode=None, claims=DEFAULT_CLAIMS, headers=None):
     params = {"q": q, **({"mode": mode} if mode else {})}
-    event = {"queryStringParameters": params, "headers": {}}
-    if token:
-        event["headers"][header] = token
+    event = {"queryStringParameters": params}
+    if claims is not None:
+        event["requestContext"] = {"authorizer": {"claims": dict(claims)}}
+    if headers is not None:
+        event["headers"] = dict(headers)
     return event
 
 
@@ -453,72 +442,161 @@ def fake_store(monkeypatch):
     return store
 
 
-@pytest.fixture
-def verifier(monkeypatch):
-    fake = FakeVerifier(TOKENS)
-    monkeypatch.setattr(LF, "_sign_in_verifier", lambda: fake)
-    return fake
-
-
-def test_the_handler_answers_200_with_proxy_shape(fake_store, verifier):
+def test_the_handler_answers_200_with_proxy_shape(fake_store):
     response = LF.navbar_search_handler(_event(), None)
     assert response["statusCode"] == 200
+    assert isinstance(response["body"], str)
     body = _body(response)
     assert body["role"] == "Volunteer" and body["sections"]
 
-
-@pytest.mark.parametrize("header", ["Authorization", "authorization"])
-def test_the_token_is_read_from_the_authorization_header(fake_store, verifier, header):
-    response = LF.navbar_search_handler(_event(token="Bearer volunteer-token", header=header), None)
+    beneficiary = {"sub": "user-sub-2", "email": "me@example.org", "email_verified": "true"}
+    response = LF.navbar_search_handler(_event(claims=beneficiary), None)
     assert response["statusCode"] == 200
-    assert verifier.seen == ["volunteer-token"]
-
-
-def test_the_handler_refuses_a_call_without_a_login(fake_store, verifier):
-    response = LF.navbar_search_handler(_event(token=None), None)
-    assert response["statusCode"] == 401
-    assert _body(response) == {"error": "Sign in to search"}
-    assert fake_store.calls == [] and verifier.seen == []
-
-
-def test_a_token_that_fails_the_check_gets_401(fake_store, verifier):
-    response = LF.navbar_search_handler(_event(token="forged-token"), None)
-    assert response["statusCode"] == 401
-    assert fake_store.calls == []
-
-
-def test_claims_written_into_the_event_are_ignored(fake_store, verifier):
-    """Through a non-proxy method the caller writes the whole event,
-    requestContext included."""
-    event = _event(token=None)
-    event["requestContext"] = FORGED_CONTEXT
-    assert LF.navbar_search_handler(event, None)["statusCode"] == 401
-    event = _event(token="beneficiary-token")
-    event["requestContext"] = FORGED_CONTEXT
-    body = _body(LF.navbar_search_handler(event, None))
+    body = _body(response)
     assert body["role"] == "Beneficiary"
     assert [s["type"] for s in body["sections"]] == ["help_requests"]
 
 
-def test_a_forged_event_through_the_router_gets_nothing(fake_store, verifier):
-    """The passthrough shape, where the caller's JSON is the event."""
-    event = {"service": "navbar_search", "q": "winter", "requestContext": FORGED_CONTEXT}
+@pytest.mark.parametrize("raw_groups, expected_groups, expected_role", [
+    ("Volunteers", ("Volunteers",), "Volunteer"),
+    ("Volunteers,Stewards", ("Volunteers", "Stewards"), "Steward"),
+    ("[Volunteers, Stewards]", ("Volunteers", "Stewards"), "Steward"),
+    ("[Volunteers Stewards]", ("Volunteers", "Stewards"), "Steward"),
+    ('["Volunteers", "Stewards"]', ("Volunteers", "Stewards"), "Steward"),
+    (["Volunteers", "Stewards"], ("Volunteers", "Stewards"), "Steward"),
+])
+def test_the_handler_reads_every_group_string_form(fake_store, raw_groups, expected_groups, expected_role):
+    assert parse_groups(raw_groups) == expected_groups
+    claims = {**DEFAULT_CLAIMS, "cognito:groups": raw_groups}
+    response = LF.navbar_search_handler(_event(claims=claims), None)
+    assert response["statusCode"] == 200
+    assert _body(response)["role"] == expected_role
+
+
+def test_email_verified_as_string_controls_user_lookup(fake_store):
+    verified = {"sub": "user-sub-1", "email": "me@example.org", "email_verified": "true"}
+    response = LF.navbar_search_handler(_event(claims=verified), None)
+    assert response["statusCode"] == 200
+    assert ("user_id_for_email", ("me@example.org",)) in fake_store.calls
+    assert "REQ-00-000-001-0003" in _ids(_body(response), "help_requests")
+
+    fake_store.calls.clear()
+    unverified = {"sub": "user-sub-1", "email": "me@example.org", "email_verified": "false"}
+    response = LF.navbar_search_handler(_event(claims=unverified), None)
+    assert response["statusCode"] == 200
+    assert not any(name == "user_id_for_email" for name, _ in fake_store.calls)
+    assert "REQ-00-000-001-0003" not in _ids(_body(response), "help_requests")
+
+
+@pytest.mark.parametrize("event", [
+    {"queryStringParameters": {"q": "food bank"}},
+    {"queryStringParameters": {"q": "food bank"}, "requestContext": None},
+    {"queryStringParameters": {"q": "food bank"}, "requestContext": "bad"},
+])
+def test_the_handler_refuses_a_call_without_request_context(fake_store, event):
+    response = LF.navbar_search_handler(event, None)
+    assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
+    assert fake_store.calls == []
+
+
+@pytest.mark.parametrize("request_context", [
+    {},
+    {"authorizer": None},
+    {"authorizer": "bad"},
+    {"authorizer": {}},
+    {"authorizer": {"claims": None}},
+    {"authorizer": {"claims": "bad"}},
+    {"authorizer": {"claims": ["sub"]}},
+])
+def test_request_context_without_authorizer_or_claims_gets_401(fake_store, request_context):
+    event = {"queryStringParameters": {"q": "food bank"}, "requestContext": request_context}
+    response = LF.navbar_search_handler(event, None)
+    assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
+    assert fake_store.calls == []
+
+
+@pytest.mark.parametrize("claims", [
+    {"cognito:groups": "Volunteers", "email": "me@example.org", "email_verified": "true"},
+    {"sub": "", "cognito:groups": "Volunteers"},
+    {"sub": "   ", "cognito:groups": "Volunteers"},
+    {"sub": None, "cognito:groups": "Volunteers"},
+    {"sub": 123, "cognito:groups": "Volunteers"},
+])
+def test_claims_without_sub_get_401(fake_store, claims):
+    response = LF.navbar_search_handler(_event(claims=claims), None)
+    assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
+    assert fake_store.calls == []
+
+
+def test_bad_claims_from_caller_builder_get_401(fake_store, monkeypatch):
+    import services.caller as caller_module
+
+    def bad_claims(_claims):
+        raise ValueError("bad claims")
+
+    monkeypatch.setattr(caller_module, "caller_from_claims", bad_claims)
+    response = LF.navbar_search_handler(_event(), None)
+    assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
+    assert fake_store.calls == []
+
+
+@pytest.mark.parametrize("header", ["Authorization", "authorization"])
+def test_an_authorization_header_alone_gets_401(fake_store, header):
+    event = _event(claims=None, headers={header: "Bearer volunteer-token"})
+    response = LF.navbar_search_handler(event, None)
+    assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
+    assert fake_store.calls == []
+
+
+def test_a_role_field_in_the_body_is_ignored(fake_store):
+    beneficiary = {"sub": "user-sub-2", "email": "me@example.org", "email_verified": "true"}
+    event = _event(claims=beneficiary)
+    event["queryStringParameters"] = None
+    event["body"] = json.dumps({"q": "donat winter cloths", "role": "Super Admin"})
+    response = LF.navbar_search_handler(event, None)
+    assert response["statusCode"] == 200
+    body = _body(response)
+    assert body["role"] == "Beneficiary"
+    assert [s["type"] for s in body["sections"]] == ["help_requests"]
+
+
+@pytest.mark.parametrize("event", [
+    {
+        "service": "navbar_search",
+        "q": "winter",
+        "requestContext": {"authorizer": {"claims": {"sub": "user-1", "cognito:groups": "SuperAdmins"}}},
+    },
+    {
+        "body": json.dumps({"service": "navbar_search", "q": "winter"}),
+        "requestContext": {"authorizer": {"claims": {"sub": "user-1", "cognito:groups": "SuperAdmins"}}},
+    },
+    {
+        "queryStringParameters": {"service": "navbar_search", "q": "winter"},
+        "requestContext": {"authorizer": {"claims": {"sub": "user-1", "cognito:groups": "SuperAdmins"}}},
+    },
+])
+def test_a_call_through_the_router_with_claims_gets_401(fake_store, event):
+    event = dict(event)
+    original_context = event["requestContext"]
     response = LF.lambda_handler(event, None)
     assert response["statusCode"] == 401
+    assert _body(response) == {"error": "Sign in to search"}
     assert fake_store.calls == []
+    assert event["requestContext"] is original_context
 
 
-def test_search_is_unavailable_until_the_sign_in_check_is_set_up(fake_store, monkeypatch):
-    monkeypatch.setattr(LF, "_sign_in_verifier", lambda: None)
-    response = LF.navbar_search_handler(_event(), None)
-    assert response["statusCode"] == 503
-    assert fake_store.calls == []
-    assert LF.navbar_search_handler(_event(token=None), None)["statusCode"] == 401
-
-
-def test_unreachable_sign_in_keys_give_503(fake_store, verifier):
-    response = LF.navbar_search_handler(_event(token="keys-down"), None)
-    assert response["statusCode"] == 503
+def test_the_smoke_sample_gets_401_with_an_error_key(fake_store):
+    sample = json.loads(SMOKE_SAMPLE_PATH.read_text(encoding="utf-8"))
+    response = LF.lambda_handler(smoke.build_event(sample), None)
+    status, body = smoke.parse_response(response)
+    assert status == 401
+    assert isinstance(body, dict) and "error" in body
+    assert smoke.check(sample, status, body) == []
     assert fake_store.calls == []
 
 
@@ -533,20 +611,20 @@ def test_the_sign_in_check_is_built_once_from_the_functions_settings(monkeypatch
     assert LF._sign_in_verifier() is None
 
 
-def test_the_handler_answers_400_for_bad_text(fake_store, verifier):
+def test_the_handler_answers_400_for_bad_text(fake_store):
     response = LF.navbar_search_handler(_event(q="a"), None)
     assert response["statusCode"] == 400
     assert "2 characters" in _body(response)["error"]
 
 
-def test_the_handler_reads_a_json_body_too(fake_store, verifier):
+def test_the_handler_reads_a_json_body_too(fake_store):
     event = _event()
     event["queryStringParameters"] = None
     event["body"] = json.dumps({"q": "free food", "mode": "suggest"})
     assert _body(LF.navbar_search_handler(event, None))["mode"] == "suggest"
 
 
-def test_the_handler_hides_unexpected_errors(monkeypatch, verifier):
+def test_the_handler_hides_unexpected_errors(monkeypatch):
     def broken():
         raise RuntimeError("password=hunter2 host=db.internal")
 
@@ -554,14 +632,6 @@ def test_the_handler_hides_unexpected_errors(monkeypatch, verifier):
     response = LF.navbar_search_handler(_event(), None)
     assert response["statusCode"] == 500
     assert _body(response) == {"error": "Search failed"}
-
-
-def test_the_router_sends_navbar_search_to_its_handler(fake_store, verifier):
-    event = _event()
-    event["queryStringParameters"]["service"] = "navbar_search"
-    response = LF.lambda_handler(event, None)
-    assert response["statusCode"] == 200
-    assert _body(response)["query"] == "donat winter cloths"
 
 
 def test_the_router_keeps_the_proxy_shape_when_routing_fails(monkeypatch):

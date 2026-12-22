@@ -1018,39 +1018,51 @@ def _navbar_search_store():
     return _NAVBAR_SEARCH_STORE
 
 
+def _authorizer_claims(event):
+    """Claims verified by API Gateway's Cognito authorizer, or None."""
+    from collections.abc import Mapping
+
+    if not isinstance(event, Mapping):
+        return None
+    request_context = event.get("requestContext")
+    if not isinstance(request_context, Mapping):
+        return None
+    authorizer = request_context.get("authorizer")
+    if not isinstance(authorizer, Mapping):
+        return None
+    claims = authorizer.get("claims")
+    if not isinstance(claims, Mapping):
+        return None
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub.strip():
+        return None
+    return claims
+
+
 def navbar_search_handler(event, context):
     """AWS Lambda entry point for the navbar search.
 
-    The caller's role comes from the Cognito ID token in the Authorization
-    header, once its signature is checked. Nothing in requestContext is
-    trusted: through a non-proxy method the whole event is the caller's JSON.
-    The route needs PROXY integration so the header reaches this function.
-    No token, or one that fails the check, gets 401. Parameters, in the query
-    string or the body: `q`, the text, and `mode`, "results" (default) on
-    Enter or "suggest" while typing.
+    The caller's role comes from the claims API Gateway's Cognito authorizer
+    verified for this call. The route must stay a proxy integration with that
+    authorizer. No claims means 401. Parameters, in the query string or the
+    body: `q`, the text, and `mode`, "results" (default) on Enter or "suggest"
+    while typing.
 
     The search modules are imported here, not at the top of this file, so a
     problem in them can only affect this route.
     """
     try:
         from services.caller import caller_from_claims
-        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
         from services.navbar_search import search
         from services.search_service import InvalidQuery
 
-        token = bearer_token(event)
-        if token is None:
+        claims = _authorizer_claims(event)
+        if claims is None:
             return _proxy_response(401, {"error": "Sign in to search"})
-        verifier = _sign_in_verifier()
-        if verifier is None:
-            logger.error("navbar_search: the sign-in check is not set up")
-            return _proxy_response(503, {"error": "Search is not available yet"})
         try:
-            caller = caller_from_claims(verifier.verify(token))
-        except TokenError:
+            caller = caller_from_claims(claims)
+        except (AttributeError, KeyError, TypeError, ValueError):
             return _proxy_response(401, {"error": "Sign in to search"})
-        except KeysUnavailable:
-            return _proxy_response(503, {"error": "Search is busy, try again"})
         params = _parse_params(event)
         text = params.get("q", params.get("query"))
         mode = str(params.get("mode") or "results").lower().strip()
@@ -1144,7 +1156,9 @@ def lambda_handler(event, context):
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
         elif service == "navbar_search":
-            return navbar_search_handler(event, context)
+            # Search only runs behind its own route.
+            routed_event = {k: v for k, v in event.items() if k != "requestContext"}
+            return navbar_search_handler(routed_event, context)
         else:
             return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search"})
 
