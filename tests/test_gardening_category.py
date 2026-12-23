@@ -8,7 +8,7 @@ the ranked model step is stubbed.
 import pytest
 
 import services.classification_service as cs
-from utils.categories_with_description import TAXONOMY
+from utils.predict_category_list import TAXONOMY
 from utils.predict_category_list import (
     category_name_to_number,
     get_direct_children,

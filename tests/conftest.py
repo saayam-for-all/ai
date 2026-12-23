@@ -20,6 +20,56 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import lambda_function as LF  # noqa: E402
+import utils.client as _client_module  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Provider keys: hermetic, and fresh per test
+# ---------------------------------------------------------------------------
+
+class _KeylessSSM:
+    """Answers every SSM read with "no such parameter"."""
+
+    def get_parameters(self, **_kwargs):
+        return {"Parameters": []}
+
+
+def _clear_client_caches():
+    _client_module._fetch_keys.cache_clear()
+    _client_module._create_chat_model_cached.cache_clear()
+    _client_module._build_groq_client.cache_clear()
+    _client_module._build_gemini_client.cache_clear()
+    _client_module._last_failure_at = None
+
+
+@pytest.fixture(autouse=True)
+def _provider_keys(monkeypatch):
+    """Reset client caches and stub utils.client's boto3 with a keyless SSM.
+    Tests that need keys patch ``_load_keys`` or install their own fake."""
+    _clear_client_caches()
+    monkeypatch.setattr(
+        _client_module,
+        "boto3",
+        type("KeylessBoto3", (), {"client": staticmethod(lambda *a, **k: _KeylessSSM())}),
+    )
+    yield
+    _clear_client_caches()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_busy_cooldowns():
+    """Start every test with no model cooling down (#277).
+
+    The cooldown is module state that outlives a request by design, so without
+    this a 429 in one test would make the next test skip that model.
+    """
+    from utils import model_fallback
+
+    model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
+    yield
+    model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
 
 
 # ---------------------------------------------------------------------------
@@ -109,8 +159,8 @@ def fake_answer():
     """Patch the answer model. Yields a helper taking text or an exception."""
     def _patch(returns="A generated answer.", raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "generate_ai_answer", side_effect=raises)
-        return mock.patch.object(LF, "generate_ai_answer", return_value=returns)
+            return mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=raises)
+        return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=returns)
     return _patch
 
 
@@ -155,11 +205,8 @@ def fake_organizations():
     """Patch organization search with a result, or with a provider failure."""
     def _patch(organizations=None, raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "find_organizations", side_effect=raises)
-        return mock.patch.object(
-            LF, "find_organizations",
-            return_value={"organizations": list(organizations or [])},
-        )
+            return mock.patch("utils.search_orgs.find_organizations", side_effect=raises)
+        return mock.patch("utils.search_orgs.find_organizations", return_value={"organizations": list(organizations or [])})
     return _patch
 
 

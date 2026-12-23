@@ -7,7 +7,7 @@ from pathlib import Path
 
 from services.memory_privacy import redact_sensitive
 from services.memory_store import VersionConflict
-from utils import MAX_SUMMARY_CHARS
+from utils.chat_service import MAX_SUMMARY_CHARS
 
 REQUIRED_KEYS = frozenset({"memory", "summarized_count", "summarized_hash"})
 

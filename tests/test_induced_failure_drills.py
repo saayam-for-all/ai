@@ -10,9 +10,7 @@ from langchain_core.runnables import RunnableLambda
 
 import lambda_function as handlers
 import services.classification_service as classification
-import utils
-from utils import client as provider_clients
-from utils import model_fallback, search_orgs, subject_generator
+from utils import chat_service, model_fallback, search_orgs, subject_generator
 
 
 pytestmark = pytest.mark.unit
@@ -23,10 +21,7 @@ _OPERATIONS = (
     ("generate_subject", None),
     ("search_orgs", "ORG_SEARCH_UNAVAILABLE"),
 )
-_LOG_GAPS = {
-    "generate_subject": "Subject generator still prints unstructured provider errors",
-    "search_orgs": "Organization search warnings name providers only and lack error_class",
-}
+_DESCRIPTION = "I need help studying for a math exam."
 
 
 def _provider_error(provider, status):
@@ -67,7 +62,8 @@ def drill(monkeypatch, failure):
             attempted.append((provider, model))
             raise _provider_error(provider, status)
 
-        if operation == "predict_category":
+        if operation in ("predict_category", "generate_subject"):
+            service = classification if operation == "predict_category" else subject_generator
             groq_client = Mock()
             gemini_client = Mock()
             groq_client.chat.completions.create.side_effect = (
@@ -76,60 +72,32 @@ def drill(monkeypatch, failure):
             gemini_client.models.generate_content.side_effect = (
                 lambda **args: fail("gemini", args["model"])
             )
-            monkeypatch.setattr(classification, "client", groq_client)
-            monkeypatch.setattr(classification, "_use_groq", True)
-            monkeypatch.setattr(classification, "_gemini_client", gemini_client)
+            monkeypatch.setattr(service, "get_groq_client", lambda: groq_client)
+            monkeypatch.setattr(service, "get_gemini_client", lambda: gemini_client)
         elif operation == "generate_answer":
             def create_model(target, **kwargs):
                 model = Mock()
                 model.invoke.side_effect = lambda _: fail(target.provider, target.model)
                 return model
 
-            monkeypatch.setattr(utils, "create_chat_model", create_model)
-        elif operation == "generate_subject":
-            for provider, model_name in (
-                ("groq", subject_generator.GROQ_MODEL),
-                ("gemini", subject_generator.GEMINI_MODEL),
-            ):
-                model = Mock()
-                model.invoke.side_effect = (
-                    lambda _, p=provider, m=model_name: fail(p, m)
-                )
-                monkeypatch.setattr(subject_generator, f"{provider}_llm", model)
-                monkeypatch.setattr(subject_generator, f"_use_{provider}", True)
+            monkeypatch.setattr(chat_service, "create_chat_model", create_model)
         else:
-            monkeypatch.setattr(
-                search_orgs, "load_llm",
-                lambda: RunnableLambda(lambda _: fail("groq", provider_clients.GROQ_MODEL)),
-            )
-            monkeypatch.setattr(
-                search_orgs, "load_fallback_llm",
-                lambda: RunnableLambda(
-                    lambda _: fail("gemini", provider_clients.GEMINI_MODEL)
-                ),
-            )
+            def load_model(target):
+                return RunnableLambda(lambda _: fail(target.provider, target.model))
+
+            monkeypatch.setattr(search_orgs, "_load_model", load_model)
 
         event = {
             "subject": "Math tutoring",
-            "description": "I need help studying for a math exam.",
+            "description": _DESCRIPTION,
             "location": "United States",
         }
         response = getattr(handlers, f"{operation}_handler")(event, None)
-        if operation in ("predict_category", "generate_answer"):
-            expected = [
-                (target.provider, target.model)
-                for target in model_fallback._DEFAULT_MODEL_CHAIN
-            ]
-        elif operation == "generate_subject":
-            expected = [
-                ("groq", subject_generator.GROQ_MODEL),
-                ("gemini", subject_generator.GEMINI_MODEL),
-            ]
+        if operation == "search_orgs":
+            targets = search_orgs._get_search_orgs_targets()
         else:
-            expected = [
-                ("groq", provider_clients.GROQ_MODEL),
-                ("gemini", provider_clients.GEMINI_MODEL),
-            ]
+            targets = model_fallback.targets_for(operation)
+        expected = [(target.provider, target.model) for target in targets]
         if attempted != expected:
             pytest.fail(f"Expected provider attempts {expected}, got {attempted}")
         return response, expected
@@ -139,25 +107,25 @@ def drill(monkeypatch, failure):
 
 @pytest.mark.parametrize(
     ("operation", "expected_code"),
-    [
-        pytest.param(
-            operation, code, id=operation,
-            marks=pytest.mark.xfail(
-                strict=True, raises=AssertionError,
-                reason="Subject generation returns a successful truncated description",
-            ),
-        ) if code is None else pytest.param(operation, code, id=operation)
-        for operation, code in _OPERATIONS
-    ],
+    [pytest.param(operation, code, id=operation) for operation, code in _OPERATIONS],
 )
-def test_total_provider_failure_returns_service_error(drill, operation, expected_code):
+def test_total_provider_failure_returns_service_error(drill, operation, expected_code, failure):
     """Provider outages must be distinguishable from successful responses."""
     response, _ = drill(operation)
+    _, error_class = failure
+
+    if error_class in ("rate_limited", "timeout_or_unavailable"):
+        assert response["statusCode"] == 503
+        assert response["body"]["code"] == "AI_BUSY"
+        assert response["body"]["retry_after_seconds"] > 0
+        return
 
     if expected_code is None:
-        # The team still needs to agree on the exact Subject error code.
+        if response["statusCode"] == 200 and response["body"]["subject"] == _DESCRIPTION:
+            pytest.xfail("Subject generation returns the description after non-busy exhaustion")
         assert 500 <= response["statusCode"] < 600
         return
+
     assert response["statusCode"] == 502
     assert response["body"] != []
     assert response["body"]["code"] == expected_code
@@ -165,18 +133,7 @@ def test_total_provider_failure_returns_service_error(drill, operation, expected
         assert "categories" not in response["body"]
 
 
-@pytest.mark.parametrize(
-    "operation",
-    [
-        pytest.param(
-            operation, id=operation,
-            marks=pytest.mark.xfail(
-                strict=True, raises=AssertionError, reason=_LOG_GAPS[operation]
-            ),
-        ) if operation in _LOG_GAPS else pytest.param(operation, id=operation)
-        for operation, _ in _OPERATIONS
-    ],
-)
+@pytest.mark.parametrize("operation", [operation for operation, _ in _OPERATIONS])
 def test_total_provider_failure_logs_each_model(drill, operation, failure, caplog):
     """A provider warning identifies each model and its failure class."""
     with caplog.at_level(logging.WARNING):
@@ -194,7 +151,4 @@ def test_total_provider_failure_logs_each_model(drill, operation, failure, caplo
             and f"provider={provider} model={model} " in line
         ]
         assert len(matches) == 1, (provider, model, warnings)
-        # On test without #241, model attribution is still required. Once
-        # the classifier is present, the same drill also requires its label.
-        if hasattr(model_fallback, "classify_provider_error"):
-            assert f"error_class={expected_class} " in matches[0]
+        assert f"error_class={expected_class} " in matches[0]

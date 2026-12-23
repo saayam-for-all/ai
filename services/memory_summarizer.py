@@ -5,7 +5,8 @@ import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from utils import MAX_MESSAGE_CHARS, MAX_SUMMARY_CHARS, token_usage
+from utils import token_usage
+from utils.chat_service import MAX_MESSAGE_CHARS, MAX_SUMMARY_CHARS
 from utils.client import create_chat_model
 from utils.model_fallback import run_model_chain
 

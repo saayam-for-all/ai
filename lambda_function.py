@@ -1,20 +1,15 @@
+import functools
 import os
 import re
 from pathlib import Path
 import json
 import logging
-from utils.subject_generator import generate_subject_from_description
-from services.classification_service import predict_categories
-from services.skill_suggestion_service import (
-    MAX_DESCRIPTION_CHARS,
-    suggest_skills,
-    suggest_skills_for_session,
+import time
+from utils.model_fallback import (
+    DEFAULT_RETRY_AFTER_SECONDS,
+    ModelChainBusy,
+    ModelChainExhausted,
 )
-from utils.categories import help_categories
-from utils.generate_answer_service import generate_ai_answer
-from utils.model_fallback import ModelChainExhausted
-from services.emergency import get_emergency_services
-from utils.search_orgs import OrganizationSearchError, find_organizations
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +44,11 @@ def get_client_ip(event):
     return None
 
 
-def _lookup_request(user_id, req_id):
+def _lookup_request(user_id, req_id, any_owner=False):
     """Read a request row from Postgres, importing the driver lazily.
+
+    The row has to belong to `user_id`. `any_owner` drops that, and is only for
+    a role `_verified_staff_role` returned.
 
     utils.request_db imports psycopg2, a compiled C extension. Importing it at
     module scope meant that any psycopg2 problem - most obviously a wheel built
@@ -62,7 +60,54 @@ def _lookup_request(user_id, req_id):
     """
     from utils.request_db import get_request_full_details
 
-    return get_request_full_details(user_id, req_id)
+    return get_request_full_details(user_id, req_id, any_owner=any_owner)
+
+
+_SIGN_IN_VERIFIER = None
+
+
+def _sign_in_verifier():
+    """The sign-in check, built on first use from the function's settings,
+    or None until they are set (services/cognito_token.py)."""
+    global _SIGN_IN_VERIFIER
+    if _SIGN_IN_VERIFIER is None:
+        from services.cognito_token import verifier_from_env
+
+        _SIGN_IN_VERIFIER = verifier_from_env()
+    return _SIGN_IN_VERIFIER
+
+
+def _verified_staff_role(event):
+    """"Steward", "Admin" or "Super Admin" if the caller's login is real and says
+    so, otherwise None.
+
+    Only the ID token in the Authorization header counts, once it passes the
+    check. A role written anywhere else in the event is ignored. This can only
+    ever add access, so any problem with it means None, and the caller gets the
+    answer they would have had anyway.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.id_handling import STEWARD_AND_ABOVE
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            print("WARN: generate_answer cannot check the login, its settings are not set")
+            return None
+        try:
+            role = caller_from_claims(verifier.verify(token)).role
+        except (KeysUnavailable, TokenError) as e:
+            # These messages are our own words and never quote the token.
+            print(f"WARN: generate_answer login not accepted: {type(e).__name__}: {e}")
+            return None
+        return role if role in STEWARD_AND_ABOVE else None
+    except Exception as e:
+        print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
 
 
 # The web client posts the request object it already holds, and that object
@@ -181,6 +226,28 @@ def _response(status_code, body):
     }
 
 
+AI_BUSY_CODE = "AI_BUSY"
+
+
+def _busy_response(retry_after_seconds=None, **extra):
+    """Every model is busy: answer fast and tell the client to try again.
+
+    One shape for every service (#277), so the web client needs one check:
+    statusCode 503 and body.code == "AI_BUSY". retry_after_seconds lives in the
+    body because a Retry-After header does not reach the browser through non
+    proxy integration. ``extra`` adds fields a caller still expects, such as
+    organizations: [] for the org aggregator.
+    """
+    body = {
+        "error": "AI service is busy",
+        "code": AI_BUSY_CODE,
+        "retryable": True,
+        "retry_after_seconds": retry_after_seconds or DEFAULT_RETRY_AFTER_SECONDS,
+    }
+    body.update(extra)
+    return _response(503, body)
+
+
 def _proxy_response(status_code, body):
     """Response for methods that use Lambda PROXY integration.
 
@@ -200,13 +267,65 @@ def _proxy_response(status_code, body):
     }
 
 
+def _log_handler_result(service, response, context, started):
+    """Print one HANDLER_RESULT line: the status a handler really returned.
+
+    Only our own constants go in (the service name, the status, and the `code`
+    and `degraded` markers we set), never the request or the answer. Like
+    token_usage, this is telemetry, so it must not fail a request.
+    """
+    try:
+        # No response means the handler raised, which Lambda reports itself.
+        response = response if isinstance(response, dict) else {}
+        body = response.get("body")
+        body = body if isinstance(body, dict) else {}
+        print("HANDLER_RESULT " + json.dumps({
+            "service": service,
+            "status": response.get("statusCode"),
+            "code": body.get("code"),
+            "degraded": body.get("degraded"),
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "request_id": getattr(context, "aws_request_id", None),
+        }))
+    except Exception as e:
+        print(f"WARN: could not log the {service} result: {type(e).__name__}")
+
+
+def _logs_result(service):
+    """Log the outcome of every call to a non proxy handler (#386).
+
+    With non proxy integration API Gateway answers 200 whatever statusCode
+    says, so its 5xx metric and access logs never see a failure we return, and
+    search_orgs is also invoked directly, with no gateway at all. This line is
+    the only record of the real status. An invocation without one was killed
+    before it finished, normally by the function's timeout.
+
+    Emergency Contacts and Navbar Search don't need it: they use proxy
+    integration, where the gateway passes the real status through.
+    """
+    def decorate(handler):
+        @functools.wraps(handler)
+        def logged(event, context):
+            started = time.perf_counter()
+            response = None
+            try:
+                response = handler(event, context)
+                return response
+            finally:
+                _log_handler_result(service, response, context, started)
+        return logged
+    return decorate
+
+
 # -------------------------------------------------------------
 # Dedicated AWS Lambda Entry Point Handlers
 # -------------------------------------------------------------
 
 # 1. Predict Category
+@_logs_result("predict_category")
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
+    from services.classification_service import predict_categories
     try:
         raw_body = event.get("body")
         if raw_body is None:
@@ -247,6 +366,11 @@ def predict_category_handler(event, context):
         # label from category_name. Return the ranked objects unchanged.
         return _response(200, {"categories": ranked_categories, "token_usage": token_usage})
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out. Answer now so the screen
+        # can fall back to the category picker (#277).
+        print("ERROR: category prediction busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted as e:
         print(f"ERROR: category prediction model chain exhausted: {e}")
         return _response(
@@ -275,6 +399,7 @@ def _suggest_skills_response(body):
     nor is the `session`, which carries earlier descriptions: only the body's
     keys, the description's length and the number of session entries.
     """
+    from services.skill_suggestion_service import MAX_DESCRIPTION_CHARS, suggest_skills, suggest_skills_for_session
     try:
         description = body.get("description")
         if not isinstance(description, str) or not description.strip():
@@ -297,6 +422,9 @@ def _suggest_skills_response(body):
             suggest_skills_for_session(description, session, suggest=suggest_skills),
         )
 
+    except ModelChainBusy as e:
+        print("ERROR: suggest_skills busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except ModelChainExhausted:
         # The exception text names only the operation, but it is not needed:
         # the model chain has already logged each provider failure.
@@ -314,6 +442,7 @@ def _suggest_skills_response(body):
         return _response(500, {"error": "Skill suggestion failed"})
 
 
+@_logs_result("suggest_skills")
 def suggest_skills_handler(event, context):
     """AWS Lambda entry point for volunteer skill suggestions.
 
@@ -334,6 +463,7 @@ def suggest_skills_handler(event, context):
 
 
 # 2. More Organizations (Search Orgs)
+@_logs_result("search_orgs")
 def search_orgs_handler(event, context):
     """AWS Lambda entry point for search_orgs service.
 
@@ -343,6 +473,7 @@ def search_orgs_handler(event, context):
     is why the body stays an object and the field names are a contract. See
     issue #170.
     """
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError, find_organizations
     try:
         raw_body = event.get("body")
         if isinstance(raw_body, str):
@@ -376,6 +507,11 @@ def search_orgs_handler(event, context):
 
         return _response(200, orgs)
 
+    except OrganizationSearchBusy as e:
+        # Every provider is rate limited or timed out (#277). Keep
+        # organizations: [] because the aggregator reads that field.
+        print("ERROR: organization search busy: every provider is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds, organizations=[])
     except OrganizationSearchError as e:
         # Every provider failed. The caller needs to know this is a provider
         # outage rather than a bad request, and the detail belongs in
@@ -394,6 +530,7 @@ def search_orgs_handler(event, context):
 # 3. Emergency Contacts
 def emergency_contacts_handler(event, context):
     """AWS Lambda entry point for emergency_contacts service"""
+    from services.emergency import get_emergency_services
     try:
         # Proxy integration gives us the query string and the caller IP, so a
         # call with no parameters is resolved from the IP rather than guessed.
@@ -584,6 +721,7 @@ def local_memory_controls_handler(event, context):
         )
 
 # 4. Generate Answer
+@_logs_result("generate_answer")
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
 
@@ -591,7 +729,13 @@ def generate_answer_handler(event, context):
     that already holds the subject and description - the Request Details page
     does - is answered without touching Postgres. The req_id lookup fills in
     only what the caller did not send.
+
+    The lookup matches the people a request belongs to. Stewards, Admins and
+    Super Admins can also ask about anyone's request, once their login has been
+    checked.
     """
+    from utils.categories import help_categories
+    from utils.generate_answer_service import generate_ai_answer
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
     # never its content.
@@ -632,25 +776,38 @@ def generate_answer_handler(event, context):
         additional_info = ""
 
         if not subject or not description:
-            if not user_id or not req_id:
-                return _response(
-                    400,
-                    {
-                        "error": (
-                            "Provide either subject and description, or "
-                            "user_id and req_id to look them up"
-                        )
-                    },
-                )
+            has_identifiers = bool(user_id and req_id)
+            data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
 
-            data = _lookup_request(str(user_id), str(req_id))
-            if err := data.get("error"):
-                if data.get("error_kind") == "not_found":
+            # The login matters only when the request isn't the caller's own,
+            # so everyone else is answered exactly as before.
+            if req_id and (not has_identifiers or data.get("error_kind") == "not_found"):
+                staff_role = _verified_staff_role(event)
+                if staff_role:
+                    print(f"LOG: generate_answer reading any owner's request for a verified {staff_role}")
+                    has_identifiers = True
+                    data = _lookup_request(None, str(req_id), any_owner=True)
+
+            if not has_identifiers:
+                if not follow_up:
+                    return _response(
+                        400,
+                        {
+                            "error": (
+                                "Provide either subject and description, or "
+                                "user_id and req_id to look them up"
+                            )
+                        },
+                    )
+                degraded_from = "REQUEST_OWNER_MISSING"
+            elif data.get("error") and data.get("error_kind") == "not_found":
+                if not follow_up:
                     return _response(
                         404,
                         {"error": "No request found for the given user_id and req_id"},
                     )
-
+                degraded_from = "REQUEST_NOT_FOUND"
+            elif err := data.get("error"):
                 if data.get("error_kind") == "schema_mismatch":
                     # Our SQL no longer matches the database - a table or
                     # column was renamed underneath us. That is our defect, and
@@ -680,15 +837,6 @@ def generate_answer_handler(event, context):
                     )
 
                 if follow_up:
-                    # Degraded, not broken. The person asked a question we can
-                    # answer on its own merits; losing the request row costs us
-                    # the tailoring, not the reply. The failure is still logged
-                    # above and still named in the response, so this never
-                    # hides an outage from whoever is triaging one - it only
-                    # stops the outage reaching the beneficiary as a dead end.
-                    subject = subject or follow_up[:120]
-                    description = follow_up
-                    source = "conversation"
                     degraded_from = failure[2]
                 else:
                     status, message, code, retryable = failure
@@ -713,6 +861,12 @@ def generate_answer_handler(event, context):
                 if not category:
                     category = help_categories.get(str(data.get("req_cat_id")))
                 additional_info = _describe_additional_info(data.get("additional_info"))
+
+        if degraded_from:
+            subject = subject or follow_up[:120]
+            description = follow_up
+            source = "conversation"
+            print(f"WARN: generate_answer answering from conversation: {degraded_from}")
 
         if not description:
             return _response(400, {"error": "description is required and was empty"})
@@ -757,7 +911,11 @@ def generate_answer_handler(event, context):
                 answer_kwargs["memory_context"] = memory_context
 
             answer = generate_ai_answer(**answer_kwargs)
-
+        except ModelChainBusy as e:
+            # Every model is rate limited or timed out (#277). The chat shows
+            # "busy, try again" instead of an empty reply.
+            print("ERROR: generate_answer busy: every model is rate limited or timed out")
+            return _busy_response(e.retry_after_seconds)
         except Exception as e:
             # Reporting a model failure as a 200 whose answer is the string
             # "Error: Failed to generate answer" hid Groq outages and retired
@@ -793,8 +951,12 @@ def generate_answer_handler(event, context):
 
 
 # 5. Generate Subject
+@_logs_result("generate_subject")
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
+    # Imported here, not at module scope: all five functions share this file,
+    # and a cold start should load only the service it serves (#322).
+    from utils.subject_generator import generate_subject_from_description
     # The event carries the user's free text description and the request headers.
     # Help request descriptions routinely contain health, housing and financial
     # details, and the headers carry the caller's authorization token, so the
@@ -831,8 +993,77 @@ def generate_subject_handler(event, context):
             "description_length": len(description)
         })
 
+    except ModelChainBusy as e:
+        # Every model is rate limited or timed out (#277). The web client
+        # already falls back to its own subject when body.subject is missing.
+        print("ERROR: generate_subject busy: every model is rate limited or timed out")
+        return _busy_response(e.retry_after_seconds)
     except Exception as e:
         return _response(500, {"error": str(e)})
+
+
+# 6. Navbar Search (#273)
+_NAVBAR_SEARCH_STORE = None
+
+
+def _navbar_search_store():
+    """The search's database reads, kept for the life of the container so its
+    connections are reused. Built on first use: no other service imports the
+    database driver."""
+    global _NAVBAR_SEARCH_STORE
+    if _NAVBAR_SEARCH_STORE is None:
+        from services.search_store import PostgresSearchStore
+
+        _NAVBAR_SEARCH_STORE = PostgresSearchStore()
+    return _NAVBAR_SEARCH_STORE
+
+
+def navbar_search_handler(event, context):
+    """AWS Lambda entry point for the navbar search.
+
+    The caller's role comes from the Cognito ID token in the Authorization
+    header, once its signature is checked. Nothing in requestContext is
+    trusted: through a non-proxy method the whole event is the caller's JSON.
+    The route needs PROXY integration so the header reaches this function.
+    No token, or one that fails the check, gets 401. Parameters, in the query
+    string or the body: `q`, the text, and `mode`, "results" (default) on
+    Enter or "suggest" while typing.
+
+    The search modules are imported here, not at the top of this file, so a
+    problem in them can only affect this route.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.navbar_search import search
+        from services.search_service import InvalidQuery
+
+        token = bearer_token(event)
+        if token is None:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            logger.error("navbar_search: the sign-in check is not set up")
+            return _proxy_response(503, {"error": "Search is not available yet"})
+        try:
+            caller = caller_from_claims(verifier.verify(token))
+        except TokenError:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        except KeysUnavailable:
+            return _proxy_response(503, {"error": "Search is busy, try again"})
+        params = _parse_params(event)
+        text = params.get("q", params.get("query"))
+        mode = str(params.get("mode") or "results").lower().strip()
+        try:
+            result = search(text, caller, _navbar_search_store(), mode=mode)
+        except InvalidQuery as e:
+            return _proxy_response(400, {"error": str(e)})
+        return _proxy_response(200, result)
+    except Exception as e:
+        # Only the class name: an exception message could quote the search
+        # text, and search text is never stored.
+        logger.error("navbar_search failed: error=%s", type(e).__name__)
+        return _proxy_response(500, {"error": "Search failed"})
 
 
 # -------------------------------------------------------------
@@ -874,7 +1105,7 @@ def _without_routing_key(event, service):
 def lambda_handler(event, context):
     """
     Unified Lambda handler that routes requests to appropriate service.
-    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs
+    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search
     """
     service = None
     try:
@@ -912,8 +1143,10 @@ def lambda_handler(event, context):
             return emergency_contacts_handler(_without_routing_key(event, service), context)
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
+        elif service == "navbar_search":
+            return navbar_search_handler(event, context)
         else:
-            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs"})
+            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search"})
 
     except Exception as e:
         # str(e) put the raw exception text in the response. Provider and driver
@@ -928,4 +1161,6 @@ def lambda_handler(event, context):
         # used.
         if service == "emergency_contacts":
             return _proxy_response(500, {"error": "Emergency services lookup failed"})
+        if service == "navbar_search":
+            return _proxy_response(500, {"error": "Search failed"})
         return _response(500, {"error": "Request failed"})

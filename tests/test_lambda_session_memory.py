@@ -4,7 +4,7 @@
 import pytest
 
 from unittest.mock import Mock
-
+from utils import generate_answer_service
 import lambda_function
 
 pytestmark = pytest.mark.integration
@@ -39,7 +39,7 @@ def test_memory_is_disabled_by_default(monkeypatch):
     monkeypatch.delenv("SAAYAM_SESSION_MEMORY_DEMO", raising=False)
 
     answer = Mock(return_value="Normal answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(25)),
@@ -71,7 +71,7 @@ def test_lambda_restores_sqlite_session_memory(monkeypatch, tmp_path):
     )
 
     answer = Mock(return_value="Memory-aware answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     first = lambda_function.generate_answer_handler(
         make_event(make_history(20)),
@@ -114,7 +114,7 @@ def test_different_session_does_not_inherit_memory(
     )
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     lambda_function.generate_answer_handler(
         make_event(make_history(25), "session-A"),
@@ -148,7 +148,7 @@ def test_value_error_from_answer_generation_is_not_a_bad_request(
     # What GroqAnswerGenerationService raises when Groq has failed and
     # Gemini is not configured: a provider outage, not a client error.
     answer = Mock(side_effect=ValueError("Gemini client not initialized"))
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(2)),
@@ -163,7 +163,7 @@ def test_invalid_session_id_is_still_a_bad_request(monkeypatch, tmp_path):
     _enable_memory_demo(monkeypatch, tmp_path)
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(2), "bad id!"),
@@ -190,7 +190,7 @@ def test_memory_config_error_answers_without_memory(monkeypatch, tmp_path):
     )
 
     answer = Mock(return_value="Answer without memory")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(25)),
@@ -221,7 +221,7 @@ def test_version_conflict_answers_without_memory(monkeypatch, tmp_path):
     )
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(25)),
@@ -240,7 +240,7 @@ def test_deleted_session_is_gone_not_bad_request(monkeypatch, tmp_path):
     SQLiteMemoryStore(tmp_path / "sessions.db").delete("session-A")
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(2)),
@@ -266,7 +266,7 @@ def test_memory_modules_are_not_imported_when_demo_is_off(monkeypatch):
         monkeypatch.delitem(sys.modules, name, raising=False)
 
     monkeypatch.setattr(
-        lambda_function, "generate_ai_answer", Mock(return_value="Answer")
+        generate_answer_service, "generate_ai_answer", Mock(return_value="Answer")
     )
 
     result = lambda_function.generate_answer_handler(
@@ -283,7 +283,7 @@ def test_oversized_history_answers_without_memory(monkeypatch, tmp_path):
     _enable_memory_demo(monkeypatch, tmp_path)
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     result = lambda_function.generate_answer_handler(
         make_event(make_history(501)),
@@ -307,7 +307,7 @@ def test_restarted_history_answers_without_the_old_memory(monkeypatch, tmp_path)
     )
 
     answer = Mock(return_value="Answer")
-    monkeypatch.setattr(lambda_function, "generate_ai_answer", answer)
+    monkeypatch.setattr(generate_answer_service, "generate_ai_answer", answer)
 
     lambda_function.generate_answer_handler(make_event(make_history(25)), None)
     assert answer.call_args.kwargs["memory_context"] == (

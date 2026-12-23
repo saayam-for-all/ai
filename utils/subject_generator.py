@@ -1,13 +1,23 @@
+import json
 import re
+import time
 
 from utils import token_usage
+from utils.model_fallback import (
+    ModelChainBusy,
+    ModelChainExhausted,
+    ModelNotConfiguredError,
+    ModelResponseError,
+    run_model_chain,
+)
+
+# Raw SDK clients, not LangChain: importing LangChain cost most of the 13.6 s
+# cold start (#322).
 from utils.client import (
-    GEMINI_MODEL,
-    GROQ_MODEL,
-    _use_gemini,
-    _use_groq,
-    gemini_llm,
-    groq_llm,
+    GROQ_TEMPERATURE,
+    get_gemini_client,
+    get_groq_client,
+    has_groq,
 )
 
 # Strips a leading "Subject:" / "Title:" label that some models prepend despite
@@ -30,29 +40,98 @@ def _truncate_with_word_boundary(text: str, max_length: int) -> str:
     Otherwise, hard truncate.
     """
     truncated = text[:max_length]
-    print("truncated", truncated)
     # find last space index
     last_space = truncated.rfind(" ")
 
     # only cut at the word boundary if that boundary is close to max limit
     if last_space > max_length * 0.7:
-        print("last space >max len")
         return truncated[:last_space].strip()
 
     return truncated.strip()
 
-def _invoke_counted(llm, prompt, provider, model, accumulator, branch):
-    """Invoke a LangChain model and record what the call cost.
+def _ms(start: float, end: float) -> int:
+    return round((end - start) * 1000)
 
-    Returns the message content, or "" when the model returned nothing. The
-    caller keeps its own try/except: a provider failure is a fallback signal,
-    not this function's business.
+
+def _timed_client(get_client, timing: dict):
+    """Return a provider client, recording how long keys and the client took (#322).
+
+    has_groq() reads both keys from SSM and caches them, so the second call,
+    get_client(), measures only the SDK import and client build. It is always
+    called: has_groq() is a timer here, not a gate. Only the first attempt of a
+    request is recorded; that is the one a cold start pays for.
     """
-    message = llm.invoke(prompt)
+    t0 = time.perf_counter()
+    has_groq()
+    t1 = time.perf_counter()
+    client = get_client()
+    t2 = time.perf_counter()
+    if timing["key_load_ms"] is None:
+        timing["key_load_ms"] = _ms(t0, t1)
+        timing["client_build_ms"] = _ms(t1, t2)
+    return client
+
+
+def _call_model(target, client, prompt):
+    """Make one raw SDK call. Returns (response, content reader)."""
+    if target.provider == "groq":
+        kwargs = {}
+        if target.reasoning_effort:
+            kwargs["reasoning_effort"] = target.reasoning_effort
+        response = client.chat.completions.create(
+            model=target.model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=GROQ_TEMPERATURE,
+            **kwargs,
+        )
+        return response, lambda: response.choices[0].message.content
+
+    if target.provider == "gemini":
+        response = client.models.generate_content(
+            model=target.model,
+            contents=prompt,
+            config={"temperature": GROQ_TEMPERATURE},
+        )
+        return response, lambda: response.text
+
+    raise ModelResponseError(f"Unsupported model provider: {target.provider}")
+
+
+def _invoke_counted(target, prompt, accumulator, branch, timing):
+    """Call one model through its raw SDK and record what the call cost.
+
+    Returns the message content, or "" when the model returned nothing. Usage
+    is recorded before the content is read, so a call that answered and then
+    failed to parse is still billed. The caller keeps its own try/except: a
+    provider failure is a fallback signal, not this function's business.
+
+    Every attempt's duration goes into `timing` even when it fails;
+    `answered_by` is set only once a provider has returned a response.
+    """
+    if target.provider == "groq":
+        client = _timed_client(get_groq_client, timing)
+    elif target.provider == "gemini":
+        client = _timed_client(get_gemini_client, timing)
+    else:
+        raise ModelResponseError(f"Unsupported model provider: {target.provider}")
+    if client is None:
+        raise ModelNotConfiguredError(f"{target.provider} client not initialized")
+
+    timing["model"] = target.model
+    timing["answered_by"] = None
+    timing["attempts"] += 1
+    started = time.perf_counter()
+    try:
+        response, read_content = _call_model(target, client, prompt)
+    finally:
+        elapsed = _ms(started, time.perf_counter())
+        timing["model_call_ms"] = (timing["model_call_ms"] or 0) + elapsed
+    timing["answered_by"] = target.provider
     token_usage.record(
-        accumulator, message, provider=provider, model=model, branch=branch
+        accumulator, response, provider=target.provider, model=target.model,
+        branch=branch,
     )
-    return getattr(message, "content", None) or ""
+    return read_content() or ""
 
 
 def generate_subject_from_description(description: str, max_length: int = 70) -> str:
@@ -63,15 +142,29 @@ def generate_subject_from_description(description: str, max_length: int = 70) ->
     that is right on every one of them.
     """
     usage = token_usage.new_accumulator()
+    # Where the time went, never what was said: no description or subject (#322).
+    # With the model chain a request can try more than one model: `model` and
+    # `answered_by` describe the last attempt, `model_call_ms` adds them all up.
+    timing = {
+        "answered_by": None,
+        "model": None,
+        "attempts": 0,
+        "key_load_ms": None,
+        "client_build_ms": None,
+        "model_call_ms": None,
+    }
+    started = time.perf_counter()
     try:
-        return _generate_subject(description, max_length, usage)
+        return _generate_subject(description, max_length, usage, timing)
     finally:
         token_usage.log_usage(
             "generate_subject", usage, description_chars=len(description or "")
         )
+        timing["total_ms"] = _ms(started, time.perf_counter())
+        print("SUBJECT_TIMING " + json.dumps(timing))
 
 
-def _generate_subject(description: str, max_length: int, usage: dict) -> str:
+def _generate_subject(description: str, max_length: int, usage: dict, timing: dict) -> str:
     """
     Generate a concise subject summary from a description using LLM.
     Automatically generates a subject without asking the user for input.
@@ -88,7 +181,6 @@ def _generate_subject(description: str, max_length: int, usage: dict) -> str:
     
     description = description.strip()
 
-    # declaring prompt
     prompt = f"""You are writing the subject line for a help request. Produce ONE concise, specific subject (max {max_length} characters) for the description below. Write it as the person's own request or concern, never as a diagnosis or clinical assessment.
 
 Rules:
@@ -108,80 +200,33 @@ Examples (description -> subject):
 
 Description: {description}"""
 
-    # ---------- CASE 1: Short description ----------
+    branch = "short" if len(description) <= max_length else "long"
 
-    # If description is already short enough, use it directly (with some processing)
-    if len(description) <= max_length:
-        # generate a better summary if possible, but fallback to truncated description
-        truncated = description[:max_length]
+    def invoke(target):
+        return _invoke_counted(target, prompt, usage, branch, timing)
 
-        # Try Groq (LangChain) first
-        if _use_groq and groq_llm:
-            try:
-                content = _invoke_counted(
-                    groq_llm, prompt, "groq", GROQ_MODEL, usage, "short"
-                )
-                generated_subject = _clean_subject(content)
-
-                # Strictly enforce max_length - truncate if necessary
-                if len(generated_subject) <= max_length:
-                    return generated_subject
-                return _truncate_with_word_boundary(generated_subject, max_length)
-            except Exception as e:
-                print(f"Error generating subject with Groq (LangChain), trying Gemini: {str(e)}")
-
-        # Fallback to Gemini (LangChain)
-        if _use_gemini and gemini_llm:
-            try:
-                content = _invoke_counted(
-                    gemini_llm, prompt, "gemini", GEMINI_MODEL, usage, "short"
-                )
-                generated_subject = _clean_subject(content)
-
-                # Strictly enforce max_length - truncate if necessary
-                if len(generated_subject) <= max_length:
-                    return generated_subject
-                return _truncate_with_word_boundary(generated_subject, max_length)
-            except Exception as e:
-                print(f"Error generating subject with Gemini (LangChain): {str(e)}")
-
-        # Final fallback: return original description
+    try:
+        content = run_model_chain(
+            invoke=invoke,
+            is_valid=lambda result: isinstance(result, str) and bool(result.strip()),
+            operation="generate_subject",
+        )
+    except ModelChainBusy:
+        raise
+    except ModelChainExhausted:
+        # Preserve the non-busy fallback without logging user text.
         print("Error generating subject, using truncated description")
-        return truncated
+        if branch == "short":
+            return description[:max_length]
+        return _truncate_with_word_boundary(description, max_length)
 
-    # ---------- CASE 2: Long description ----------
+    if branch == "short":
+        generated_subject = _clean_subject(content)
+    else:
+        generated_subject = (
+            str(content).strip().strip('"').strip("'") or "General Inquiry"
+        )
 
-    # Try Groq (LangChain) first
-    if _use_groq and groq_llm:
-        try:
-            content = _invoke_counted(
-                groq_llm, prompt, "groq", GROQ_MODEL, usage, "long"
-            )
-            generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
-
-            # Strictly enforce max_length (70 characters)
-            if len(generated_subject) <= max_length:
-                return generated_subject
-            return _truncate_with_word_boundary(generated_subject, max_length)
-        except Exception as e:
-            print(f"Error generating subject with Groq (LangChain), trying Gemini: {str(e)}")
-
-    # Fallback to Gemini (LangChain)
-    if _use_gemini and gemini_llm:
-        try:
-            content = _invoke_counted(
-                gemini_llm, prompt, "gemini", GEMINI_MODEL, usage, "long"
-            )
-            generated_subject = str(content).strip().strip('"').strip("'") or "General Inquiry"
-
-            # Strictly enforce max_length
-            if len(generated_subject) <= max_length:
-                return generated_subject
-            return _truncate_with_word_boundary(generated_subject, max_length)
-
-        except Exception as e:
-            print(f"Error generating subject with Gemini (LangChain): {str(e)}")
-
-    # Final fallback: return truncated description (strictly enforce max_length)
-    print("Error generating subject from description, using truncated description")
-    return _truncate_with_word_boundary(description, max_length)
+    if len(generated_subject) <= max_length:
+        return generated_subject
+    return _truncate_with_word_boundary(generated_subject, max_length)

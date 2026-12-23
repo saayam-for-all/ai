@@ -3,7 +3,7 @@ Answer generation service using the configured model chain.
 Python 3.14+ compatible.
 """
 
-from utils import GroqAnswerGenerationService
+from utils.chat_service import GroqAnswerGenerationService
 
 
 def generate_ai_answer(

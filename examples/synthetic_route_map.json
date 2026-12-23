@@ -1,0 +1,4 @@
+{
+  "SYNTHETIC-REST|POST /predict-category": "predict_category",
+  "SYNTHETIC-HTTP|POST /generate-answer": "generate_answer"
+}

@@ -39,7 +39,7 @@ def _event(payload, envelope="direct"):
 
 
 def _generation(answer="Here is what you can do."):
-    return mock.patch.object(LF, "generate_ai_answer", return_value=answer)
+    return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=answer)
 
 
 def _lookup(result):
@@ -232,8 +232,8 @@ def test_row_with_empty_description_is_400_not_a_generated_answer():
 # -------------------------------------------------------------------
 
 def test_model_exception_is_a_502_not_a_200(capsys):
-    with mock.patch.object(
-        LF, "generate_ai_answer", side_effect=RuntimeError("model_decommissioned")
+    with mock.patch(
+        "utils.generate_answer_service.generate_ai_answer", side_effect=RuntimeError("model_decommissioned")
     ):
         res = LF.generate_answer_handler(
             _event({"subject": "s", "description": "d"}), None
@@ -258,9 +258,9 @@ def test_no_success_response_ever_carries_an_error_string_as_the_answer():
     """The old handler returned 200 with answer='Error: Failed to generate answer'."""
     for outcome in (RuntimeError("groq down"), "", None, "   "):
         patch = (
-            mock.patch.object(LF, "generate_ai_answer", side_effect=outcome)
+            mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=outcome)
             if isinstance(outcome, Exception)
-            else mock.patch.object(LF, "generate_ai_answer", return_value=outcome)
+            else mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=outcome)
         )
         with patch:
             res = LF.generate_answer_handler(
@@ -374,11 +374,11 @@ def test_other_services_survive_a_broken_request_database():
         LF, "_lookup_request",
         side_effect=ImportError("Runtime.ImportModuleError: no module named psycopg2"),
     ):
-        with mock.patch.object(LF, "predict_categories", return_value=([], {})):
+        with mock.patch("services.classification_service.predict_categories", return_value=([], {})):
             res = LF.predict_category_handler(_event({"description": "d"}), None)
         assert res["statusCode"] == 200
 
-        with mock.patch.object(LF, "generate_subject_from_description", return_value="s"):
+        with mock.patch("utils.subject_generator.generate_subject_from_description", return_value="s"):
             res = LF.generate_subject_handler(_event({"description": "d"}), None)
         assert res["statusCode"] == 200
 
@@ -449,6 +449,76 @@ def test_a_follow_up_question_is_answered_when_the_request_store_is_down():
     assert res["body"]["source"] == "conversation"
     assert res["body"]["degraded"] == "REQUEST_STORE_UNAVAILABLE"
     assert gen.call_args.kwargs["description"] == "Which documents do I need to bring?"
+
+
+
+def test_follow_up_without_user_id_uses_conversation():
+    with _lookup(dict(ROW)) as lookup, _generation():
+        res = LF.generate_answer_handler(
+            _event({"req_id": "REQ-1", "conversation_history": FOLLOW_UP}),
+            None,
+        )
+
+    lookup.assert_not_called()
+    assert res["statusCode"] == 200
+    assert res["body"]["answer"]
+    assert res["body"]["source"] == "conversation"
+    assert res["body"]["degraded"] == "REQUEST_OWNER_MISSING"
+
+
+def test_follow_up_from_non_owner_uses_conversation():
+    absent = {"error": "Request not found", "error_kind": "not_found"}
+    with _lookup(absent), _generation():
+        res = LF.generate_answer_handler(
+            _event({
+                "user_id": "SID-other",
+                "req_id": "REQ-1",
+                "conversation_history": FOLLOW_UP,
+            }),
+            None,
+        )
+
+    assert res["statusCode"] == 200
+    assert res["body"]["answer"]
+    assert res["body"]["source"] == "conversation"
+    assert res["body"]["degraded"] == "REQUEST_NOT_FOUND"
+
+
+def test_missing_owner_with_empty_history_still_returns_400():
+    with _lookup(dict(ROW)) as lookup, _generation() as gen:
+        res = LF.generate_answer_handler(
+            _event({"req_id": "REQ-1", "conversation_history": []}),
+            None,
+        )
+
+    lookup.assert_not_called()
+    gen.assert_not_called()
+    assert res["statusCode"] == 400
+    assert res["body"] == {
+        "error": (
+            "Provide either subject and description, or "
+            "user_id and req_id to look them up"
+        )
+    }
+
+
+def test_non_owner_with_empty_history_still_returns_404():
+    absent = {"error": "Request not found", "error_kind": "not_found"}
+    with _lookup(absent), _generation() as gen:
+        res = LF.generate_answer_handler(
+            _event({
+                "user_id": "SID-other",
+                "req_id": "REQ-1",
+                "conversation_history": [],
+            }),
+            None,
+        )
+
+    gen.assert_not_called()
+    assert res["statusCode"] == 404
+    assert res["body"] == {
+        "error": "No request found for the given user_id and req_id"
+    }
 
 
 def test_a_follow_up_question_is_answered_when_the_schema_has_moved():
@@ -525,27 +595,6 @@ def test_a_blank_user_turn_is_not_a_question():
         )
 
     assert res["statusCode"] == 503
-
-
-def test_a_request_that_does_not_exist_is_never_answered_from_the_history():
-    """The owner check is what makes 404 a 404. Degrading past it is a leak.
-
-    `not_found` means the store answered and this caller does not own that
-    request. Falling back to the conversation there would answer a question
-    about a request the caller has no right to, on the strength of an id they
-    guessed.
-    """
-    absent = {"error": "No data found for given user_id and req_id",
-              "error_kind": "not_found"}
-    with _lookup(absent), _generation():
-        res = LF.generate_answer_handler(
-            _event({"user_id": "SID-1", "req_id": "REQ-someone-elses",
-                    "conversation_history": FOLLOW_UP}),
-            None,
-        )
-
-    assert res["statusCode"] == 404
-    assert "degraded" not in res["body"]
 
 
 # -------------------------------------------------------------------

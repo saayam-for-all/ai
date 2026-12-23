@@ -35,6 +35,9 @@ This codebase supports two hosting paradigms:
 ai/
 ├── .github/workflows/
 │   └── deploy_aws_lambda.yml      # CI/CD pipeline deploying all 5 functions in parallel
+├── config/
+│   ├── category_with_desc.json    # Category mappings along with descriptions
+│   ├── all_prompts.py             # Prompts Database
 ├── services/
 │   ├── emergency.py               # Emergency contact geolocation and lookup logic
 │   ├── emergency_numbers.json     # Global emergency numbers database by country/state/city
@@ -48,7 +51,6 @@ ai/
 │   └── skill_suggestion_service.py # Volunteer skill suggestions (predict_category mode "volunteer_skills")
 ├── utils/
 │   ├── categories.py              # Category mappings
-│   ├── categories_with_description.py # Category description mappings
 │   ├── client.py                  # SSM Parameter Store LLM client bootstrap (Groq/Gemini)
 │   ├── generate_answer_service.py # Core answer generation service
 │   ├── request_db.py              # Database request details fetcher
@@ -211,6 +213,15 @@ curl -X POST https://<api-gateway-url>/generate-subject \
 ---
 
 ### 3. Generate Answer
+
+Follow-ups can use conversation history when the original request cannot be
+looked up. These responses include `source: "conversation"` and a `degraded` code:
+
+- `REQUEST_OWNER_MISSING`: `user_id` or `req_id` is missing; request lookup is skipped.
+- `REQUEST_NOT_FOUND`: no request matches the supplied user and request IDs.
+
+Without a follow-up, the existing 400/404 responses still apply.
+
 Generates a structured, context-aware response to a help request. Backs the
 **More Information** button on the Request Details page.
 
@@ -243,6 +254,26 @@ the row is read to fill in what is missing. See issue #169.
 `requestId` and `id`, which is what the Request Details page holds. At least
 one of the two payload styles must be satisfied: either `subject` **and**
 `description`, or `user_id` **and** `req_id`.
+
+#### Who can ask about a request
+
+`user_id` has to be one of the people the request belongs to: its creator or
+its beneficiary. Stewards, Admins and Super Admins see everyone's requests in
+their dashboards, so they can ask about any of them. For these roles `req_id`
+is enough, and `user_id` doesn't have to match.
+
+Their role comes from the login the web app sends in the `Authorization`
+header, once `services/cognito_token.py` has checked its signature, issuer, app
+client and expiry. A role written anywhere else in the request is ignored. The
+login is checked only when no request is found for that `user_id`. If it is
+missing or fails the check, the answer is the same as without a login.
+
+This needs two things that are set up outside this repository. Without either
+one, everyone gets the answer they would get without a login:
+
+- The API Gateway template for this route passes the `Authorization` header on.
+- The function has the settings `SAAYAM_COGNITO_USER_POOL_ID` and
+  `SAAYAM_COGNITO_CLIENT_IDS` (more than one is separated by commas).
 
 #### Response
 ```json
@@ -596,6 +627,150 @@ owes for `orgAggregatorList` is this one, `search_orgs`.
 The service is reachable under `search_orgs`, `search_org` and
 `find_nonprofits`.
 
+---
+
+### 6. Navbar Search
+
+Searches help requests, people and organizations the signed-in role is allowed
+to see. It also recognises help categories, flags crisis-related searches for
+the Emergency Contacts card, and opens an accessible full request or person ID.
+Search text is neither stored nor logged. The `Authorization` header must carry
+the caller's Cognito ID token as `Bearer <token>`; the role is derived from its
+verified groups, never from a `role` field or request context. Missing or
+invalid sign-in returns `401`. Until sign-in verification is configured, a
+validly formatted request can return `503`.
+
+#### Request
+
+Send `q`, the search text, and optional `mode` either in the JSON body or as
+query-string parameters. JSON body values override query-string values when
+both are supplied. `mode` is `results` by default when the user presses Enter,
+or `suggest` while they type. Queries must contain 2–200 characters after
+normalization. Results mode asks for up to 20 matches per result type. Suggest
+mode asks for up to 3.
+
+```json
+{
+  "q": "winter coats",
+  "mode": "results"
+}
+```
+
+#### Response
+
+The endpoint uses API Gateway proxy integration. The HTTP response body is a
+JSON object. For ordinary searches it contains these fields:
+
+```json
+{
+  "query": "winter coats",
+  "mode": "results",
+  "role": "Volunteer",
+  "crisis": {"show_emergency_contacts": false, "kinds": []},
+  "question": false,
+  "categories": [{"id": "2.3", "name": "EMERGENCY_CLOTHING_ASSISTANCE", "score": 1.0}],
+  "id_matches": [],
+  "rate_limited": false,
+  "sections": [
+    {
+      "type": "help_requests",
+      "best_points": 90,
+      "results": [
+        {
+          "id": "REQ-00-000-001-0042",
+          "points": 90,
+          "reasons": [{"code": "exact_phrase", "field": "subject"}],
+          "reason_text": "Exact phrase in subject",
+          "updated_at": "2026-12-10T12:00:00+00:00",
+          "subject": "Winter coats for two children",
+          "category_id": "2.3",
+          "category": "EMERGENCY_CLOTHING_ASSISTANCE",
+          "location": "Raleigh",
+          "status": "CREATED",
+          "view": "summary"
+        }
+      ]
+    }
+  ],
+  "best_points": 90,
+  "skipped": [],
+  "fallback": {"needed": false, "reason": null}
+}
+```
+
+`query` is the normalized text and `mode` is the accepted mode. `role` is one
+of `Beneficiary`, `Volunteer`, `Steward`, `Admin` or `Super Admin`. `crisis`
+contains a boolean `show_emergency_contacts` and the detected `kinds` list.
+`question` says whether the text is a question. `categories` contains up to
+five `{id, name, score}` category suggestions. `id_matches` lists visible
+partial ID matches, and `rate_limited` says whether partial-ID lookup reached
+its limit. Each `sections` entry has a `type`, its `best_points`, and ranked
+`results`. A result has `id`, `points`, `reasons`, English `reason_text` and
+`updated_at`. Request results also have `subject`, `category_id`, `category`,
+`location`, `status` and `view`. Person results have `name`, `view`, and
+`email` only when that role may see it. Organization results have `name`,
+`city` and `state`. `best_points` is the strongest match across sections.
+`skipped` lists result types whose database lookup timed out or failed.
+`fallback.needed` is true for a question or when the best score is under 50.
+`fallback.reason` is `question`, `low_score`, or null. The service marks this
+for the client; it does not generate an AI answer.
+
+When a full request ID or SID is visible to the caller, the response returns
+early with `open` and omits `question`, `categories`, `id_matches`,
+`rate_limited`, `sections`, `best_points`, `skipped` and `fallback`:
+
+```json
+{
+  "query": "req-00-000-001-0042",
+  "mode": "results",
+  "role": "Volunteer",
+  "crisis": {"show_emergency_contacts": false, "kinds": []},
+  "open": {"type": "help_request", "id": "REQ-00-000-001-0042", "view": "summary"}
+}
+```
+
+| Role | Search results returned |
+| --- | --- |
+| Beneficiary | Help requests only. Their own requests are full; other open requests are summaries. They can open only visible request IDs. |
+| Volunteer | Help requests, other volunteers and organizations. Assigned requests are full, other open requests are summaries. Other volunteers' profiles are public. |
+| Steward | Help requests, volunteers and organizations. Visible request results are full; volunteer results include email. |
+| Admin | Help requests, people and organizations, with full request and person fields. |
+| Super Admin | Same search result visibility as Admin. |
+
+The role comes from the highest recognised group in the verified login. No
+recognised group defaults to Beneficiary. `open.view` is `full`, `summary` or
+`public` according to the record and caller's access. Unavailable database
+lookups appear in `skipped`; the other result types can still be returned.
+
+#### Status codes
+
+| Status | Meaning and web app behavior |
+| --- | --- |
+| 200 | Search succeeded. Render the returned fields. `fallback.needed` is a signal for the UI to handle, not an answer generated by this endpoint. |
+| 400 | Query is missing, shorter than 2 or longer than 200 characters, or `mode` is not `results` or `suggest`. Show the validation error and let the user edit the query. |
+| 401 | Authorization token is absent or invalid. Prompt the user to sign in again. |
+| 503 | Sign-in verification keys are unavailable, or verification is not configured. Show a temporary unavailable message and allow retry. |
+| 500 | Unexpected search failure. Show a generic failure message and allow retry. Internal exception details are not returned. |
+
+#### Example
+
+```bash
+curl -X POST 'https://<api-gateway-url>/navbar-search' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <login-id-token>' \
+  -d '{"q":"winter coats","mode":"results"}'
+```
+
+The same `q` and `mode` can be sent in the query string. For example,
+`?q=winter%20coats&mode=suggest`. Do not put the login token in the URL.
+
+#### Regression tests covering this service
+
+| File | Proves |
+| --- | --- |
+| `tests/test_navbar_search.py` | Query normalization and validation, suggest/results limits, crisis flags, full and partial IDs, rate limiting, role-based fields and visibility, timeouts, fallback flags, Authorization verification, 400/401/503/500 responses, proxy response shape and router dispatch. |
+| `tests/test_response_contract.py` | Shared API Gateway response contracts and the proxy response envelope on error paths. |
+
 #### Normalisation rules and their edges
 
 Model output is prose, so every row is coerced before it leaves:
@@ -633,6 +808,39 @@ curl -X POST https://<api-gateway-url>/more-organizations \
 
 ---
 
+### Counting failures in CloudWatch
+
+The model-backed routes use **non-proxy** integration, so API Gateway answers
+HTTP 200 even when the handler returns a `502` or `503`. Its 5xx metric and
+access logs do not show those failures. The aggregator's direct calls to More
+Organizations skip API Gateway altogether.
+
+Those handlers therefore log the status they returned, as one line:
+
+```
+HANDLER_RESULT {"service": "search_orgs", "status": 502, "code": "ORG_SEARCH_UNAVAILABLE", "degraded": null, "duration_ms": 1675, "request_id": "..."}
+```
+
+To get the status distribution in CloudWatch Logs Insights, select the log
+groups of the functions and run:
+
+```sql
+fields @timestamp, @message
+| filter @message like /^HANDLER_RESULT /
+| parse @message /"service": "(?<service>[^"]+)"/
+| parse @message /"status": (?<status>\d+|null)/
+| parse @message /"duration_ms": (?<duration_ms>\d+)/
+| stats count(*) as requests, avg(duration_ms) as mean_ms, pct(duration_ms, 95) as p95_ms
+  by service, status
+```
+
+An invocation with a `REPORT` line and no `HANDLER_RESULT` line was stopped
+before it finished, normally by the function's timeout. `duration_ms` leaves out
+Lambda's start-up time. Emergency Contacts and Navbar Search use proxy
+integration, so the gateway already shows their real status.
+
+---
+
 ## Agentic Memory (issue #197)
 
 Generate Answer forwards only the last 20 messages of `conversation_history`
@@ -652,7 +860,7 @@ any memory module.
 
 1. The client sends a `session_id` with `conversation_history`.
 2. Turns older than the 20-message window are summarized in batches of five
-   through the existing Groq → Gemini model chain
+   through the existing shared model chain
    (`services/memory_summarizer.py`). At most three batches run per request,
    each saved before the next, so a long backlog catches up over several
    requests rather than holding one past API Gateway's timeout.
@@ -857,6 +1065,157 @@ prototype (`app.py`, `MetaAIAPI_app.py`, `templates/`, `static/`) and the
 `Issue42/` volunteer-matching prototype. That content was replaced by `dev`'s
 code in a merge, so it is still in `test`'s history and is also tagged
 `archive/test-2025-04`.
+
+---
+
+## AI tech stack: grounded retrieval 
+
+Grounded retrieval answers "which organizations can help with this?" from records
+a person has verified, with a source behind every claim, instead of asking a
+model to recall them. It returns nothing when nothing matches. It is an
+experiment for issue #197 and is not wired into the deployed handler.
+
+**Why.** `utils/search_orgs.py` asks a model for six "verified" organizations
+with a size and a 0.0-5.0 rating from its own memory (`build_prompt`, line 118),
+and nothing checks them. Here a record is served only if it is verified and every
+claim has an `https` source. No model is called, so it is deterministic and has
+no provider outage.
+
+**Files added**
+
+| File | What it is |
+| --- | --- |
+| `utils/grounded_orgs.py` | The module: dataset rules, the taxonomy as a graph, retrieval, `audit`, and the `--demo`. |
+| `services/organizations.json` | The dataset. Currently 10 clearly labelled PROXY records (3 cities, plus one national helpline). |
+| `docs/organizations_provenance.md` | The rules for adding a record. |
+| `tests/test_grounded_orgs.py` | Offline tests. |
+| `tests/fixtures/grounded_orgs_test_records.json` | Test-only fake records. Never copy these into the dataset. |
+
+No existing code file is changed. This README section is the only edit to an existing
+file, and `requirements.txt` is unchanged (standard library only).
+
+**How it works.** `Taxonomy` builds a graph from the classifier's dotted category
+IDs, so a request for "looking for a rental" (`3.5`) also reaches an organization
+filed under the broader "housing assistance" (`3`). Rows are scored (exact, then
+broader, then narrower, then keyword), filtered by service area, and returned in
+the same shape as `find_organizations`, so every field the data team's aggregator
+reads is present. A `grounding` block lists each result's `source_id` and the
+source URL behind each field. `audit(organizations)` compares organizations from
+any other source, such as the model, against the verified records.
+
+### Run the experiment
+
+Run everything from the repo root (the `ai/` folder), with your virtual
+environment active. No API keys, AWS credentials or network are needed.
+
+1. **Install** (once):
+
+   ```
+   pip install -r requirements.txt -r requirements-dev.txt
+   ```
+
+2. **Run the demo.** It sends six sample requests through grounded retrieval and
+   prints what comes back:
+
+   ```
+   python -m utils.grounded_orgs --demo
+   ```
+
+   Expected output:
+
+   ```
+   Dataset: 10 records, each served only if verified and sourced
+
+   REQUEST  category=HOUSING_ASSISTANCE  location="Chicago, IL"  text="I need a place to stay"
+     -> Sample Chicago Shelter Network (proxy data)
+        matched via: exact  (score 1.0, location fit 3)
+        name sourced from: https://example.org/proxy/proxy-003
+
+     -> Sample National Housing Helpline (proxy data)
+        matched via: exact  (score 1.0, location fit 1)
+        name sourced from: https://example.org/proxy/proxy-010
+
+   REQUEST  category=LOOKING_FOR_RENTAL  location="Houston, TX"  text="looking for a rental"
+     -> Sample Houston Shelter Network (proxy data)
+        matched via: broader  (score 0.6, location fit 3)
+        name sourced from: https://example.org/proxy/proxy-006
+
+     -> Sample National Housing Helpline (proxy data)
+        matched via: broader  (score 0.6, location fit 1)
+        name sourced from: https://example.org/proxy/proxy-010
+
+   REQUEST  category=DONATE_CLOTHES  location="Seattle, WA"  text="I want to donate clothes"
+     -> Sample Seattle Clothing Closet (proxy data)
+        matched via: exact  (score 1.0, location fit 3)
+        name sourced from: https://example.org/proxy/proxy-008
+
+   REQUEST  category=HOUSING_ASSISTANCE  location="Denver, CO"  text="I need a place to stay"
+     -> Sample National Housing Helpline (proxy data)
+        matched via: exact  (score 1.0, location fit 1)
+        name sourced from: https://example.org/proxy/proxy-010
+
+   REQUEST  category=FOOD_ASSISTANCE  location="Denver, CO"  text="I need food"
+     -> nothing returned (no verified record matches)
+
+   REQUEST  category=TUTORING  location="Chicago, IL"  text="math tutoring"
+     -> nothing returned (no verified record matches)
+   ```
+
+   Importing the project's existing `utils/search_orgs.py` may first print a few
+   `INIT` lines saying no Groq or Gemini key and no AWS region were found. That is
+   expected here: this experiment calls no model and no cloud service.
+
+3. **Try your own request.** The arguments are subject, description, location and
+   (optionally) a category name from `utils/predict_category_list.py`. It prints
+   the JSON the handler would return, plus the `grounding` block:
+
+   ```
+   python -m utils.grounded_orgs "shelter" "I need a place to stay" "Chicago, IL" HOUSING_ASSISTANCE
+   ```
+
+4. **Run the tests** (offline by default; nothing here is marked `needs_network`):
+
+   ```
+   pytest tests/test_grounded_orgs.py -v
+   pytest -m dataset        # the dataset rules and the proxy-data checks
+   ```
+
+### How to read the output
+
+- **matched via** says how the record relates to the category asked for: `exact`,
+  `broader` (the record is filed under a parent category), `narrower` (under a
+  child) or `keyword` (only its keywords matched).
+- **location fit** is 3 for a city match, 2 for a state, 1 for a national
+  organization. A record that does not serve the place is never returned. When
+  no location is given (the handler sends "United States"), only national
+  organizations are returned: a city shelter is unlikely to help someone we
+  cannot place.
+- **name sourced from** is the URL the organization's name is backed by. Every
+  claim in a served record has one; a record without them is dropped when the
+  dataset is loaded.
+- **nothing returned** is the intended answer when no verified record matches. The
+  model-based search would instead write six plausible organizations.
+
+### What the experiment shows
+
+- A request is answered only from verified, sourced records (requests 1 and 3).
+- The category graph finds a record a flat lookup would miss: a rental request
+  reaches the shelter filed under Housing (request 2).
+- Where there is no local record, only a national one answers (request 4), and
+  where there is none at all, the answer is empty (requests 5 and 6).
+
+**Limitations.** The shipped records are proxy data (made up, labelled `(proxy data)`), agreed
+for this experiment; real use needs people to verify real records.
+Matching is deliberately simple (category graph plus keywords). `size` and `rating`
+are blank unless a source supports them. It is not wired into `find_organizations`.
+
+`audit()` limits: it matches organizations to records by name only, so with real
+data the same name in several cities (chains, national charities with local
+chapters) would need a smarter key; a field the record leaves blank is reported as
+`unsourced_fields`, not as a contradiction; and `location` is compared with the
+record's service area, not the whole address string. `causes`, `categories`,
+`service_area` and `keywords` are labels we assign, not sourced claims (see
+`docs/organizations_provenance.md`).
 
 ---
 

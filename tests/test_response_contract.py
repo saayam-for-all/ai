@@ -34,12 +34,33 @@ def test_response_body_stays_an_object():
     assert res["body"]["categories"][0]["category_name"] == "MATH"
 
 
+def test_busy_response_shape_is_pinned():
+    """#277: one busy shape for every service; the web client checks body.code."""
+    res = LF._busy_response(14)
+
+    assert res["statusCode"] == 503
+    assert res["body"] == {
+        "error": "AI service is busy",
+        "code": "AI_BUSY",
+        "retryable": True,
+        "retry_after_seconds": 14,
+    }
+
+
+def test_busy_response_falls_back_to_the_default_wait_and_keeps_extra_fields():
+    res = LF._busy_response(None, organizations=[])
+
+    assert res["body"]["retry_after_seconds"] == 15
+    assert res["body"]["organizations"] == []
+    assert res["body"]["code"] == "AI_BUSY"
+
+
 def test_predict_returns_ranked_objects_under_categories():
     ranked = [
         {"category_number": "4.3.1", "category_name": "MATH",
          "confidence": 0.97, "hierarchy": "Education Career Support > Tutoring > Math"},
     ]
-    with mock.patch.object(LF, "predict_categories", return_value=(ranked, {})):
+    with mock.patch("services.classification_service.predict_categories", return_value=(ranked, {})):
         res = LF.predict_category_handler({"body": json.dumps({"description": "x"})}, None)
 
     assert res["statusCode"] == 200
@@ -50,7 +71,7 @@ def test_predict_returns_ranked_objects_under_categories():
 
 
 def test_subject_is_readable_at_body_subject():
-    with mock.patch.object(LF, "generate_subject_from_description", return_value="Help with Math"):
+    with mock.patch("utils.subject_generator.generate_subject_from_description", return_value="Help with Math"):
         res = LF.generate_subject_handler({"body": json.dumps({"description": "math"})}, None)
     assert res["body"]["subject"] == "Help with Math"
 
@@ -86,7 +107,7 @@ def test_emergency_error_bodies_use_the_proxy_shape_too():
     at all and fell back to its hardcoded US numbers. The error path has to
     serialise like the success path.
     """
-    with mock.patch.object(LF, "get_emergency_services", side_effect=RuntimeError("boom")):
+    with mock.patch("services.emergency.get_emergency_services", side_effect=RuntimeError("boom")):
         res = LF.emergency_contacts_handler({"queryStringParameters": {"country": "IN"}}, None)
     assert res["statusCode"] == 500
     assert isinstance(res["body"], str), "proxy integration requires a string body"
@@ -95,7 +116,7 @@ def test_emergency_error_bodies_use_the_proxy_shape_too():
 
 
 def test_emergency_errors_through_the_router_use_the_proxy_shape():
-    with mock.patch.object(LF, "get_emergency_services", side_effect=RuntimeError("boom")):
+    with mock.patch("services.emergency.get_emergency_services", side_effect=RuntimeError("boom")):
         res = LF.lambda_handler(
             {"queryStringParameters": {"service": "emergency_contacts", "country": "IN"}}, None
         )
