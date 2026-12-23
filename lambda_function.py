@@ -1,28 +1,15 @@
+import functools
 import os
 import re
 from pathlib import Path
 import json
 import logging
-from utils.subject_generator import generate_subject_from_description
-from services.classification_service import predict_categories
-from services.skill_suggestion_service import (
-    MAX_DESCRIPTION_CHARS,
-    suggest_skills,
-    suggest_skills_for_session,
-)
+import time
 from utils.answer_cache import AnswerCache, build_answer_cache_key
-from utils.categories import help_categories
-from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
     ModelChainExhausted,
-)
-from services.emergency import get_emergency_services
-from utils.search_orgs import (
-    OrganizationSearchBusy,
-    OrganizationSearchError,
-    find_organizations,
 )
 
 logger = logging.getLogger(__name__)
@@ -144,7 +131,7 @@ def _verified_answer_cache_identity(event):
         if verifier is None:
             return None
 
-        claims = verifier.verify(token, allow_fetch=False)
+        claims = verifier.verify(token)
 
         subject = claims.get("sub")
         issuer = claims.get("iss")
@@ -318,13 +305,65 @@ def _proxy_response(status_code, body):
     }
 
 
+def _log_handler_result(service, response, context, started):
+    """Print one HANDLER_RESULT line: the status a handler really returned.
+
+    Only our own constants go in (the service name, the status, and the `code`
+    and `degraded` markers we set), never the request or the answer. Like
+    token_usage, this is telemetry, so it must not fail a request.
+    """
+    try:
+        # No response means the handler raised, which Lambda reports itself.
+        response = response if isinstance(response, dict) else {}
+        body = response.get("body")
+        body = body if isinstance(body, dict) else {}
+        print("HANDLER_RESULT " + json.dumps({
+            "service": service,
+            "status": response.get("statusCode"),
+            "code": body.get("code"),
+            "degraded": body.get("degraded"),
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "request_id": getattr(context, "aws_request_id", None),
+        }))
+    except Exception as e:
+        print(f"WARN: could not log the {service} result: {type(e).__name__}")
+
+
+def _logs_result(service):
+    """Log the outcome of every call to a non proxy handler (#386).
+
+    With non proxy integration API Gateway answers 200 whatever statusCode
+    says, so its 5xx metric and access logs never see a failure we return, and
+    search_orgs is also invoked directly, with no gateway at all. This line is
+    the only record of the real status. An invocation without one was killed
+    before it finished, normally by the function's timeout.
+
+    Emergency Contacts and Navbar Search don't need it: they use proxy
+    integration, where the gateway passes the real status through.
+    """
+    def decorate(handler):
+        @functools.wraps(handler)
+        def logged(event, context):
+            started = time.perf_counter()
+            response = None
+            try:
+                response = handler(event, context)
+                return response
+            finally:
+                _log_handler_result(service, response, context, started)
+        return logged
+    return decorate
+
+
 # -------------------------------------------------------------
 # Dedicated AWS Lambda Entry Point Handlers
 # -------------------------------------------------------------
 
 # 1. Predict Category
+@_logs_result("predict_category")
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
+    from services.classification_service import predict_categories
     try:
         raw_body = event.get("body")
         if raw_body is None:
@@ -398,6 +437,7 @@ def _suggest_skills_response(body):
     nor is the `session`, which carries earlier descriptions: only the body's
     keys, the description's length and the number of session entries.
     """
+    from services.skill_suggestion_service import MAX_DESCRIPTION_CHARS, suggest_skills, suggest_skills_for_session
     try:
         description = body.get("description")
         if not isinstance(description, str) or not description.strip():
@@ -440,6 +480,7 @@ def _suggest_skills_response(body):
         return _response(500, {"error": "Skill suggestion failed"})
 
 
+@_logs_result("suggest_skills")
 def suggest_skills_handler(event, context):
     """AWS Lambda entry point for volunteer skill suggestions.
 
@@ -460,6 +501,7 @@ def suggest_skills_handler(event, context):
 
 
 # 2. More Organizations (Search Orgs)
+@_logs_result("search_orgs")
 def search_orgs_handler(event, context):
     """AWS Lambda entry point for search_orgs service.
 
@@ -469,6 +511,7 @@ def search_orgs_handler(event, context):
     is why the body stays an object and the field names are a contract. See
     issue #170.
     """
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError, find_organizations
     try:
         raw_body = event.get("body")
         if isinstance(raw_body, str):
@@ -525,6 +568,7 @@ def search_orgs_handler(event, context):
 # 3. Emergency Contacts
 def emergency_contacts_handler(event, context):
     """AWS Lambda entry point for emergency_contacts service"""
+    from services.emergency import get_emergency_services
     try:
         # Proxy integration gives us the query string and the caller IP, so a
         # call with no parameters is resolved from the IP rather than guessed.
@@ -715,6 +759,7 @@ def local_memory_controls_handler(event, context):
         )
 
 # 4. Generate Answer
+@_logs_result("generate_answer")
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
 
@@ -727,6 +772,8 @@ def generate_answer_handler(event, context):
     Super Admins can also ask about anyone's request, once their login has been
     checked.
     """
+    from utils.categories import help_categories
+    from utils.generate_answer_service import generate_ai_answer
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
     # never its content.
@@ -910,7 +957,7 @@ def generate_answer_handler(event, context):
             # conversation history or session memory.
             if (
                 req_id
-                and not body.get("conversation_history")
+                and not conversation_history
                 and not memory_context
                 and not degraded_from
             ):
@@ -993,8 +1040,12 @@ def generate_answer_handler(event, context):
 
 
 # 5. Generate Subject
+@_logs_result("generate_subject")
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
+    # Imported here, not at module scope: all five functions share this file,
+    # and a cold start should load only the service it serves (#322).
+    from utils.subject_generator import generate_subject_from_description
     # The event carries the user's free text description and the request headers.
     # Help request descriptions routinely contain health, housing and financial
     # details, and the headers carry the caller's authorization token, so the

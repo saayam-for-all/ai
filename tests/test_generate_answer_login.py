@@ -126,7 +126,7 @@ def database(monkeypatch):
 
 @pytest.fixture
 def model():
-    with mock.patch.object(LF, "generate_ai_answer", return_value="Call a plumber.") as generate:
+    with mock.patch("utils.generate_answer_service.generate_ai_answer", return_value="Call a plumber.") as generate:
         yield generate
 
 
@@ -215,18 +215,18 @@ def test_other_roles_get_the_answer_they_got_before(login, pool, database, model
 
 
 @pytest.mark.parametrize("person", [OWNER, BENEFICIARY])
-def test_the_people_on_the_request_are_answered_without_the_login_being_checked(
+def test_the_people_on_the_request_are_answered_with_optional_cache_verification(
         login, pool, database, model, person):
     assert _ask(login(["Beneficiaries"]), user_id=person)["statusCode"] == 200
     assert database.reads == ["owner"]
-    assert pool.fetches == 0
+    assert pool.fetches == 1
 
 
-def test_text_the_caller_sends_needs_neither_the_database_nor_the_login(login, pool, database, model):
+def test_direct_request_text_needs_no_database_lookup(login, pool, database, model):
     response = _ask(login(), subject="Need a plumber", description="A leaking pipe.")
 
     assert response["body"]["source"] == "request"
-    assert database.reads == [] and pool.fetches == 0
+    assert database.reads == [] and pool.fetches == 1
 
 
 def test_a_database_that_is_down_is_reported_without_checking_the_login(login, pool, database, model):
@@ -472,7 +472,7 @@ def test_initial_answer_cache_bypasses_missing_login(
     assert model.call_count == 2
 
 
-def test_initial_answer_cache_bypasses_cold_signing_keys(
+def test_initial_answer_cache_fetches_cold_signing_keys(
     login, pool, database, model, monkeypatch
 ):
     from utils.answer_cache import AnswerCache
@@ -486,8 +486,9 @@ def test_initial_answer_cache_bypasses_cold_signing_keys(
 
     assert first["statusCode"] == 200
     assert second["statusCode"] == 200
-    assert model.call_count == 2
-    assert pool.fetches == 0
+    assert first["body"] == second["body"]
+    assert model.call_count == 1
+    assert pool.fetches == 1
 
 
 def test_initial_answer_cache_does_not_store_empty_answer(
@@ -701,3 +702,55 @@ def test_initial_answer_cache_does_not_store_busy_response(
     assert third["body"]["answer"] == "Recovered answer"
 
     assert model.call_count == 2
+
+def test_initial_answer_cache_bypasses_unavailable_signing_keys(
+    login, pool, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", AnswerCache())
+    pool.down = True
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert model.call_count == 1
+    assert pool.fetches == 1
+
+
+def test_initial_answer_cache_respects_key_fetch_retry_cooldown(
+    login, pool, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", AnswerCache())
+    pool.down = True
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert model.call_count == 2
+    assert pool.fetches == 1
+
+
+def test_initial_answer_cache_uses_normalized_history(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    first = _ask(
+        token,
+        user_id=OWNER,
+        conversation_history="invalid history",
+    )
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first["body"] == second["body"]
+    assert model.call_count == 1
+    assert model.call_args.kwargs["conversation_history"] is None

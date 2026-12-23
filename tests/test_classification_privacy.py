@@ -78,7 +78,7 @@ def test_prediction_error_does_not_expose_private_text(monkeypatch, capsys):
     def failing_prediction(description):
         raise RuntimeError(f"Failed to classify {description}")
 
-    monkeypatch.setattr(lambda_function, "predict_categories", failing_prediction)
+    monkeypatch.setattr("services.classification_service.predict_categories", failing_prediction)
 
     response = lambda_function.predict_category_handler(
         {"body": {"description": PRIVATE_TEXT}}, None

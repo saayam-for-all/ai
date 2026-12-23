@@ -10,6 +10,80 @@ team works and reviews in.
 
 ## Unreleased
 
+### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
+
+Groq's free plan now allows 100 requests a day per model. Every service starts
+on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
+mostly waits. Moving a service to the other model should be a config change.
+
+**Added**
+
+- **`service_order` in `config/model_routing.json`** sets the model order for
+  each service: More Organizations, Generate Answer, Predict Category,
+  volunteer skills, Generate Subject and Summarize Memory. `model_chain` is
+  unchanged and still holds each model's options. `search_orgs` is set to
+  `gpt-oss-120b` then `gpt-oss-20b`; every other service keeps `gpt-oss-20b`
+  then `gpt-oss-120b`.
+- `run_model_chain` without `targets` uses the order set for its operation's
+  service (the part of the name before the first dot), and the default chain
+  for a service that isn't listed. A model a service doesn't list stays at
+  the end as a fallback. A bad `service_order` fails the cold start.
+
+A tester can observe: nothing yet. Every live service keeps its current
+order. More Organizations reads this order once its own hardcoded order is
+removed.
+
+### Generate Subject: a faster first call after idle · [#322](https://github.com/saayam-for-all/ai/issues/322)
+
+**Changed**
+
+- **A cold start loads only the service it serves.** All five functions share
+  `lambda_function.py`, which imported every service at module scope, so each
+  cold start paid for all of them, LangChain included. Each handler now
+  imports its own service, the way `_lookup_request` already imported the
+  database driver.
+- **`utils/__init__.py` no longer loads LangChain.** The chat answer service
+  moved to `utils/chat_service.py`. Every service imports something from
+  `utils`, so Predict Category was loading `langchain_core` without using it.
+- **Generate Subject calls Groq through the raw SDK**, like Predict Category,
+  instead of LangChain's `ChatGroq`. Same model, temperature, reasoning effort,
+  prompt, 70-character limit, fallbacks and `AI_BUSY` behaviour.
+  *Observable difference:* the first Generate Subject call after the function
+  has been idle is faster. Locally, the cold path (import plus first client
+  build, no model call) went from 10.65 s to 4.55 s and peak memory from
+  55.3 MB to 34.2 MB; importing `lambda_function` went from 7.9 s to 1.0 s.
+  Deployed numbers are recorded on the issue. Responses and warm-call times
+  are unchanged. More Organizations and Generate Answer still use LangChain.
+
+**Added**
+
+- **One `SUBJECT_TIMING` log line per Generate Subject request**, next to
+  `TOKEN_USAGE`: `key_load_ms`, `client_build_ms`, `model_call_ms`, `total_ms`,
+  `attempts`, the last model tried, and `answered_by` (`groq`, or `null` when
+  no model answered). When the model chain falls back, `model_call_ms` adds up
+  every attempt and the key and client times are the first attempt's. It
+  never contains the description or the subject.
+  *Observable difference:* CloudWatch shows where a slow call spent its time.
+- **`tests/test_cold_start_imports.py`** checks, in a fresh interpreter, that
+  importing `lambda_function` loads no LangChain or provider SDK, and that
+  Generate Subject and Predict Category answer without LangChain.
+
+### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
+
+The model-backed routes use non proxy integration, so a `502` or `503` we
+return reaches the client, the API Gateway metrics and the access logs as HTTP
+200. Nothing recorded the real status, so failures could only be counted by
+hand.
+
+**Added**
+
+- **One `HANDLER_RESULT` line per request** from Predict Category, volunteer
+  skills, Generate Subject, Generate Answer and More Organizations: the
+  service, the status, our error `code` or `degraded` marker, the duration and
+  the Lambda request ID. It never contains the request or the answer.
+
+A tester can observe: a new log line in CloudWatch. Responses are unchanged.
+
 ### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
 **Added**
@@ -342,6 +416,22 @@ A tester can observe:
 - once every model has answered `429`, further requests return `503 AI_BUSY`
   with no model call until the soonest retry-after passes.
 
+### Elderly check matches whole words — [#321](https://github.com/saayam-for-all/ai/issues/321)
+
+**Fixed**
+
+- **`is_elderly_context()` no longer matches parts of words.** Triggers and
+  cues now match whole words, with an optional plural "s", so "managing",
+  "packaging", "seniority", "apparent", "badly", "moment" and "spill" no
+  longer send a request to Elderly Community Assistance. "parents" and
+  "seniors" still match. Added "transportation" and "falling" to the cues, since
+  "transport" and "fall" no longer cover them. "transporting" and
+  "transported" no longer match through "transport". Added "eldercare" to the
+  strong triggers so it still matches now that "elder" no longer covers it.
+  *Observable difference:* those requests get top-level suggestions again. A
+  family word plus a cue ("my mom ... clinic") still goes to category 6; that
+  is a follow-up on #321.
+
 ### Generate Subject shared model fallback — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
@@ -401,6 +491,11 @@ A tester can observe:
 
 - `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
 - No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
+**Changed**
+
+- The second read of the US sources is recorded: @Atharva2223 opened both sources independently on 2026-12-16 and all five entries match. The US table no longer shows any reader as pending.
+- The 988 source now points to `https://www.samhsa.gov/mental-health/988`, where SAMHSA moved the page. No number changed.
 
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 

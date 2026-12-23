@@ -181,7 +181,7 @@ def test_changed_input_produces_different_key(request_inputs, field, new_value):
     "field",
     ["request_id", "caller_identity"],
 )
-@pytest.mark.parametrize("value", [None, ""])
+@pytest.mark.parametrize("value", [None, "", "   ", "\t\n", 123, True])
 def test_cache_key_requires_identity(request_inputs, field, value):
     request_inputs[field] = value
 

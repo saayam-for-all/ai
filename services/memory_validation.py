@@ -1,7 +1,7 @@
 
 """Validate client conversation history before memory processing."""
 
-from utils import MAX_MESSAGE_CHARS
+from utils.chat_service import MAX_MESSAGE_CHARS
 
 MAX_INPUT_MESSAGES = 500
 ALLOWED_ROLES = {"user", "assistant"}

@@ -22,7 +22,12 @@ def build_answer_cache_key(
     age=None,
 ) -> str:
     """Build a deterministic key for an authorized initial request."""
-    if not request_id or not caller_identity:
+    if (
+        not isinstance(request_id, str)
+        or not request_id.strip()
+        or not isinstance(caller_identity, str)
+        or not caller_identity.strip()
+    ):
         raise ValueError("Request and caller identity are required")
 
     payload = {

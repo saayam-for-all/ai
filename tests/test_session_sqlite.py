@@ -50,7 +50,7 @@ def test_summary_is_durable_but_raw_turns_are_not(tmp_path):
 
 @pytest.mark.parametrize("n", range(21, 31))
 def test_every_turn_is_in_the_summary_or_the_prompt_window(tmp_path, n):
-    from utils import GroqAnswerGenerationService
+    from utils.chat_service import GroqAnswerGenerationService
 
     store = SQLiteMemoryStore(tmp_path / "coverage.db")
     summarized = []
