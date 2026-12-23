@@ -25,6 +25,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
+| [`tests/test_answer_cache.py`](../../tests/test_answer_cache.py) | - | #277 | `utils/answer_cache.py` | 43 |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 26 |
@@ -45,7 +46,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
-| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
+| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169, #277 | `generate_answer_handler, services/caller.py, initial answer caching` | 59 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
 | [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
@@ -88,9 +89,40 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1927** |
+| | | | **Total** | **1997** |
 
 ## Every test
+
+### `test_answer_cache.py`
+
+*- · issue #277 · 43 tests*
+
+Unit tests for the initial answer TTL cache (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cache_miss_returns_none` | Cache miss returns none. |
+| `test_cache_stores_and_returns_answer` | Cache stores and returns answer. |
+| `test_cache_keeps_answer_before_expiration` | Cache keeps answer before expiration. |
+| `test_cache_expires_at_ttl_boundary` | Cache expires at ttl boundary. |
+| `test_cache_evicts_least_recently_used_entry` | Cache evicts least recently used entry. |
+| `test_cache_overwrites_existing_entry` | Cache overwrites existing entry. |
+| `test_overwrite_refreshes_expiration` | Overwrite refreshes expiration. |
+| `test_read_does_not_extend_expiration` | Read does not extend expiration. |
+| `test_cache_rejects_invalid_answers` | Cache rejects invalid answers. |
+| `test_cache_clear_removes_all_entries` | Cache clear removes all entries. |
+| `test_cache_rejects_invalid_ttl` | Cache rejects invalid ttl. |
+| `test_cache_rejects_invalid_capacity` | Cache rejects invalid capacity. |
+| `test_expired_entries_do_not_evict_valid_entries` | Expired entries do not evict valid entries. |
+| `test_cache_key_is_deterministic` | Cache key is deterministic. |
+| `test_cache_key_is_sha256` | Cache key is sha256. |
+| `test_changed_input_produces_different_key` | Changed input produces different key. |
+| `test_cache_key_requires_identity` | Cache key requires identity. |
+| `test_cache_key_does_not_expose_raw_inputs` | Cache key does not expose raw inputs. |
+| `test_cache_key_handles_unicode` | Cache key handles unicode. |
+| `test_cache_key_handles_dictionary_order` | Cache key handles dictionary order. |
+
+> 20 test functions expand to 43 cases through parametrisation.
 
 ### `test_answer_conversation.py`
 
@@ -647,7 +679,7 @@ Tests for the generate_answer endpoint - issue #169.
 
 ### `test_generate_answer_login.py`
 
-*Contract · issue #169 · 32 tests*
+*Contract · issue #169, #277 · 59 tests*
 
 Generate Answer and the login: who can ask about a request that isn't theirs.
 
@@ -661,8 +693,8 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_a_database_that_fails_on_the_second_lookup_is_an_outage` | The owner lookup finds nothing, then the store goes away. |
 | `test_the_router_passes_the_login_on` | The router passes the login on. |
 | `test_other_roles_get_the_answer_they_got_before` | Other roles get the answer they got before. |
-| `test_the_people_on_the_request_are_answered_without_the_login_being_checked` | The people on the request are answered without the login being checked. |
-| `test_text_the_caller_sends_needs_neither_the_database_nor_the_login` | Text the caller sends needs neither the database nor the login. |
+| `test_the_people_on_the_request_are_answered_with_optional_cache_verification` | The people on the request are answered with optional cache verification. |
+| `test_direct_request_text_needs_no_database_lookup` | Direct request text needs no database lookup. |
 | `test_a_database_that_is_down_is_reported_without_checking_the_login` | A database that is down is reported without checking the login. |
 | `test_a_call_with_no_login_is_unchanged` | How every call arrives until the API Gateway template passes the login on. |
 | `test_a_role_written_into_the_request_opens_nothing` | A role counts only inside a login that passes the check. |
@@ -673,8 +705,35 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_a_broken_login_check_cannot_break_the_endpoint` | A broken login check cannot break the endpoint. |
 | `test_the_login_check_does_not_load_the_search` | The search's word lists take over a second to load. |
 | `test_the_log_names_the_role_and_nobody` | The log names the role and nobody. |
+| `test_cache_identity_accepts_verified_caller` | Cache identity accepts verified caller. |
+| `test_cache_identity_rejects_missing_subject` | Cache identity rejects missing subject. |
+| `test_cache_identity_rejects_expired_token` | Cache identity rejects expired token. |
+| `test_cache_identity_separates_verified_callers` | Cache identity separates verified callers. |
+| `test_initial_answer_cache_reuses_answer` | Initial answer cache reuses answer. |
+| `test_initial_answer_cache_isolates_callers` | Initial answer cache isolates callers. |
+| `test_initial_answer_cache_bypasses_follow_up` | Initial answer cache bypasses follow up. |
+| `test_initial_answer_cache_invalidates_changed_input` | Initial answer cache invalidates changed input. |
+| `test_initial_answer_cache_does_not_store_failures` | Initial answer cache does not store failures. |
+| `test_initial_answer_cache_bypasses_missing_login` | Initial answer cache bypasses missing login. |
+| `test_initial_answer_cache_fetches_cold_signing_keys` | Initial answer cache fetches cold signing keys. |
+| `test_initial_answer_cache_does_not_store_empty_answer` | Initial answer cache does not store empty answer. |
+| `test_initial_answer_cache_bypasses_missing_request_id` | Initial answer cache bypasses missing request id. |
+| `test_initial_answer_cache_expires` | Initial answer cache expires. |
+| `test_initial_answer_cache_preserves_request_lookup` | Initial answer cache preserves request lookup. |
+| `test_initial_answer_cache_lookup_failure_is_nonfatal` | Initial answer cache lookup failure is nonfatal. |
+| `test_initial_answer_cache_write_failure_is_nonfatal` | Initial answer cache write failure is nonfatal. |
+| `test_cache_identity_rejects_missing_token` | Cache identity rejects missing token. |
+| `test_cache_identity_rejects_invalid_token` | Cache identity rejects invalid token. |
+| `test_cache_identity_ignores_untrusted_body` | Cache identity ignores untrusted body. |
+| `test_cache_identity_bypasses_when_verifier_unavailable` | Cache identity bypasses when verifier unavailable. |
+| `test_initial_answer_cache_bypasses_session_memory` | Initial answer cache bypasses session memory. |
+| `test_initial_answer_cache_reuses_direct_request` | Initial answer cache reuses direct request. |
+| `test_initial_answer_cache_does_not_store_busy_response` | Initial answer cache does not store busy response. |
+| `test_initial_answer_cache_bypasses_unavailable_signing_keys` | Initial answer cache bypasses unavailable signing keys. |
+| `test_initial_answer_cache_respects_key_fetch_retry_cooldown` | Initial answer cache respects key fetch retry cooldown. |
+| `test_initial_answer_cache_uses_normalized_history` | Initial answer cache uses normalized history. |
 
-> 20 test functions expand to 32 cases through parametrisation.
+> 47 test functions expand to 59 cases through parametrisation.
 
 ### `test_grounded_orgs.py`
 

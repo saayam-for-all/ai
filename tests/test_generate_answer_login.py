@@ -215,18 +215,18 @@ def test_other_roles_get_the_answer_they_got_before(login, pool, database, model
 
 
 @pytest.mark.parametrize("person", [OWNER, BENEFICIARY])
-def test_the_people_on_the_request_are_answered_without_the_login_being_checked(
+def test_the_people_on_the_request_are_answered_with_optional_cache_verification(
         login, pool, database, model, person):
     assert _ask(login(["Beneficiaries"]), user_id=person)["statusCode"] == 200
     assert database.reads == ["owner"]
-    assert pool.fetches == 0
+    assert pool.fetches == 1
 
 
-def test_text_the_caller_sends_needs_neither_the_database_nor_the_login(login, pool, database, model):
+def test_direct_request_text_needs_no_database_lookup(login, pool, database, model):
     response = _ask(login(), subject="Need a plumber", description="A leaking pipe.")
 
     assert response["body"]["source"] == "request"
-    assert database.reads == [] and pool.fetches == 0
+    assert database.reads == [] and pool.fetches == 1
 
 
 def test_a_database_that_is_down_is_reported_without_checking_the_login(login, pool, database, model):
@@ -328,3 +328,429 @@ def test_the_log_names_the_role_and_nobody(login, pool, database, model, capsys)
     assert "TokenError: expired" in logged
     for private in (good, bad, good.split(".")[1], "me@example.org", REQ_ID, SOMEONE_ELSE, OWNER, DESCRIPTION):
         assert private not in logged
+
+
+# Initial answer cache identity tests (#277)
+
+
+def test_cache_identity_accepts_verified_caller(login, pool):
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    token = login(sub="user-123")
+    event = {"headers": {"Authorization": f"Bearer {token}"}}
+
+    assert LF._verified_answer_cache_identity(event) == (f"{ISSUER}:user-123")
+
+
+def test_cache_identity_rejects_missing_subject(login, pool):
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    token = login()
+    event = {"headers": {"Authorization": token}}
+
+    assert LF._verified_answer_cache_identity(event) is None
+
+
+def test_cache_identity_rejects_expired_token(login, pool):
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    token = login(
+        sub="user-123",
+        exp=time.time() - 300,
+    )
+
+    event = {"headers": {"Authorization": token}}
+
+    assert LF._verified_answer_cache_identity(event) is None
+
+
+def test_cache_identity_separates_verified_callers(login, pool):
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    first = {"headers": {"Authorization": login(sub="user-123")}}
+
+    second = {"headers": {"Authorization": login(sub="user-456")}}
+
+    assert LF._verified_answer_cache_identity(first) != (
+        LF._verified_answer_cache_identity(second)
+    )
+
+
+@pytest.fixture
+def answer_cache_ready(login, pool, monkeypatch):
+    from utils.answer_cache import AnswerCache
+
+    cache = AnswerCache()
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", cache)
+
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    return cache
+
+
+def test_initial_answer_cache_reuses_answer(login, answer_cache_ready, database, model):
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first["body"] == second["body"]
+    assert model.call_count == 1
+    assert database.reads == ["owner", "owner"]
+
+
+def test_initial_answer_cache_isolates_callers(
+    login, answer_cache_ready, database, model
+):
+    model.side_effect = ["Answer one", "Answer two"]
+
+    first = _ask(login(sub="user-123"), user_id=OWNER)
+    second = _ask(login(sub="user-456"), user_id=OWNER)
+
+    assert first["body"]["answer"] == "Answer one"
+    assert second["body"]["answer"] == "Answer two"
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_bypasses_follow_up(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    _ask(token, user_id=OWNER)
+
+    response = _ask(
+        token,
+        user_id=OWNER,
+        history=FOLLOW_UP,
+    )
+
+    assert response["statusCode"] == 200
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_invalidates_changed_input(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    _ask(token, user_id=OWNER, location="Michigan")
+    _ask(token, user_id=OWNER, location="California")
+
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_does_not_store_failures(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    model.side_effect = [
+        RuntimeError("Provider unavailable"),
+        "Recovered answer",
+    ]
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+    third = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 502
+    assert second["statusCode"] == 200
+    assert third["statusCode"] == 200
+    assert third["body"]["answer"] == "Recovered answer"
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_bypasses_missing_login(
+    answer_cache_ready, database, model
+):
+    _ask(user_id=OWNER)
+    _ask(user_id=OWNER)
+
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_fetches_cold_signing_keys(
+    login, pool, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", AnswerCache())
+
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first["body"] == second["body"]
+    assert model.call_count == 1
+    assert pool.fetches == 1
+
+
+def test_initial_answer_cache_does_not_store_empty_answer(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+    model.side_effect = ["", "Valid answer"]
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+    third = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 502
+    assert second["statusCode"] == 200
+    assert third["body"]["answer"] == "Valid answer"
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_bypasses_missing_request_id(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    for _ in range(2):
+        response = _ask(
+            token,
+            req_id=None,
+            subject="Need help",
+            description="Need housing assistance",
+        )
+        assert response["statusCode"] == 200
+
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_expires(
+    login, answer_cache_ready, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    clock = [0.0]
+
+    monkeypatch.setattr(
+        LF,
+        "_INITIAL_ANSWER_CACHE",
+        AnswerCache(
+            ttl_seconds=10,
+            clock=lambda: clock[0],
+        ),
+    )
+
+    token = login(sub="user-123")
+
+    _ask(token, user_id=OWNER)
+
+    clock[0] = 9
+    _ask(token, user_id=OWNER)
+
+    assert model.call_count == 1
+
+    clock[0] = 10
+    _ask(token, user_id=OWNER)
+
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_preserves_request_lookup(
+    login, answer_cache_ready, database, model
+):
+    token = login(
+        groups=["Beneficiaries"],
+        sub="user-123",
+    )
+
+    first = _ask(token, user_id=OWNER)
+    assert first["statusCode"] == 200
+
+    second = _ask(token, user_id=SOMEONE_ELSE)
+
+    assert second["statusCode"] == 404
+    assert model.call_count == 1
+
+
+def test_initial_answer_cache_lookup_failure_is_nonfatal(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    with mock.patch.object(
+        answer_cache_ready,
+        "get",
+        side_effect=RuntimeError("Cache unavailable"),
+    ):
+        response = _ask(token, user_id=OWNER)
+
+    assert response["statusCode"] == 200
+    assert model.call_count == 1
+
+
+def test_initial_answer_cache_write_failure_is_nonfatal(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    with mock.patch.object(
+        answer_cache_ready,
+        "put",
+        side_effect=RuntimeError("Cache unavailable"),
+    ):
+        response = _ask(token, user_id=OWNER)
+
+    assert response["statusCode"] == 200
+    assert model.call_count == 1
+
+
+def test_cache_identity_rejects_missing_token():
+    assert LF._verified_answer_cache_identity({}) is None
+
+
+def test_cache_identity_rejects_invalid_token(login, pool):
+    LF._sign_in_verifier().verify(login(sub="warmup-user"))
+
+    event = {"headers": {"Authorization": "invalid-token"}}
+
+    assert LF._verified_answer_cache_identity(event) is None
+
+
+def test_cache_identity_ignores_untrusted_body():
+    event = {
+        "body": {
+            "user_id": "user-123",
+            "sub": "user-123",
+            "iss": ISSUER,
+        }
+    }
+
+    assert LF._verified_answer_cache_identity(event) is None
+
+
+def test_cache_identity_bypasses_when_verifier_unavailable(login, monkeypatch):
+    monkeypatch.setattr(LF, "_sign_in_verifier", lambda: None)
+
+    event = {"headers": {"Authorization": login(sub="user-123")}}
+
+    assert LF._verified_answer_cache_identity(event) is None
+
+
+def test_initial_answer_cache_bypasses_session_memory(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    with mock.patch.object(
+        LF,
+        "_local_session_memory",
+        return_value="Previous conversation summary",
+    ):
+        first = _ask(token, user_id=OWNER)
+        second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert model.call_count == 2
+
+
+def test_initial_answer_cache_reuses_direct_request(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    inputs = {
+        "subject": "Need housing assistance",
+        "description": "Looking for affordable housing",
+    }
+
+    first = _ask(token, user_id=OWNER, **inputs)
+    second = _ask(token, user_id=OWNER, **inputs)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first["body"] == second["body"]
+    assert first["body"]["source"] == "request"
+    assert model.call_count == 1
+    assert database.reads == []
+
+
+def test_initial_answer_cache_does_not_store_busy_response(
+    login, answer_cache_ready, database, model
+):
+    from utils.model_fallback import ModelChainBusy
+
+    token = login(sub="user-123")
+
+    model.side_effect = [
+        ModelChainBusy(
+            "model is busy",
+            retry_after_seconds=30,
+        ),
+        "Recovered answer",
+    ]
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+    third = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 503
+    assert first["body"]["code"] == "AI_BUSY"
+
+    assert second["statusCode"] == 200
+    assert third["statusCode"] == 200
+    assert third["body"]["answer"] == "Recovered answer"
+
+    assert model.call_count == 2
+
+def test_initial_answer_cache_bypasses_unavailable_signing_keys(
+    login, pool, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", AnswerCache())
+    pool.down = True
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert model.call_count == 1
+    assert pool.fetches == 1
+
+
+def test_initial_answer_cache_respects_key_fetch_retry_cooldown(
+    login, pool, database, model, monkeypatch
+):
+    from utils.answer_cache import AnswerCache
+
+    monkeypatch.setattr(LF, "_INITIAL_ANSWER_CACHE", AnswerCache())
+    pool.down = True
+    token = login(sub="user-123")
+
+    first = _ask(token, user_id=OWNER)
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert model.call_count == 2
+    assert pool.fetches == 1
+
+
+def test_initial_answer_cache_uses_normalized_history(
+    login, answer_cache_ready, database, model
+):
+    token = login(sub="user-123")
+
+    first = _ask(
+        token,
+        user_id=OWNER,
+        conversation_history="invalid history",
+    )
+    second = _ask(token, user_id=OWNER)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first["body"] == second["body"]
+    assert model.call_count == 1
+    assert model.call_args.kwargs["conversation_history"] is None
