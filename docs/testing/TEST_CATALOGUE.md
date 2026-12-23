@@ -50,6 +50,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
+| [`tests/test_induced_failure_drills.py`](../../tests/test_induced_failure_drills.py) | Unit | #195 | `provider outages across the four GenAI handlers` | 32 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
 | [`tests/test_memory_controls.py`](../../tests/test_memory_controls.py) | Integration | #197 | `local_memory_controls_handler` | 5 |
@@ -88,7 +89,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1927** |
+| | | | **Total** | **1959** |
 
 ## Every test
 
@@ -789,6 +790,19 @@ Cross-service blast radius at import time - issue #171.
 | `test_the_module_imports_without_any_api_key_configured` | No key is present in CI, and import must not depend on one. |
 
 > 3 test functions expand to 4 cases through parametrisation.
+
+### `test_induced_failure_drills.py`
+
+*Unit · issue #195 · 32 tests*
+
+Drill complete provider failure at the four GenAI Lambda entry points.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_total_provider_failure_returns_service_error` | Provider outages must be distinguishable from successful responses. |
+| `test_total_provider_failure_logs_each_model` | A provider warning identifies each model and its failure class. |
+
+> 2 test functions expand to 32 cases through parametrisation.
 
 ### `test_lambda_session_memory.py`
 
