@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import logging
 import time
+from utils.answer_cache import AnswerCache, build_answer_cache_key
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
@@ -107,6 +108,43 @@ def _verified_staff_role(event):
         return role if role in STEWARD_AND_ABOVE else None
     except Exception as e:
         print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
+
+
+_INITIAL_ANSWER_CACHE = AnswerCache()
+
+
+def _verified_answer_cache_identity(event):
+    """Return a verified caller identity for cache isolation.
+
+    If identity cannot be verified, bypass caching without
+    changing the endpoint's existing authentication behavior.
+    """
+    try:
+        from services.cognito_token import bearer_token
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            return None
+
+        claims = verifier.verify(token)
+
+        subject = claims.get("sub")
+        issuer = claims.get("iss")
+
+        if not isinstance(subject, str) or not subject.strip():
+            return None
+
+        if not isinstance(issuer, str) or not issuer.strip():
+            return None
+
+        return f"{issuer}:{subject}"
+
+    except Exception:
         return None
 
 
@@ -910,7 +948,52 @@ def generate_answer_handler(event, context):
             if memory_context:
                 answer_kwargs["memory_context"] = memory_context
 
-            answer = generate_ai_answer(**answer_kwargs)
+            cache_key = None
+
+            answer = None
+            cache_hit = False
+
+            # Cache only initial, non-degraded answers with no
+            # conversation history or session memory.
+            if (
+                req_id
+                and not conversation_history
+                and not memory_context
+                and not degraded_from
+            ):
+                caller_identity = _verified_answer_cache_identity(event)
+
+                if caller_identity:
+                    try:
+                        cache_key = build_answer_cache_key(
+                            request_id=str(req_id),
+                            caller_identity=caller_identity,
+                            category=category,
+                            subject=subject,
+                            description=description,
+                            location=location,
+                            gender=body.get("gender"),
+                            age=body.get("age"),
+                        )
+
+                        answer = _INITIAL_ANSWER_CACHE.get(cache_key)
+                        cache_hit = answer is not None
+                        logger.info(
+                            "initial_answer_cache status=%s",
+                            "hit" if cache_hit else "miss",
+                        )
+
+                    except Exception as e:
+                        cache_key = None
+                        print(
+                            "WARN: initial answer cache lookup failed: "
+                            f"{type(e).__name__}"
+                        )
+            if cache_key is None:
+                logger.info("initial_answer_cache status=bypass")
+
+            if answer is None:
+                answer = generate_ai_answer(**answer_kwargs)
         except ModelChainBusy as e:
             # Every model is rate limited or timed out (#277). The chat shows
             # "busy, try again" instead of an empty reply.
@@ -933,6 +1016,12 @@ def generate_answer_handler(event, context):
                 502,
                 {"error": "Answer generation returned no content", "code": "ANSWER_EMPTY"},
             )
+
+        if cache_key is not None and not cache_hit:
+            try:
+                _INITIAL_ANSWER_CACHE.put(cache_key, answer)
+            except Exception as e:
+                print(f"WARN: initial answer cache write failed: {type(e).__name__}")
 
         # source tells the caller whether the text came from the request row or
         # from the payload, which is what makes a degraded run legible.
