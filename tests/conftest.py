@@ -36,9 +36,11 @@ class _KeylessSSM:
 
 def _clear_client_caches():
     _client_module._fetch_keys.cache_clear()
+    _client_module._fetch_nvidia_key.cache_clear()
     _client_module._create_chat_model_cached.cache_clear()
     _client_module._build_groq_client.cache_clear()
     _client_module._build_gemini_client.cache_clear()
+    _client_module._build_nvidia_client.cache_clear()
     _client_module._last_failure_at = None
 
 

@@ -98,19 +98,10 @@ class OrganizationSearchBusy(OrganizationSearchError):
 # 2. Model Configuration
 # -----------------------------
 def _get_search_orgs_targets():
-    """Return the model order for More Organizations."""
-    return (
-        ModelTarget(
-            provider="groq",
-            model="openai/gpt-oss-120b",
-            reasoning_effort="low",
-        ),
-        ModelTarget(
-            provider="groq",
-            model="openai/gpt-oss-20b",
-            reasoning_effort="low",
-        ),
-    )
+    """Return the model order for More Organizations from model_routing.json."""
+    from utils.model_fallback import get_service_chain
+
+    return get_service_chain("search_orgs")
 
 
 def _load_model(target: ModelTarget):

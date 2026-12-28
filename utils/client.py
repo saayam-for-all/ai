@@ -47,8 +47,13 @@ def __getattr__(name: str):
 # sets GROQ_PARAM_NAME to its own test-only key and GEMINI_PARAM_NAME to an
 # empty string, so it runs Groq-only and never asks for a key its role cannot
 # read (#252). An empty name skips that provider.
+# NVIDIA_PARAM_NAME defaults to empty so dev never asks Parameter Store for it;
+# the test function sets it when MODEL_ROUTING_PATH points at the NVIDIA chain
+# (#277).
 GROQ_PARAM = "/dev/saayam/GenAI/groq/key"
 GEMINI_PARAM = "/dev/saayam/GenAI/gemini/key"
+NVIDIA_PARAM = ""
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 # Legacy defaults for get_groq_llm() / get_gemini_llm().
 GROQ_MODEL = "openai/gpt-oss-20b"
@@ -58,15 +63,15 @@ GEMINI_MODEL = "gemini-2.5-flash"
 GEMINI_TEMPERATURE = 0.3
 
 # Per-call limits for LangChain models and the raw SDK clients (#263).
-# API Gateway's integration timeout is 29 s. model_routing.json has four
-# targets (3 Groq + 1 Gemini). With max_retries=0, each target makes one
-# attempt. Timed-out calls also burn ~0.6–1.2 s of connection/client
-# overhead beyond the configured limit, so 4 × 5 s ≈ 20 s of wait plus
-# ~5 s of overhead ≈ 25 s wall — under the gateway limit, leaving a few
-# seconds for SSM, DB, and response building. The same limits apply to
-# the raw Groq / Gemini clients used by Predict Category and volunteer
-# skills, so a 429 retry-after or hung provider cannot burn past the
-# caller's budget (Groq's SDK default was 2 retries and a 60 s timeout).
+# API Gateway's integration timeout is 29 s. The shared chain is two Groq
+# models (or two NVIDIA models when MODEL_ROUTING_PATH selects that file).
+# With max_retries=0, each target makes one attempt. Timed-out calls also
+# burn ~0.6–1.2 s of connection/client overhead beyond the configured limit,
+# so 2 × 5 s ≈ 10 s of wait plus overhead stays under the gateway limit,
+# leaving time for SSM, DB, and response building. The same limits apply to
+# the raw Groq / Gemini / NVIDIA clients used by Predict Category and
+# volunteer skills, so a 429 retry-after or hung provider cannot burn past
+# the caller's budget (Groq's SDK default was 2 retries and a 60 s timeout).
 DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS = 5.0
 DEFAULT_MODEL_MAX_RETRIES = 0
 
@@ -152,13 +157,18 @@ def _fetch_keys() -> tuple[str | None, str | None]:
     return keys
 
 
-def _with_local_keys(groq_key, gemini_key) -> tuple[str | None, str | None]:
-    """Off Lambda, SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from the environment."""
-    if (
+def _local_model_keys_enabled() -> bool:
+    """True off Lambda when SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from env."""
+    return (
         os.getenv("SAAYAM_LOCAL_MODEL_KEYS") == "1"
         and not os.getenv("AWS_LAMBDA_FUNCTION_NAME")
         and not os.getenv("AWS_EXECUTION_ENV")
-    ):
+    )
+
+
+def _with_local_keys(groq_key, gemini_key) -> tuple[str | None, str | None]:
+    """Off Lambda, SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from the environment."""
+    if _local_model_keys_enabled():
         groq_key = groq_key or os.getenv("GROQ_API_KEY")
         gemini_key = gemini_key or os.getenv("GEMINI_API_KEY")
     return groq_key, gemini_key
@@ -190,6 +200,56 @@ def _load_ssm_keys() -> tuple[str | None, str | None]:
     _last_failure_at = time.monotonic()
     _print_key_status(None, None)
     return None, None
+
+
+def _nvidia_param_name() -> str:
+    """SSM name for the NVIDIA key; empty means skip Parameter Store (#277)."""
+    return os.environ.get("NVIDIA_PARAM_NAME", NVIDIA_PARAM)
+
+
+@lru_cache(maxsize=1)
+def _fetch_nvidia_key() -> str | None:
+    """Read the NVIDIA key from SSM when a parameter name is configured."""
+    name = _nvidia_param_name()
+    if not name:
+        return None
+    ssm = boto3.client("ssm", config=_SSM_CONFIG)
+    try:
+        params = _get_parameters(ssm, [name])
+    except ClientError as e:
+        if _is_access_denied(e):
+            logger.warning(
+                "INIT: Access denied to SSM parameter, continuing without it: %s",
+                name,
+            )
+            return None
+        raise
+    if name not in params:
+        logger.warning(
+            "INIT: Parameter not found in SSM, continuing without it: %s", name
+        )
+        return None
+    key = params[name]
+    print(f"INIT LOG: NVIDIA Key Found: {bool(key)}")
+    return key
+
+
+def _load_nvidia_key() -> str | None:
+    """Return the NVIDIA API key, or None when unset or SSM is failing."""
+    try:
+        key = _fetch_nvidia_key()
+    except (BotoCoreError, ClientError) as e:
+        logger.error("INIT: Failed to fetch NVIDIA key from Parameter Store: %s", str(e))
+        key = None
+    except Exception as e:
+        logger.exception(
+            "INIT: Unexpected error fetching NVIDIA key from Parameter Store: %s",
+            str(e),
+        )
+        key = None
+    if _local_model_keys_enabled():
+        key = key or os.getenv("NVIDIA_API_KEY")
+    return key
 
 
 # --- Groq rate-limit headers (#277) -----------------------------------------
@@ -244,6 +304,7 @@ def _record_groq_rate_limit(response) -> None:
 
 
 _groq_http_client = None
+_nvidia_http_client = None
 
 
 def groq_http_client():
@@ -264,6 +325,16 @@ def groq_http_client():
     return _groq_http_client
 
 
+def nvidia_http_client():
+    """httpx client for NVIDIA calls: SDK defaults, no Groq rate-limit hook."""
+    global _nvidia_http_client
+    if _nvidia_http_client is None:
+        from groq import DefaultHttpxClient
+
+        _nvidia_http_client = DefaultHttpxClient()
+    return _nvidia_http_client
+
+
 @lru_cache(maxsize=32)
 def _create_chat_model_cached(
     provider: str,
@@ -273,18 +344,23 @@ def _create_chat_model_cached(
     api_key: str,
     timeout: float,
     max_retries: int,
+    base_url: str | None = None,
 ):
     """Build one LangChain client. Cache key includes api_key, timeout, retries."""
-    if provider == "groq":
+    if provider in ("groq", "nvidia"):
         kwargs = {
             "api_key": api_key,
             "model": model_name,
             "temperature": temperature,
             "request_timeout": timeout,
             "max_retries": max_retries,
-            "http_client": groq_http_client(),
+            "http_client": (
+                groq_http_client() if provider == "groq" else nvidia_http_client()
+            ),
         }
-        if reasoning_effort:
+        if base_url:
+            kwargs["base_url"] = base_url
+        if provider == "groq" and reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
         return _THIS_MODULE.ChatGroq(**kwargs)
 
@@ -317,13 +393,22 @@ def create_chat_model(
     groq_key, gemini_key = _load_keys()
     if target.provider == "groq":
         api_key = groq_key
+        base_url = None
     elif target.provider == "gemini":
         api_key = gemini_key
+        base_url = None
+    elif target.provider == "nvidia":
+        api_key = _load_nvidia_key()
+        base_url = NVIDIA_BASE_URL
     else:
         raise ValueError(f"Unsupported model provider: {target.provider}")
 
     if not api_key:
-        provider_name = "Groq" if target.provider == "groq" else "Gemini"
+        provider_name = {
+            "groq": "Groq",
+            "gemini": "Gemini",
+            "nvidia": "NVIDIA",
+        }.get(target.provider, target.provider)
         # A ValueError subclass, so existing callers still catch it. The busy
         # check (#277) skips it: a missing key isn't the same as a busy model.
         raise ModelNotConfiguredError(f"{provider_name} API key is not configured")
@@ -336,6 +421,7 @@ def create_chat_model(
         api_key,
         timeout,
         max_retries,
+        base_url,
     )
 
 
@@ -364,6 +450,20 @@ def _build_gemini_client(api_key: str):
     return client
 
 
+@lru_cache(maxsize=4)
+def _build_nvidia_client(api_key: str):
+    """Raw OpenAI-compatible client aimed at NVIDIA's developer API (#277)."""
+    client = _THIS_MODULE.Groq(
+        api_key=api_key,
+        base_url=NVIDIA_BASE_URL,
+        timeout=DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
+        max_retries=DEFAULT_MODEL_MAX_RETRIES,
+        http_client=nvidia_http_client(),
+    )
+    print("INIT LOG: NVIDIA raw client initialized.")
+    return client
+
+
 def get_groq_client():
     """Raw Groq SDK client, or None if unavailable."""
     groq_key, _ = _load_keys()
@@ -385,6 +485,18 @@ def get_gemini_client():
         return _build_gemini_client(gemini_key)
     except Exception as e:
         print(f"INIT ERROR: Gemini client initialization failed: {str(e)}")
+        return None
+
+
+def get_nvidia_client():
+    """Raw Groq SDK client pointed at NVIDIA, or None if unavailable."""
+    api_key = _load_nvidia_key()
+    if not api_key:
+        return None
+    try:
+        return _build_nvidia_client(api_key)
+    except Exception as e:
+        print(f"INIT ERROR: NVIDIA client initialization failed: {str(e)}")
         return None
 
 
@@ -423,3 +535,8 @@ def get_gemini_llm():
 def has_groq() -> bool:
     """True when a Groq key is configured."""
     return bool(_load_keys()[0])
+
+
+def has_nvidia() -> bool:
+    """True when an NVIDIA key is configured."""
+    return bool(_load_nvidia_key())

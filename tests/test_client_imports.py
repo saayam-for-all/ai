@@ -18,9 +18,9 @@ import importlib
 
 REQUIRED_CLIENT_EXPORTS = [
     "GROQ_MODEL", "GROQ_TEMPERATURE", "GEMINI_MODEL", "GEMINI_TEMPERATURE",
-    "get_groq_client", "get_gemini_client",  # raw SDK clients (classification_service)
-    "get_groq_llm", "get_gemini_llm",        # LangChain models (subject, org search)
-    "has_groq", "create_chat_model",
+    "get_groq_client", "get_gemini_client", "get_nvidia_client",
+    "get_groq_llm", "get_gemini_llm",
+    "has_groq", "has_nvidia", "create_chat_model",
 ]
 
 # Removed in #237: these were bound at import time, which meant fetching keys
