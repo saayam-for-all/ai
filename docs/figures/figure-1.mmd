@@ -1,0 +1,20 @@
+flowchart TB
+  web["Web client"] --> apigw["AWS API Gateway"]
+  agg["Data team's org aggregator<br/>(data team Lambda)"] -- "direct Lambda invocation,<br/>bypasses API Gateway" --> so
+  subgraph pkg["One code package, five Lambda functions"]
+    subgraph llm["Four LLM services"]
+      pc["Predict Category"]
+      gs["Generate Subject"]
+      ga["Generate Answer"]
+      so["Search Orgs"]
+    end
+    em["Emergency Contacts<br/>(no LLM)"]
+  end
+  apigw --> pkg
+  llm -- primary --> groq["Groq<br/>gpt-oss-20b / 120b / safeguard-20b"]
+  llm -. fallback .-> gemini["Google Gemini<br/>gemini-2.5-flash"]
+  llm -. "cold start: API keys, DB config" .-> ssm["AWS Parameter Store"]
+  ga -- "only when subject and<br/>description not sent" --> pg[("Postgres request store<br/>(database team)")]
+  em -. "cold start; bundled<br/>copy if S3 fails" .-> s3["S3<br/>(emergency dataset)"]
+  em --> nom["Nominatim / OpenStreetMap"]
+  em --> ipinfo["ipinfo.io"]
