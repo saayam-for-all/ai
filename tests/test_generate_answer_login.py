@@ -835,7 +835,7 @@ def test_org_cache_isolates_verified_callers(
     assert org_search_model.call_count == 2
 
 
-def test_org_cache_bypasses_invalid_token(
+def test_org_cache_uses_shared_scope_for_invalid_token(
     login, pool, org_cache_ready, org_search_model
 ):
     valid_token = login(sub="org-user-1")
@@ -846,7 +846,8 @@ def test_org_cache_bypasses_invalid_token(
 
     assert first["statusCode"] == 200
     assert second["statusCode"] == 200
-    assert org_search_model.call_count == 3
+    assert first == second
+    assert org_search_model.call_count == 2
 
 
 def test_org_cache_does_not_trust_body_identity(
@@ -861,10 +862,11 @@ def test_org_cache_does_not_trust_body_identity(
 
     assert first["statusCode"] == 200
     assert second["statusCode"] == 200
-    assert org_search_model.call_count == 3
+    assert first == second
+    assert org_search_model.call_count == 2
 
 
-def test_org_cache_bypasses_signing_key_outage(
+def test_org_cache_uses_shared_scope_during_signing_key_outage(
     login, pool, org_cache_ready, org_search_model
 ):
     pool.down = True
@@ -875,7 +877,8 @@ def test_org_cache_bypasses_signing_key_outage(
 
     assert first["statusCode"] == 200
     assert second["statusCode"] == 200
-    assert org_search_model.call_count == 2
+    assert first == second
+    assert org_search_model.call_count == 1
     assert pool.fetches == 1
 
 
@@ -886,9 +889,16 @@ def test_org_cache_logs_do_not_expose_private_inputs(
     description = "Private medical and financial information"
     token = login(sub=caller)
 
-    with caplog.at_level("INFO"):
-        _ask_orgs(token, description=description)
-        _ask_orgs(token, description=description)
+    _ask_orgs(token, description=description)
+    _ask_orgs(token, description=description)
+    _ask_orgs(description=description)
+    _ask_orgs(description=description)
+
+    with mock.patch.object(
+        LF._ORG_SEARCH_CACHE,
+        "get",
+        side_effect=RuntimeError(description),
+    ):
         _ask_orgs(description=description)
 
     messages = [
@@ -899,7 +909,9 @@ def test_org_cache_logs_do_not_expose_private_inputs(
 
     assert "org_search_cache status=miss" in messages
     assert "org_search_cache status=hit" in messages
-    assert "org_search_cache status=bypass" in messages
+    assert "org_search_cache status=bypass reason=cache_error" in messages
+    assert messages.count("org_search_cache status=hit") == 2
+    assert messages.count("org_search_cache status=miss") == 2
 
     logs = "\n".join(messages)
 

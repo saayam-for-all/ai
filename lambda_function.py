@@ -17,6 +17,7 @@ from utils.model_fallback import (
 )
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 # -------------------------------------------------------------
 # Common Utility Helpers
@@ -541,31 +542,28 @@ def search_orgs_handler(event, context):
             location = "United States"
             print("No location provided, defaulting to United States")
 
-        # Cache only when caller identity can be verified (#277).
-        # Direct aggregator calls without identity retain their existing path.
+        # Share identical searches for direct aggregator calls (#277).
+        # Verified callers retain their own cache scope.
         cache_key = None
 
         try:
-            caller_identity = _verified_answer_cache_identity(event)
+            caller_identity = _verified_answer_cache_identity(event) or "shared"
 
-            if caller_identity is not None:
-                cache_key = build_org_search_cache_key(
-                    caller_scope=caller_identity,
-                    subject=subject,
-                    description=description,
-                    location=location,
-                    category=category,
-                )
+            cache_key = build_org_search_cache_key(
+                caller_scope=caller_identity,
+                subject=subject,
+                description=description,
+                location=location,
+                category=category,
+            )
 
-                cached_result = _ORG_SEARCH_CACHE.get(cache_key)
+            cached_result = _ORG_SEARCH_CACHE.get(cache_key)
 
-                if cached_result is not None:
-                    logger.info("org_search_cache status=hit")
-                    return _response(200, cached_result)
+            if cached_result is not None:
+                logger.info("org_search_cache status=hit")
+                return _response(200, cached_result)
 
-                logger.info("org_search_cache status=miss")
-            else:
-                logger.info("org_search_cache status=bypass")
+            logger.info("org_search_cache status=miss")
 
         except Exception:
             cache_key = None

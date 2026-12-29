@@ -339,3 +339,19 @@ def test_unified_router_reaches_search_orgs():
 
     assert res["statusCode"] == 200
     assert res["body"]["organizations"]
+
+
+def test_repeated_aggregator_search_invokes_model_once():
+    """Repeated aggregator requests reuse the result without authentication."""
+    invoke, prompt = _two_targets(first="ok", second="ok")
+
+    with invoke as invoked, prompt:
+        first = LF.search_orgs_handler(dict(PAYLOAD), None)
+        second = LF.search_orgs_handler(dict(PAYLOAD), None)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert first == second
+    assert isinstance(second["body"], dict)
+    assert second["body"]["organizations"]
+    assert invoked.call_count == 1

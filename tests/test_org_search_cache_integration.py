@@ -103,7 +103,7 @@ def test_changed_inputs_bypass_existing_entry(
 
 
 @pytest.mark.parametrize("direct", [True, False])
-def test_unverified_requests_bypass_cache(payload, result, direct):
+def test_unverified_requests_use_shared_cache(payload, result, direct):
     request = payload if direct else event(payload)
 
     with mock.patch.object(
@@ -116,7 +116,8 @@ def test_unverified_requests_bypass_cache(payload, result, direct):
 
     assert first["statusCode"] == 200
     assert first == second
-    assert found.call_count == 2
+    assert first["body"] == result
+    assert found.call_count == 1
 
 
 def test_unverified_caller_cannot_reuse_verified_entry(payload, result):

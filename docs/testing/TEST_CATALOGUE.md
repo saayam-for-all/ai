@@ -64,7 +64,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_cache.py`](../../tests/test_org_search_cache.py) | - | #277 | `utils/org_search_cache.py` | 53 |
 | [`tests/test_org_search_cache_integration.py`](../../tests/test_org_search_cache_integration.py) | - | #277 | `search_orgs_handler caching` | 16 |
-| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
+| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
@@ -92,7 +92,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **2104** |
+| | | | **Total** | **2105** |
 
 ## Every test
 
@@ -737,9 +737,9 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_initial_answer_cache_uses_normalized_history` | Initial answer cache uses normalized history. |
 | `test_org_cache_accepts_verified_token` | Org cache accepts verified token. |
 | `test_org_cache_isolates_verified_callers` | Org cache isolates verified callers. |
-| `test_org_cache_bypasses_invalid_token` | Org cache bypasses invalid token. |
+| `test_org_cache_uses_shared_scope_for_invalid_token` | Org cache uses shared scope for invalid token. |
 | `test_org_cache_does_not_trust_body_identity` | Org cache does not trust body identity. |
-| `test_org_cache_bypasses_signing_key_outage` | Org cache bypasses signing key outage. |
+| `test_org_cache_uses_shared_scope_during_signing_key_outage` | Org cache uses shared scope during signing key outage. |
 | `test_org_cache_logs_do_not_expose_private_inputs` | Org cache logs do not expose private inputs. |
 
 > 53 test functions expand to 65 cases through parametrisation.
@@ -1224,7 +1224,7 @@ Handler integration tests for More Organizations caching (#277).
 | `test_repeated_verified_search_uses_cache` | Repeated verified search uses cache. |
 | `test_different_callers_do_not_share_cache` | Different callers do not share cache. |
 | `test_changed_inputs_bypass_existing_entry` | Changed inputs bypass existing entry. |
-| `test_unverified_requests_bypass_cache` | Unverified requests bypass cache. |
+| `test_unverified_requests_use_shared_cache` | Unverified requests use shared cache. |
 | `test_unverified_caller_cannot_reuse_verified_entry` | Unverified caller cannot reuse verified entry. |
 | `test_busy_response_is_not_cached` | Busy response is not cached. |
 | `test_provider_failure_is_not_cached` | Provider failure is not cached. |
@@ -1238,7 +1238,7 @@ Handler integration tests for More Organizations caching (#277).
 
 ### `test_org_search_contract.py`
 
-*Contract · issue #170 · 24 tests*
+*Contract · issue #170 · 25 tests*
 
 Tests for More Organizations / the Organizations tab - issue #170.
 
@@ -1268,6 +1268,7 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_missing_location_defaults_and_missing_subject_is_tolerated` | Missing location defaults and missing subject is tolerated. |
 | `test_category_is_passed_through_to_the_search` | Category is passed through to the search. |
 | `test_unified_router_reaches_search_orgs` | Unified router reaches search orgs. |
+| `test_repeated_aggregator_search_invokes_model_once` | Repeated aggregator requests reuse the result without authentication. |
 
 ### `test_prompt_brand_name.py`
 

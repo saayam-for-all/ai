@@ -43,6 +43,14 @@ def _clear_client_caches():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_org_search_cache():
+    """Isolate organization search cache state between tests (#277)."""
+    LF._ORG_SEARCH_CACHE.clear()
+    yield
+    LF._ORG_SEARCH_CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
 def _provider_keys(monkeypatch):
     """Reset client caches and stub utils.client's boto3 with a keyless SSM.
     Tests that need keys patch ``_load_keys`` or install their own fake."""
