@@ -6,6 +6,10 @@ import json
 import logging
 import time
 from utils.answer_cache import AnswerCache, build_answer_cache_key
+from utils.org_search_cache import (
+    OrganizationSearchCache,
+    build_org_search_cache_key,
+)
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
@@ -112,6 +116,7 @@ def _verified_staff_role(event):
 
 
 _INITIAL_ANSWER_CACHE = AnswerCache()
+_ORG_SEARCH_CACHE = OrganizationSearchCache()
 
 
 def _verified_answer_cache_identity(event):
@@ -536,12 +541,48 @@ def search_orgs_handler(event, context):
             location = "United States"
             print("No location provided, defaulting to United States")
 
+        # Cache only when caller identity can be verified (#277).
+        # Direct aggregator calls without identity retain their existing path.
+        cache_key = None
+
+        try:
+            caller_identity = _verified_answer_cache_identity(event)
+
+            if caller_identity is not None:
+                cache_key = build_org_search_cache_key(
+                    caller_scope=caller_identity,
+                    subject=subject,
+                    description=description,
+                    location=location,
+                    category=category,
+                )
+
+                cached_result = _ORG_SEARCH_CACHE.get(cache_key)
+
+                if cached_result is not None:
+                    logger.info("org_search_cache status=hit")
+                    return _response(200, cached_result)
+
+                logger.info("org_search_cache status=miss")
+            else:
+                logger.info("org_search_cache status=bypass")
+
+        except Exception:
+            cache_key = None
+            logger.info("org_search_cache status=bypass reason=cache_error")
+
         orgs = find_organizations(
             subject=subject,
             description=description,
             location=location,
             category=category,
         )
+
+        if cache_key is not None:
+            try:
+                _ORG_SEARCH_CACHE.put(cache_key, orgs)
+            except Exception:
+                logger.info("org_search_cache status=store_failed")
 
         return _response(200, orgs)
 

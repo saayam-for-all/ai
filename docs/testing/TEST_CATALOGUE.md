@@ -46,7 +46,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
-| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169, #277 | `generate_answer_handler, services/caller.py, initial answer caching` | 59 |
+| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169, #277 | `generate_answer_handler, services/caller.py, initial answer and organization search caching` | 65 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
 | [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
@@ -62,6 +62,8 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
+| [`tests/test_org_search_cache.py`](../../tests/test_org_search_cache.py) | - | #277 | `utils/org_search_cache.py` | 53 |
+| [`tests/test_org_search_cache_integration.py`](../../tests/test_org_search_cache_integration.py) | - | #277 | `search_orgs_handler caching` | 16 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
@@ -90,7 +92,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **2029** |
+| | | | **Total** | **2104** |
 
 ## Every test
 
@@ -680,7 +682,7 @@ Tests for the generate_answer endpoint - issue #169.
 
 ### `test_generate_answer_login.py`
 
-*Contract · issue #169, #277 · 59 tests*
+*Contract · issue #169, #277 · 65 tests*
 
 Generate Answer and the login: who can ask about a request that isn't theirs.
 
@@ -733,8 +735,14 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_initial_answer_cache_bypasses_unavailable_signing_keys` | Initial answer cache bypasses unavailable signing keys. |
 | `test_initial_answer_cache_respects_key_fetch_retry_cooldown` | Initial answer cache respects key fetch retry cooldown. |
 | `test_initial_answer_cache_uses_normalized_history` | Initial answer cache uses normalized history. |
+| `test_org_cache_accepts_verified_token` | Org cache accepts verified token. |
+| `test_org_cache_isolates_verified_callers` | Org cache isolates verified callers. |
+| `test_org_cache_bypasses_invalid_token` | Org cache bypasses invalid token. |
+| `test_org_cache_does_not_trust_body_identity` | Org cache does not trust body identity. |
+| `test_org_cache_bypasses_signing_key_outage` | Org cache bypasses signing key outage. |
+| `test_org_cache_logs_do_not_expose_private_inputs` | Org cache logs do not expose private inputs. |
 
-> 47 test functions expand to 59 cases through parametrisation.
+> 53 test functions expand to 65 cases through parametrisation.
 
 ### `test_grounded_orgs.py`
 
@@ -1172,6 +1180,61 @@ Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
 | `test_normalize_jsonl_direct_call_rejects_input_alias` | Normalize jsonl direct call rejects input alias. |
 
 > 16 test functions expand to 32 cases through parametrisation.
+
+### `test_org_search_cache.py`
+
+*- · issue #277 · 53 tests*
+
+Unit tests for More Organizations result caching (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cache_miss` | Cache miss. |
+| `test_cache_stores_result` | Cache stores result. |
+| `test_cache_before_expiration` | Cache before expiration. |
+| `test_cache_expires_at_ttl_boundary` | Cache expires at ttl boundary. |
+| `test_read_does_not_extend_ttl` | Read does not extend ttl. |
+| `test_cache_evicts_least_recently_used` | Cache evicts least recently used. |
+| `test_cache_overwrites_existing_result` | Cache overwrites existing result. |
+| `test_clear_removes_entries` | Clear removes entries. |
+| `test_mutating_original_does_not_change_cache` | Mutating original does not change cache. |
+| `test_mutating_cached_result_does_not_change_storage` | Mutating cached result does not change storage. |
+| `test_invalid_results_are_not_cached` | Invalid results are not cached. |
+| `test_non_serializable_result_is_not_cached` | Non serializable result is not cached. |
+| `test_nonfinite_rating_is_not_cached` | Nonfinite rating is not cached. |
+| `test_oversized_result_is_not_cached` | Oversized result is not cached. |
+| `test_key_is_deterministic` | Key is deterministic. |
+| `test_key_is_sha256` | Key is sha256. |
+| `test_changed_input_changes_cache_key` | Changed input changes cache key. |
+| `test_key_rejects_invalid_required_inputs` | Key rejects invalid required inputs. |
+| `test_key_does_not_expose_raw_inputs` | Key does not expose raw inputs. |
+| `test_key_supports_unicode` | Key supports unicode. |
+| `test_optional_category_changes_key` | Optional category changes key. |
+
+> 21 test functions expand to 53 cases through parametrisation.
+
+### `test_org_search_cache_integration.py`
+
+*- · issue #277 · 16 tests*
+
+Handler integration tests for More Organizations caching (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_repeated_verified_search_uses_cache` | Repeated verified search uses cache. |
+| `test_different_callers_do_not_share_cache` | Different callers do not share cache. |
+| `test_changed_inputs_bypass_existing_entry` | Changed inputs bypass existing entry. |
+| `test_unverified_requests_bypass_cache` | Unverified requests bypass cache. |
+| `test_unverified_caller_cannot_reuse_verified_entry` | Unverified caller cannot reuse verified entry. |
+| `test_busy_response_is_not_cached` | Busy response is not cached. |
+| `test_provider_failure_is_not_cached` | Provider failure is not cached. |
+| `test_empty_result_is_not_cached` | Empty result is not cached. |
+| `test_cache_lookup_failure_does_not_break_search` | Cache lookup failure does not break search. |
+| `test_cache_storage_failure_does_not_break_search` | Cache storage failure does not break search. |
+| `test_missing_description_is_rejected_before_cache_lookup` | Missing description is rejected before cache lookup. |
+| `test_identity_verification_failure_bypasses_cache` | Identity verification failure bypasses cache. |
+
+> 12 test functions expand to 16 cases through parametrisation.
 
 ### `test_org_search_contract.py`
 

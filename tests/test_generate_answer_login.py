@@ -754,3 +754,155 @@ def test_initial_answer_cache_uses_normalized_history(
     assert first["body"] == second["body"]
     assert model.call_count == 1
     assert model.call_args.kwargs["conversation_history"] is None
+
+
+# More Organizations cache authentication coverage (#277)
+
+
+@pytest.fixture
+def org_cache_ready(monkeypatch):
+    from utils.org_search_cache import OrganizationSearchCache
+
+    monkeypatch.setattr(
+        LF, "_ORG_SEARCH_CACHE", OrganizationSearchCache()
+    )
+
+
+@pytest.fixture
+def org_search_model():
+    from utils.search_orgs import normalize_result
+
+    result = normalize_result({
+        "organizations": [
+            {
+                "organization_name": "Test Food Bank",
+                "location": "Michigan",
+                "rating": 4.5,
+            }
+        ]
+    })
+
+    with mock.patch(
+        "utils.search_orgs.find_organizations",
+        return_value=result,
+    ) as model:
+        yield model
+
+
+def _ask_orgs(token=None, **extra):
+    payload = {
+        "subject": "Food assistance",
+        "description": "Private grocery assistance request",
+        "location": "Michigan",
+        "category": "Food Security",
+    }
+    payload.update(extra)
+
+    event = {"body": json.dumps(payload)}
+
+    if token is not None:
+        event["headers"] = {
+            "Authorization": f"Bearer {token}"
+        }
+
+    return LF.search_orgs_handler(event, None)
+
+
+def test_org_cache_accepts_verified_token(
+    login, pool, org_cache_ready, org_search_model
+):
+    token = login(sub="org-user-1")
+
+    first = _ask_orgs(token)
+    second = _ask_orgs(token)
+
+    assert first["statusCode"] == 200
+    assert first == second
+    assert org_search_model.call_count == 1
+    assert pool.fetches == 1
+
+
+def test_org_cache_isolates_verified_callers(
+    login, pool, org_cache_ready, org_search_model
+):
+    first_token = login(sub="org-user-1")
+    second_token = login(sub="org-user-2")
+
+    _ask_orgs(first_token)
+    _ask_orgs(second_token)
+    _ask_orgs(first_token)
+
+    assert org_search_model.call_count == 2
+
+
+def test_org_cache_bypasses_invalid_token(
+    login, pool, org_cache_ready, org_search_model
+):
+    valid_token = login(sub="org-user-1")
+
+    _ask_orgs(valid_token)
+    first = _ask_orgs("invalid-token")
+    second = _ask_orgs("invalid-token")
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert org_search_model.call_count == 3
+
+
+def test_org_cache_does_not_trust_body_identity(
+    login, pool, org_cache_ready, org_search_model
+):
+    token = login(sub="org-user-1")
+
+    _ask_orgs(token)
+
+    first = _ask_orgs(user_id="org-user-1")
+    second = _ask_orgs(user_id="org-user-1")
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert org_search_model.call_count == 3
+
+
+def test_org_cache_bypasses_signing_key_outage(
+    login, pool, org_cache_ready, org_search_model
+):
+    pool.down = True
+    token = login(sub="org-user-1")
+
+    first = _ask_orgs(token)
+    second = _ask_orgs(token)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assert org_search_model.call_count == 2
+    assert pool.fetches == 1
+
+
+def test_org_cache_logs_do_not_expose_private_inputs(
+    login, pool, org_cache_ready, org_search_model, caplog
+):
+    caller = "private-org-user-123"
+    description = "Private medical and financial information"
+    token = login(sub=caller)
+
+    with caplog.at_level("INFO"):
+        _ask_orgs(token, description=description)
+        _ask_orgs(token, description=description)
+        _ask_orgs(description=description)
+
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if "org_search_cache" in record.getMessage()
+    ]
+
+    assert "org_search_cache status=miss" in messages
+    assert "org_search_cache status=hit" in messages
+    assert "org_search_cache status=bypass" in messages
+
+    logs = "\n".join(messages)
+
+    assert caller not in logs
+    assert description not in logs
+    assert token not in logs
