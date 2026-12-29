@@ -8,21 +8,10 @@
     workflow_dispatch:
 
     push:
-      branches:
-        - test
-        - dev
-        - main
+      branches: ["test", "dev", "main", "dhara0611/update-ci-cd-workflow"]
 
-    pull_request:
-      branches:
-        - test
-        - dev
-        - main
-      types:
-        - opened
-        - synchronize
-        - reopened
-        - closed
+    pull_request: 
+      branches: ["test", "dev", "main"]
 
   jobs:
     build-and-test:
@@ -63,20 +52,13 @@
             python --version
             pip --version
 
-        # --- Cache virtualenv (skip install when deps unchanged) ---
+        # --- Cache virtualenv only for matching runner, Python, requirements, and CI tools ---
         - name: Cache virtualenv
           uses: actions/cache@v4
           id: cache-venv
           with:
             path: .venv
-            # The exact Python version is part of the key because .venv/bin/python
-            # is a symlink into the runner's toolcache. setup-python has no
-            # `pythonLocation` output, so the old key never changed with the
-            # interpreter: when the runner moved from 3.11.16 to 3.11.17 the
-            # cached venv was restored with a dangling symlink and every step
-            # after it failed. No restore-keys for the same reason - a venv
-            # built for another Python or another requirements.txt is not reusable.
-            key: ${{ runner.os }}-venv-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+            key: ${{ runner.os }}-${{ runner.arch }}-venv-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'requirements-dev.txt', 'requirements-mcp.txt', '.github/workflows/python-ci-cd.yml') }}
 
 
         - name: Cache status
@@ -88,9 +70,6 @@
             fi
 
         # --- BUILD/PACKAGE: Install dependencies ---
-        # FIX - added venv validity guard so a corrupted/stale cache doesn't silently break all downstream steps.
-        # The guard runs the interpreter rather than checking that bin/activate exists: a stale
-        # venv still has its activate script, it just has no Python behind it.
         - name: Build and install package
           env:
             PIP_PROGRESS_BAR: off
@@ -109,10 +88,13 @@
               # PyTorch is not required by the Lambda deployment.
               # pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-              echo "--- Installing requirements.txt ---"
-              pip install -r requirements.txt
-              echo "--- Installing project + pytest-cov, bandit, flake8 ---"
-              pip install pytest-cov bandit flake8
+              echo "--- Installing application, development, MCP, and CI dependencies ---"
+              pip install \
+                -r requirements.txt \
+                -r requirements-dev.txt \
+                -r requirements-mcp.txt \
+                bandit \
+                flake8
               echo "=== Install complete ==="
             else
               echo "✅ Valid venv found in cache, skipping install."
@@ -184,7 +166,7 @@
 
             exit $PYTEST_EXIT_CODE
 
-        # FIX: upload coverage.xml as an artifact instead of generating and discarding it
+        # Make the generated coverage report available as a workflow artifact.
         - name: Upload coverage report
           if: always()
           uses: actions/upload-artifact@v4
@@ -199,7 +181,7 @@
             source .venv/bin/activate
             python -m flake8 . --max-line-length=150 --show-source --statistics --exclude=.venv,__pycache__,.git,build,dist
 
-        ## --- PACKAGING: Zip the Python app + dependencies ---
+        # --- PACKAGING: Zip the Python app + dependencies ---
         - name: Package Lambda application
           run: |
             set -e
@@ -213,10 +195,8 @@
             zip -r ../lambda-code.zip .
             cd ..
 
-            # Lambda runs an older Linux than this runner, so ask for packages built
-            # for Lambda. Left alone, pip picks the runner's build, and cryptography's
-            # could not load there (#273). The live functions are built in AWS's own
-            # container for the same reason (deploy_aws_lambda.yml).
+            # Select CPython 3.11 manylinux2014 x86_64 wheels to improve compatibility
+            # with Lambda's Linux runtime, which differs from the Ubuntu build runner.
             python -m pip install --no-cache-dir -r requirements.txt --target dist_layer/python \
               --platform manylinux2014_x86_64 --implementation cp --python-version 3.11 \
               --only-binary=:all:
@@ -242,16 +222,19 @@
     
     deploy:
       needs: build-and-test
+      # TEMPORARY PERSONAL BRANCH TEST: remove the next push condition when testing is complete.
       if: >
         (github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'test' || github.ref_name == 'main')) ||
+        (github.event_name == 'push' && github.ref_name == 'dhara0611/update-ci-cd-workflow') ||
         (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && (github.base_ref == 'dev' || github.base_ref == 'test' || github.base_ref == 'main'))
 
       runs-on: ubuntu-latest
       
       env:
-        AWS_REGION: "us-east-1"      # <-- Update to your AWS Region
-        S3_BUCKET: "saayam-virginia-private" # <-- Update to your S3 Bucket Name
+        AWS_REGION: "us-east-1"      
+        S3_BUCKET: "saayam-virginia-private" 
         APP_NAME: "ai-app"
+        LAMBDA_NAME_PREFIX: "GenAI"
       
       steps:
         - name: Checkout repository
@@ -306,25 +289,32 @@
             CODE_S3_KEY="code/$ENV_PATH/ai/v1.0.0/${{ steps.ver.outputs.code_archive_name }}"
             LAYER_S3_KEY="code/$ENV_PATH/ai/v1.0.0/${{ steps.ver.outputs.layer_archive_name }}"
 
+            # TEMPORARY PERSONAL BRANCH TEST: keep the existing environment paths above unchanged.
+            if [ "$TARGET_BRANCH" = "dhara0611/update-ci-cd-workflow" ]; then
+              ENV_PATH="mock"
+              S3_PREFIX="code/dev/ai/mock"
+              CODE_S3_KEY="$S3_PREFIX/${{ steps.ver.outputs.code_archive_name }}"
+              LAYER_S3_KEY="$S3_PREFIX/${{ steps.ver.outputs.layer_archive_name }}"
+              echo "Temporary personal-branch S3 prefix: $S3_PREFIX"
+            fi
+
             aws s3 cp "lambda-code.zip" "s3://${{ env.S3_BUCKET }}/$CODE_S3_KEY"
             aws s3 cp "lambda-layer.zip" "s3://${{ env.S3_BUCKET }}/$LAYER_S3_KEY"
 
             echo "code_s3_key=$CODE_S3_KEY" >> "$GITHUB_OUTPUT"
             echo "layer_s3_key=$LAYER_S3_KEY" >> "$GITHUB_OUTPUT"
             echo "env_path=$ENV_PATH" >> "$GITHUB_OUTPUT"
-            echo "lambda_function_name=${{ env.APP_NAME }}-${ENV_PATH}" >> "$GITHUB_OUTPUT"
             echo "layer_name=${{ env.APP_NAME }}-${ENV_PATH}-dependencies" >> "$GITHUB_OUTPUT"
 
         - name: Create or update AWS Lambda and Layer from S3
           run: |
             ENV_PATH="${{ steps.upload-to-s3.outputs.env_path }}"
-            LAMBDA_FUNCTION_NAME="${{ steps.upload-to-s3.outputs.lambda_function_name }}"
+            LAMBDA_NAME_PREFIX="${{ env.LAMBDA_NAME_PREFIX }}"
             LAYER_NAME="${{ steps.upload-to-s3.outputs.layer_name }}"
             CODE_KEY="${{ steps.upload-to-s3.outputs.code_s3_key }}"
             LAYER_KEY="${{ steps.upload-to-s3.outputs.layer_s3_key }}"
 
             echo "Using environment: $ENV_PATH"
-            echo "Target Lambda: $LAMBDA_FUNCTION_NAME"
             echo "Target Layer: $LAYER_NAME"
 
             echo "Publishing dependency layer..."
@@ -336,46 +326,77 @@
 
             echo "Dependency layer to apply: $LAYER_ARN"
 
-            if aws lambda get-function \
-              --function-name "$LAMBDA_FUNCTION_NAME" \
-              >/dev/null 2>&1; then
-              echo "Updating existing Lambda function: $LAMBDA_FUNCTION_NAME"
+            HANDLER_CONFIGS=(
+              "router:lambda_function.lambda_handler"
+              "predict_category:lambda_function.predict_category_handler"
+              "suggest_skills:lambda_function.suggest_skills_handler"
+              "generate_subject:lambda_function.generate_subject_handler"
+              "generate_answer:lambda_function.generate_answer_handler"
+              "emergency_contacts:lambda_function.emergency_contacts_handler"
+              "search_orgs:lambda_function.search_orgs_handler"
+              "navbar_search:lambda_function.navbar_search_handler"
+            )
 
-              # 1. Update the execution code
-              aws lambda update-function-code \
+            deploy_function() {
+              local LAMBDA_FUNCTION_NAME="$1"
+              local HANDLER="$2"
+
+              if aws lambda get-function \
                 --function-name "$LAMBDA_FUNCTION_NAME" \
-                --s3-bucket "${{ env.S3_BUCKET }}" \
-                --s3-key "$CODE_KEY" \
-                --no-publish
-              aws lambda wait function-updated \
-                --function-name "$LAMBDA_FUNCTION_NAME"
+                >/dev/null 2>&1; then
+                aws lambda update-function-code \
+                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --s3-bucket "${{ env.S3_BUCKET }}" \
+                  --s3-key "$CODE_KEY" \
+                  --no-publish || return $?
+                aws lambda wait function-updated \
+                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+                aws lambda update-function-configuration \
+                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --handler "$HANDLER" \
+                  --layers "$LAYER_ARN" || return $?
+                aws lambda wait function-updated \
+                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+              else
+                aws lambda create-function \
+                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --runtime python3.11 \
+                  --handler "$HANDLER" \
+                  --role "${{ secrets.AWS_AI_LAMBDA_ROLE_ARN }}" \
+                  --code "S3Bucket=${{ env.S3_BUCKET }},S3Key=$CODE_KEY" \
+                  --layers "$LAYER_ARN" \
+                  --timeout 120 \
+                  --memory-size 1024 \
+                  --no-publish || return $?
+                aws lambda wait function-active \
+                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+              fi
+            }
 
-              # 2. Update configuration to attach freshly updated dependency layer
-              aws lambda update-function-configuration \
-                --function-name "$LAMBDA_FUNCTION_NAME" \
-                --layers "$LAYER_ARN"
+            FAILED_FUNCTIONS=()
+            for HANDLER_CONFIG in "${HANDLER_CONFIGS[@]}"; do
+              IFS=: read -r SERVICE HANDLER <<< "$HANDLER_CONFIG"
+              FUNCTION_SLUG="$SERVICE"
+              LAMBDA_FUNCTION_NAME="${LAMBDA_NAME_PREFIX}_${FUNCTION_SLUG}_${ENV_PATH}"
 
-            else
-              echo "Creating Lambda function: $LAMBDA_FUNCTION_NAME"
+              echo "Deploying $HANDLER to $LAMBDA_FUNCTION_NAME"
+              if deploy_function "$LAMBDA_FUNCTION_NAME" "$HANDLER"; then
+                echo "Successfully deployed $LAMBDA_FUNCTION_NAME"
+              else
+                DEPLOY_STATUS=$?
+                echo "::error::Deployment failed for $LAMBDA_FUNCTION_NAME (exit $DEPLOY_STATUS); continuing."
+                FAILED_FUNCTIONS+=("$LAMBDA_FUNCTION_NAME")
+              fi
+            done
 
-              aws lambda create-function \
-                --function-name "$LAMBDA_FUNCTION_NAME" \
-                --runtime python3.11 \
-                --handler lambda_function.lambda_handler \
-                --role "${{ secrets.AWS_AI_LAMBDA_ROLE_ARN }}" \
-                --code "S3Bucket=${{ env.S3_BUCKET }},S3Key=$CODE_KEY" \
-                --layers "$LAYER_ARN" \
-                --timeout 120 \
-                --memory-size 1024 \
-                --no-publish
-              aws lambda wait function-active \
-                --function-name "$LAMBDA_FUNCTION_NAME"
+            if [[ "${#FAILED_FUNCTIONS[@]}" -gt 0 ]]; then
+              echo "::error::Failed Lambda deployments: ${FAILED_FUNCTIONS[*]}"
+              exit 1
             fi
 
-        # --- POST-DEPLOYMENT: smoke test on `test` (#252) ---
-        # One sample request per service, from tests/smoke/, sent straight to the
-        # test function. A server error or a missing field fails the run, and
-        # every response is printed so contributors can read their results.
+        # --- POST-DEPLOYMENT: smoke test on `test` ---
+        # Samples use the shared router so the existing smoke checker can verify
+        # service routing. A server error or missing field fails the run.
         # `dev` is not smoke tested here: its function cannot read the keys.
         - name: Set up Python for the smoke test
           if: steps.upload-to-s3.outputs.env_path == 'test'
@@ -383,51 +404,72 @@
           with:
             python-version: "3.11"
 
-        - name: Smoke test the test function
+        - name: Smoke test test-environment router
           if: steps.upload-to-s3.outputs.env_path == 'test'
           run: |
-            FUNCTION="${{ steps.upload-to-s3.outputs.lambda_function_name }}"
-            aws lambda wait function-updated --function-name "$FUNCTION"
             python -m pip install --quiet boto3
+            FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_${{ steps.upload-to-s3.outputs.env_path }}"
             python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
-    # To activate testing in the future, uncomment the lines below:
-    #    --- POST-DEPLOYMENT: Playwright E2E tests ---
-        # - name: Set up Node.js
-        #   uses: actions/setup-node@v4
-        #   with:
-        #     node-version: lts/*
-         
-        # - name: Install Playwright dependencies
-        #   run: |
-        #     npm init -y
-        #     npm install @playwright/test
-        #     npx playwright install --with-deps
+        # TEMPORARY PERSONAL BRANCH TEST: remove these steps when testing is complete.
+        - name: Set up Python for mock smoke test
+          if: steps.upload-to-s3.outputs.env_path == 'mock'
+          uses: actions/setup-python@v5
+          with:
+            python-version: "3.11"
 
-        # - name: Run Playwright Tests against Environment
-        #   shell: bash
-        #   run: |
-        #     if [ "${{ github.event_name }}" = "pull_request" ]; then
-        #       TARGET_BRANCH="${{ github.base_ref }}"
-        #     else
-        #       TARGET_BRANCH="${{ github.ref_name }}"
-        #     fi
+        - name: Smoke test mock router
+          if: steps.upload-to-s3.outputs.env_path == 'mock'
+          run: |
+            python -m pip install --quiet boto3
+            FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_mock"
+            python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
-        #     if [ "$TARGET_BRANCH" = "test" ]; then
-        #       TARGET_URL="https://test-saayam.netlify.app"
-        #     elif [ "$TARGET_BRANCH" = "dev" ]; then
-        #       TARGET_URL="https://dev-saayam.netlify.app"
-        #     else
-        #       TARGET_URL="https://test.help-for-everyone.org/"
-        #     fi
-        #     echo "✅ Target environment identified: $TARGET_URL"
-        #     echo "⚠️ PLACEHOLDER: Playwright test execution command is currently paused until test files are added to the repo."
+        - name: Clean up S3 archives (keep latest 5 deployments)
+          env:
+            CURRENT_VERSION: ${{ steps.ver.outputs.version }}
+            ENV_PATH: ${{ steps.upload-to-s3.outputs.env_path }}
+          run: |
+            set -euo pipefail
 
-         
-        #     # export TARGET_URL
-        #     # set +e
-        #     # npx playwright test
-        #     # PLAYWRIGHT_EXIT_CODE=$?
-        #     # set -e
-        #     # echo "Target URL: $TARGET_URL"
-        #     # exit $PLAYWRIGHT_EXIT_CODE
+            S3_PREFIX="code/${ENV_PATH}/ai/v1.0.0"
+            # TEMPORARY PERSONAL BRANCH TEST: clean only the isolated mock prefix.
+            if [[ "$ENV_PATH" == "mock" ]]; then
+              S3_PREFIX="code/dev/ai/mock"
+            fi
+            CURRENT_TIMESTAMP="${CURRENT_VERSION#v1.0.0-}"
+
+            # Confirm both archives from this deployment exist before deleting anything.
+            OBJECT_KEYS=$(aws s3api list-objects-v2 \
+              --bucket "$S3_BUCKET" \
+              --prefix "${S3_PREFIX}/" \
+              --query 'Contents[].Key' \
+              --output text | tr '[:space:]' '\n')
+
+            for KIND in code layer; do
+              CURRENT_KEY="${S3_PREFIX}/${APP_NAME}-${KIND}-${CURRENT_VERSION}.zip"
+              if ! grep -Fxq "$CURRENT_KEY" <<< "$OBJECT_KEYS"; then
+                echo "Missing current archive: $CURRENT_KEY; refusing cleanup." >&2
+                exit 1
+              fi
+            done
+
+            # Sort unique deployment timestamps newest first.
+            TIMESTAMPS=$(printf '%s\n' "$OBJECT_KEYS" |
+              grep -E "^${S3_PREFIX}/${APP_NAME}-(code|layer)-v1\\.0\\.0-[0-9]{8}-[0-9]{4}\\.zip$" |
+              sed -E 's/.*-([0-9]{8}-[0-9]{4})\.zip$/\1/' |
+              sort -ru)
+
+            # The current deployment counts as one of the five to retain.
+            RETAINED=1
+            while IFS= read -r TIMESTAMP; do
+              [[ "$TIMESTAMP" == "$CURRENT_TIMESTAMP" ]] && continue
+              if [[ "$RETAINED" -lt 5 ]]; then
+                RETAINED=$((RETAINED + 1))
+                continue
+              fi
+
+              echo "Removing old code/layer archives for ${TIMESTAMP}"
+              aws s3 rm "s3://${S3_BUCKET}/${S3_PREFIX}/${APP_NAME}-code-v1.0.0-${TIMESTAMP}.zip"
+              aws s3 rm "s3://${S3_BUCKET}/${S3_PREFIX}/${APP_NAME}-layer-v1.0.0-${TIMESTAMP}.zip"
+            done <<< "$TIMESTAMPS"
