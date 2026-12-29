@@ -1,4 +1,4 @@
-"""The sign-in check behind the navbar search (#273): Cognito ID tokens are
+"""The sign-in check behind Generate Answer (#273): Cognito ID tokens are
 verified with the user pool's public keys. The keys are made here and the key
 fetch is faked, so nothing touches the network or a real pool."""
 import base64

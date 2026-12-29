@@ -7,8 +7,8 @@ runs the design's steps:
 
 1. Clean the text (services/search_service.normalize_query): 2 to 200 characters.
 2. The role comes from the login's Cognito groups, the ones the dashboards use
-   (services/caller.py), read from the ID token once its signature is checked
-   (services/cognito_token.py), never from the request. The highest group
+   (services/caller.py), read from the claims API Gateway's Cognito authorizer
+   verified for this call, never from the request body. The highest group
    wins; no group means Beneficiary, as in the web app.
 3. Crisis words (services/crisis_words.py) put the Emergency Contacts card on
    top. The web app shows the card with numbers from our Emergency Contacts

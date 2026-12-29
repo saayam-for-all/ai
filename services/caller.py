@@ -1,8 +1,9 @@
 """Who is calling, from the Cognito login the web app sends (#273).
 
-services/cognito_token.py proves a login is real. This reads the person's role
-from its claims, the same way for every service that asks: the navbar search,
-and Generate Answer when someone asks about a request that isn't theirs.
+This reads the person's role from verified Cognito claims, the same way for
+every service that asks: the navbar search (claims from API Gateway's Cognito
+authorizer), and Generate Answer when someone asks about a request that isn't
+theirs (claims from services/cognito_token.py).
 
 It imports nothing heavy, so a service can use it without loading the search.
 """
@@ -51,11 +52,12 @@ def role_from_groups(groups) -> str:
 
 
 def caller_from_claims(claims: Mapping[str, Any]) -> Caller:
-    """The caller from a verified ID token's claims (services/cognito_token.py).
+    """The caller from verified Cognito claims.
 
-    Pass only claims from a token that passed the check, never any from
-    requestContext. The email finds the caller's own records, so it is used
-    only once Cognito has verified it.
+    Claims must come from a verified sign-in: API Gateway's Cognito authorizer
+    on a proxy route, or the token check in services/cognito_token.py. The
+    email finds the caller's own records, so it is used only once Cognito has
+    verified it.
     """
     groups = parse_groups(claims.get("cognito:groups"))
     email = claims.get("email")

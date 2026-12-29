@@ -1,12 +1,11 @@
-"""Checks the Cognito ID token the web app sends with each request (#273).
+"""Checks the Cognito ID token the web app sends with a request (#273).
 
-The navbar search, and Generate Answer when someone asks about a request that
-isn't theirs, take the caller's role from their login, so they have to know the
-login is real. They do not trust `requestContext`, because not every way in
-guarantees that API Gateway wrote it. Instead the ID token in the Authorization
-header is checked against the user pool's public keys, the same check API
-Gateway's Cognito authorizer makes. A forged token gets nothing; a real one
-gets only its own role.
+Generate Answer uses this when someone asks about a request that isn't theirs,
+so it can check the caller's role from their login. Navbar search no longer
+uses this module: its route uses API Gateway's Cognito authorizer instead.
+
+The ID token in the Authorization header is checked against the user pool's
+public keys, the same check API Gateway's Cognito authorizer makes.
 
 Set on the function:
 

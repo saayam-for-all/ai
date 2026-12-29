@@ -59,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 96 |
-| [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
+| [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 93 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
@@ -90,7 +90,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **2029** |
+| | | | **Total** | **2050** |
 
 ## Every test
 
@@ -312,7 +312,7 @@ Guard against the utils/client.py import regression that broke dev.
 
 *Unit · issue #273 · 61 tests*
 
-The sign-in check behind the navbar search (#273): Cognito ID tokens are verified with the user pool's public keys. The keys are made here and the key fetch is faked, so nothing touches the network or a real pool.
+The sign-in check behind Generate Answer (#273): Cognito ID tokens are verified with the user pool's public keys. The keys are made here and the key fetch is faked, so nothing touches the network or a real pool.
 
 | Test | Behaviour it protects |
 | --- | --- |
@@ -1037,7 +1037,7 @@ Unit contract for the shared model fallback chain (issue #193).
 
 ### `test_navbar_search.py`
 
-*Integration · issue #273 · 72 tests*
+*Integration · issue #273 · 93 tests*
 
 The navbar search (#273): roles from the login, what each role sees, IDs, fallback flags and the Lambda route. Uses an in-memory store; no database.
 
@@ -1079,21 +1079,23 @@ The navbar search (#273): roles from the login, what each role sees, IDs, fallba
 | `test_a_slow_result_type_is_left_out` | A slow result type is left out. |
 | `test_the_search_text_is_never_logged` | The search text is never logged. |
 | `test_the_handler_answers_200_with_proxy_shape` | The handler answers 200 with proxy shape. |
-| `test_the_token_is_read_from_the_authorization_header` | The token is read from the authorization header. |
-| `test_the_handler_refuses_a_call_without_a_login` | The handler refuses a call without a login. |
-| `test_a_token_that_fails_the_check_gets_401` | A token that fails the check gets 401. |
-| `test_claims_written_into_the_event_are_ignored` | Through a non-proxy method the caller writes the whole event, requestContext included. |
-| `test_a_forged_event_through_the_router_gets_nothing` | The passthrough shape, where the caller's JSON is the event. |
-| `test_search_is_unavailable_until_the_sign_in_check_is_set_up` | Search is unavailable until the sign in check is set up. |
-| `test_unreachable_sign_in_keys_give_503` | Unreachable sign in keys give 503. |
+| `test_the_handler_reads_every_group_string_form` | The handler reads every group string form. |
+| `test_email_verified_as_string_controls_user_lookup` | Email verified as string controls user lookup. |
+| `test_the_handler_refuses_a_call_without_request_context` | The handler refuses a call without request context. |
+| `test_request_context_without_authorizer_or_claims_gets_401` | Request context without authorizer or claims gets 401. |
+| `test_claims_without_sub_get_401` | Claims without sub get 401. |
+| `test_bad_claims_from_caller_builder_get_401` | Bad claims from caller builder get 401. |
+| `test_an_authorization_header_alone_gets_401` | An authorization header alone gets 401. |
+| `test_a_role_field_in_the_body_is_ignored` | A role field in the body is ignored. |
+| `test_a_call_through_the_router_with_claims_gets_401` | A call through the router with claims gets 401. |
+| `test_the_smoke_sample_gets_401_with_an_error_key` | The smoke sample gets 401 with an error key. |
 | `test_the_sign_in_check_is_built_once_from_the_functions_settings` | The sign in check is built once from the functions settings. |
 | `test_the_handler_answers_400_for_bad_text` | The handler answers 400 for bad text. |
 | `test_the_handler_reads_a_json_body_too` | The handler reads a json body too. |
 | `test_the_handler_hides_unexpected_errors` | The handler hides unexpected errors. |
-| `test_the_router_sends_navbar_search_to_its_handler` | The router sends navbar search to its handler. |
 | `test_the_router_keeps_the_proxy_shape_when_routing_fails` | The router keeps the proxy shape when routing fails. |
 
-> 49 test functions expand to 72 cases through parametrisation.
+> 51 test functions expand to 93 cases through parametrisation.
 
 ### `test_navbar_search_eval_set.py`
 
