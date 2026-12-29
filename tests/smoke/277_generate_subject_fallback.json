@@ -1,0 +1,11 @@
+{
+  "name": "Generate Subject: housing assistance (#277)",
+  "service": "generate_subject",
+  "body": {
+    "description": "I need help finding affordable housing after falling behind on rent for three months."
+  },
+  "expect": {
+    "status": 200,
+    "body_keys": ["subject"]
+  }
+}

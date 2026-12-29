@@ -551,8 +551,8 @@ def test_volunteer_mode_response_envelope(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["volunteer_skills", "VOLUNTEER_SKILLS", " volunteer_skills "])
 def test_mode_value_is_matched_leniently(mode):
-    with mock.patch.object(LF, "suggest_skills", return_value=([], [], {})) as service, \
-         mock.patch.object(LF, "predict_categories", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", return_value=([], [], {})) as service, \
+         mock.patch("services.classification_service.predict_categories", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": "I sew", "mode": mode})}, None
         )
@@ -563,7 +563,7 @@ def test_mode_value_is_matched_leniently(mode):
 
 @pytest.mark.parametrize("description", [None, "", "   ", 42])
 def test_volunteer_mode_requires_a_description(description):
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("must not be called")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("must not be called")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": description, "mode": "volunteer_skills"})}, None
         )
@@ -574,8 +574,8 @@ def test_volunteer_mode_requires_a_description(description):
 
 @pytest.mark.parametrize("mode", ["volunteer", "help_request", 1, True, ["volunteer_skills"]])
 def test_unknown_mode_is_rejected_rather_than_guessed(mode):
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("wrong path")), \
-         mock.patch.object(LF, "predict_categories", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("wrong path")), \
+         mock.patch("services.classification_service.predict_categories", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": "I sew", "mode": mode})}, None
         )
@@ -586,7 +586,7 @@ def test_unknown_mode_is_rejected_rather_than_guessed(mode):
 
 
 def test_handler_trims_and_caps_the_description():
-    with mock.patch.object(LF, "suggest_skills", return_value=([], [], {})) as service:
+    with mock.patch("services.skill_suggestion_service.suggest_skills", return_value=([], [], {})) as service:
         LF.predict_category_handler(_volunteer_event("  " + "b" * 3000 + "  "), None)
 
     sent = service.call_args.args[0]
@@ -594,8 +594,8 @@ def test_handler_trims_and_caps_the_description():
 
 
 def test_unexpected_failure_is_a_generic_500():
-    with mock.patch.object(
-        LF, "suggest_skills", side_effect=RuntimeError("leaked: I'm a nurse in Austin")
+    with mock.patch(
+        "services.skill_suggestion_service.suggest_skills", side_effect=RuntimeError("leaked: I'm a nurse in Austin")
     ):
         response = LF.predict_category_handler(_volunteer_event("I'm a nurse in Austin"), None)
 
@@ -644,7 +644,7 @@ def test_request_without_mode_returns_exactly_what_it_did_before(monkeypatch, mo
     ])
     monkeypatch.setattr(cs, "get_groq_client", lambda: groq)
     monkeypatch.setattr(cs, "get_gemini_client", lambda: None)
-    monkeypatch.setattr(LF, "suggest_skills", mock.Mock(side_effect=AssertionError("volunteer path taken")))
+    monkeypatch.setattr("services.skill_suggestion_service.suggest_skills", mock.Mock(side_effect=AssertionError("volunteer path taken")))
 
     response = LF.predict_category_handler(
         {"body": json.dumps({"description": "I need help with my algebra homework", **mode_field})},
@@ -697,7 +697,7 @@ def test_request_without_mode_returns_exactly_what_it_did_before(monkeypatch, mo
 
 
 def test_request_without_mode_still_reports_its_own_errors():
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler({"body": json.dumps({"description": ""})}, None)
 
     assert response["statusCode"] == 400
@@ -1056,7 +1056,7 @@ def test_handler_round_trips_the_session(monkeypatch):
     _primary_returns(monkeypatch, {"skills": [_skill("2.4", 0.9, "alterations")]})
     first = LF.predict_category_handler(_volunteer_event("I do alterations"), None)["body"]
 
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("no model call")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("no model call")):
         again = LF.predict_category_handler(
             _volunteer_event("I do alterations", session=first["session"]), None
         )
