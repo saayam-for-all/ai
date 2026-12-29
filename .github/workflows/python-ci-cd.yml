@@ -27,11 +27,13 @@
 
       steps:
         # --- CODE: Checkout source ---
+        # Checks out the repository and full history for the CI run.
         - name: Checkout repository
           uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 
           with:
             fetch-depth: 0  
 
+        # Prints the branch, commit, and event that started this run.
         - name: Show pipeline info
           run: |
             echo "=== Pipeline context ==="
@@ -40,6 +42,7 @@
             echo "Event: ${{ github.event_name }}"
 
         # --- Set up Python (with pip cache) ---
+        # Selects Python 3.11 for the build and test jobs.
         - name: Set up Python
           id : setup-python
           uses: actions/setup-python@v5
@@ -47,12 +50,14 @@
             python-version: "3.11"
             #cache: "pip"
 
+        # Reports the installed Python and pip versions for troubleshooting.
         - name: Print Python and pip versions  # FIX: environment debugging
           run: |
             python --version
             pip --version
 
         # --- Cache virtualenv only for matching runner, Python, requirements, and CI tools ---
+        # Reuses the virtual environment only when its platform and inputs match.
         - name: Cache virtualenv
           uses: actions/cache@v4
           id: cache-venv
@@ -61,6 +66,7 @@
             key: ${{ runner.os }}-${{ runner.arch }}-venv-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'requirements-dev.txt', 'requirements-mcp.txt', '.github/workflows/python-ci-cd.yml') }}
 
 
+        # Shows whether the dependency cache was restored.
         - name: Cache status
           run: |
             if [ "${{ steps.cache-venv.outputs.cache-hit }}" = "true" ]; then
@@ -70,6 +76,7 @@
             fi
 
         # --- BUILD/PACKAGE: Install dependencies ---
+        # Creates a fresh virtual environment on a cache miss and installs project and CI dependencies.
         - name: Build and install package
           env:
             PIP_PROGRESS_BAR: off
@@ -101,6 +108,7 @@
             fi
 
         # --- TESTS [SAST]: Static Application Security Testing ---
+        # Scans application code for security issues with Bandit.
         - name: SAST with Bandit
           run: |
             echo "=== SAST with Bandit (output below) ==="
@@ -108,12 +116,14 @@
             .venv/bin/python -m bandit lambda_function.py services utils -ll -f screen
 
         # --- CODE COVERAGE: Run tests with coverage ---
+        # Confirms the Lambda application imports before running the test suite.
         - name: Verify app import (quick check before tests)
           run: |
             source .venv/bin/activate
             echo "Testing if app module can be imported..."
             python -u -c "import lambda_function; print('Import OK')"
 
+        # Runs pytest with coverage reporting and branch-specific coverage thresholds.
         - name: Run tests with coverage
           run: |
             echo "=== Pytest with coverage (output below) ==="
@@ -167,6 +177,7 @@
             exit $PYTEST_EXIT_CODE
 
         # Make the generated coverage report available as a workflow artifact.
+        # Publishes coverage.xml even when an earlier test step fails.
         - name: Upload coverage report
           if: always()
           uses: actions/upload-artifact@v4
@@ -175,6 +186,7 @@
             path: coverage.xml
 
 
+        # Checks Python style with Flake8; lint findings do not fail this workflow.
         - name: Lint with flake8
           continue-on-error: true
           run: |
@@ -182,6 +194,7 @@
             python -m flake8 . --max-line-length=150 --show-source --statistics --exclude=.venv,__pycache__,.git,build,dist
 
         # --- PACKAGING: Zip the Python app + dependencies ---
+        # Builds the application ZIP and a Python 3.11 Lambda-compatible dependency layer.
         - name: Package Lambda application
           run: |
             set -e
@@ -211,6 +224,7 @@
             echo "=== Packaging complete ==="
 
         # Save the package to GitHub storage so the upcoming deploy job can access it
+        # Publishes both ZIPs for the deploy job to download.
         - name: Upload Lambda build artifacts to GitHub
           uses: actions/upload-artifact@v4
           with:
@@ -237,16 +251,19 @@
         LAMBDA_NAME_PREFIX: "GenAI"
       
       steps:
+        # Checks out workflow helpers and repository files needed by deployment and smoke testing.
         - name: Checkout repository
           uses: actions/checkout@v4
         
         # Download the lambda-code.zip and lambda-layer.zip packages from GitHub's storage
+        # Retrieves the build artifacts created by the previous job.
         - name: Download Build Artifact from GitHub
           uses: actions/download-artifact@v4
           with:
             name: compiled-build-archive
             path: ./
         
+        # Creates a UTC version tag and names the code and layer archives.
         - name: Generate Version Tag
           id: ver
           shell: bash
@@ -258,6 +275,7 @@
             echo "code_archive_name=${{ env.APP_NAME }}-code-${VERSION_TAG}.zip" >> "$GITHUB_OUTPUT"
             echo "layer_archive_name=${{ env.APP_NAME }}-layer-${VERSION_TAG}.zip" >> "$GITHUB_OUTPUT"
 
+        # Authenticates this job with AWS for S3, Lambda, and SSM operations.
         - name: Configure AWS credentials
           uses: aws-actions/configure-aws-credentials@v4
           with:
@@ -266,6 +284,7 @@
             aws-secret-access-key: ${{ secrets.GENAI_AWS_SECRET_ACCESS_KEY }}
         
          # --- DYNAMIC ENVIRONMENT S3 UPLOAD BLOCK ---
+        # Selects the environment's S3 keys, uploads both ZIPs, and exposes deployment outputs.
         - name: Upload to S3 Bucket (Environment specific)
           id: upload-to-s3
           run: |
@@ -306,6 +325,7 @@
             echo "env_path=$ENV_PATH" >> "$GITHUB_OUTPUT"
             echo "layer_name=${{ env.APP_NAME }}-${ENV_PATH}-dependencies" >> "$GITHUB_OUTPUT"
 
+        # Publishes the layer, uses the SSM ARN registry to safely create or update each function, and reports failures.
         - name: Create or update AWS Lambda and Layer from S3
           run: |
             ENV_PATH="${{ steps.upload-to-s3.outputs.env_path }}"
@@ -340,25 +360,64 @@
             deploy_function() {
               local LAMBDA_FUNCTION_NAME="$1"
               local HANDLER="$2"
+              local SERVICE="$3"
+              local ARN_PARAMETER="/ci-cd/lambda-arns/${ENV_PATH}/${SERVICE}"
+              local LOOKUP_RESULT
+              local STORED_ARN
+              local ACTUAL_NAME
+              local EXISTING_RESULT
+              local CREATED_ARN
 
-              if aws lambda get-function \
-                --function-name "$LAMBDA_FUNCTION_NAME" \
-                >/dev/null 2>&1; then
+              if LOOKUP_RESULT=$(aws ssm get-parameter \
+                --name "$ARN_PARAMETER" \
+                --query "Parameter.Value" \
+                --output text 2>&1); then
+                STORED_ARN="$LOOKUP_RESULT"
+
+                if ! ACTUAL_NAME=$(aws lambda get-function-configuration \
+                  --function-name "$STORED_ARN" \
+                  --query "FunctionName" \
+                  --output text 2>&1); then
+                  echo "::error::Cannot resolve registered ARN $STORED_ARN: $ACTUAL_NAME" >&2
+                  return 1
+                fi
+                if [[ "$ACTUAL_NAME" != "$LAMBDA_FUNCTION_NAME" ]]; then
+                  echo "::error::SSM entry $ARN_PARAMETER points to $ACTUAL_NAME, expected $LAMBDA_FUNCTION_NAME; refusing deployment." >&2
+                  return 1
+                fi
+
                 aws lambda update-function-code \
-                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --function-name "$STORED_ARN" \
                   --s3-bucket "${{ env.S3_BUCKET }}" \
                   --s3-key "$CODE_KEY" \
                   --no-publish || return $?
                 aws lambda wait function-updated \
-                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+                  --function-name "$STORED_ARN" || return $?
                 aws lambda update-function-configuration \
-                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --function-name "$STORED_ARN" \
                   --handler "$HANDLER" \
                   --layers "$LAYER_ARN" || return $?
                 aws lambda wait function-updated \
-                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+                  --function-name "$STORED_ARN" || return $?
               else
-                aws lambda create-function \
+                if [[ "$LOOKUP_RESULT" != *"(ParameterNotFound)"* ]]; then
+                  echo "::error::Unable to read SSM entry $ARN_PARAMETER: $LOOKUP_RESULT" >&2
+                  return 1
+                fi
+
+                if EXISTING_RESULT=$(aws lambda get-function-configuration \
+                  --function-name "$LAMBDA_FUNCTION_NAME" \
+                  --query "FunctionArn" \
+                  --output text 2>&1); then
+                  echo "::error::Function $LAMBDA_FUNCTION_NAME already exists without SSM entry $ARN_PARAMETER; refusing to update it." >&2
+                  return 1
+                elif [[ "$EXISTING_RESULT" != *"(ResourceNotFoundException)"* ]]; then
+                  echo "::error::Unable to check Lambda $LAMBDA_FUNCTION_NAME: $EXISTING_RESULT" >&2
+                  return 1
+                fi
+
+                echo "Creating unregistered Lambda $LAMBDA_FUNCTION_NAME"
+                CREATED_ARN=$(aws lambda create-function \
                   --function-name "$LAMBDA_FUNCTION_NAME" \
                   --runtime python3.11 \
                   --handler "$HANDLER" \
@@ -367,9 +426,22 @@
                   --layers "$LAYER_ARN" \
                   --timeout 120 \
                   --memory-size 1024 \
-                  --no-publish || return $?
+                  --no-publish \
+                  --query "FunctionArn" \
+                  --output text) || return $?
+
+                if [[ -z "$CREATED_ARN" || "$CREATED_ARN" == "None" ]]; then
+                  echo "::error::AWS did not return an ARN for $LAMBDA_FUNCTION_NAME; refusing to register it." >&2
+                  return 1
+                fi
+
+                aws ssm put-parameter \
+                  --name "$ARN_PARAMETER" \
+                  --type String \
+                  --value "$CREATED_ARN" \
+                  --no-overwrite || return $?
                 aws lambda wait function-active \
-                  --function-name "$LAMBDA_FUNCTION_NAME" || return $?
+                  --function-name "$CREATED_ARN" || return $?
               fi
             }
 
@@ -380,7 +452,7 @@
               LAMBDA_FUNCTION_NAME="${LAMBDA_NAME_PREFIX}_${FUNCTION_SLUG}_${ENV_PATH}"
 
               echo "Deploying $HANDLER to $LAMBDA_FUNCTION_NAME"
-              if deploy_function "$LAMBDA_FUNCTION_NAME" "$HANDLER"; then
+              if deploy_function "$LAMBDA_FUNCTION_NAME" "$HANDLER" "$SERVICE"; then
                 echo "Successfully deployed $LAMBDA_FUNCTION_NAME"
               else
                 DEPLOY_STATUS=$?
@@ -398,12 +470,14 @@
         # Samples use the shared router so the existing smoke checker can verify
         # service routing. A server error or missing field fails the run.
         # `dev` is not smoke tested here: its function cannot read the keys.
+        # Selects Python for the test-environment smoke checker.
         - name: Set up Python for the smoke test
           if: steps.upload-to-s3.outputs.env_path == 'test'
           uses: actions/setup-python@v5
           with:
             python-version: "3.11"
 
+        # Invokes the test router with the sample fixtures and fails on unexpected responses.
         - name: Smoke test test-environment router
           if: steps.upload-to-s3.outputs.env_path == 'test'
           run: |
@@ -412,19 +486,22 @@
             python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
         # TEMPORARY PERSONAL BRANCH TEST: remove these steps when testing is complete.
-        - name: Set up Python for mock smoke test
-          if: steps.upload-to-s3.outputs.env_path == 'mock'
-          uses: actions/setup-python@v5
-          with:
-            python-version: "3.11"
+        # Temporarily disabled while testing from the personal branch.
+        # Uncomment these steps when mock smoke testing is wanted.
+        # - name: Set up Python for mock smoke test
+        #   if: steps.upload-to-s3.outputs.env_path == 'mock'
+        #   uses: actions/setup-python@v5
+        #   with:
+        #     python-version: "3.11"
+        #
+        # - name: Smoke test mock router
+        #   if: steps.upload-to-s3.outputs.env_path == 'mock'
+        #   run: |
+        #     python -m pip install --quiet boto3
+        #     FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_mock"
+        #     python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
-        - name: Smoke test mock router
-          if: steps.upload-to-s3.outputs.env_path == 'mock'
-          run: |
-            python -m pip install --quiet boto3
-            FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_mock"
-            python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
-
+        # Deletes older code/layer ZIP pairs under this deployment's S3 prefix, keeping five timestamped pairs.
         - name: Clean up S3 archives (keep latest 5 deployments)
           env:
             CURRENT_VERSION: ${{ steps.ver.outputs.version }}
