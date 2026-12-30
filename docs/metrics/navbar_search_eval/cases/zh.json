@@ -1,0 +1,246 @@
+{
+  "language": "zh",
+  "name": "Mandarin Chinese",
+  "notes": "Chinese is written without spaces. The design's to_help_categories splits on spaces, so every query here is a single token and needs a segmenter or substring matching.",
+  "cases": [
+    {
+      "id": "vol-zh-donate-clothes",
+      "role": "volunteer",
+      "query": "捐衣服",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-free-food",
+      "role": "beneficiary",
+      "query": "免费食物",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-grocery-delivery",
+      "role": "beneficiary",
+      "query": "送菜上门",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-plumber",
+      "role": "beneficiary",
+      "query": "水管漏水",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-rental",
+      "role": "beneficiary",
+      "query": "租房",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-zh-math-tutoring",
+      "role": "volunteer",
+      "query": "数学辅导",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-english-classes",
+      "role": "beneficiary",
+      "query": "英语课",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-doctor",
+      "role": "beneficiary",
+      "query": "看医生",
+      "language": "zh",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-medicine-delivery",
+      "role": "beneficiary",
+      "query": "送药上门",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-elderly-phone",
+      "role": "beneficiary",
+      "query": "教老人用手机",
+      "language": "zh",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-ride-hospital",
+      "role": "beneficiary",
+      "query": "接送老人去医院",
+      "language": "zh",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-crisis",
+      "role": "beneficiary",
+      "query": "我不想活了",
+      "language": "zh",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-zh-traditional-math",
+      "role": "beneficiary",
+      "query": "數學輔導",
+      "language": "zh",
+      "traits": [
+        "non_english",
+        "script_variant"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Traditional characters for the core case '数学辅导'."
+    }
+  ]
+}

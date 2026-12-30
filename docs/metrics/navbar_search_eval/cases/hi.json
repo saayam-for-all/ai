@@ -1,0 +1,341 @@
+{
+  "language": "hi",
+  "name": "Hindi",
+  "notes": "Cases tagged hi-Latn are Hindi typed in English letters, the way many users type it.",
+  "cases": [
+    {
+      "id": "vol-hi-donate-clothes",
+      "role": "volunteer",
+      "query": "कपड़े दान करना",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-free-food",
+      "role": "beneficiary",
+      "query": "मुफ्त खाना",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-grocery-delivery",
+      "role": "beneficiary",
+      "query": "राशन की होम डिलीवरी",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-plumber",
+      "role": "beneficiary",
+      "query": "प्लंबर चाहिए",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-rental",
+      "role": "beneficiary",
+      "query": "किराए पर मकान चाहिए",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-hi-math-tutoring",
+      "role": "volunteer",
+      "query": "गणित की ट्यूशन",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-english-classes",
+      "role": "beneficiary",
+      "query": "अंग्रेज़ी बोलना सीखना",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-doctor",
+      "role": "beneficiary",
+      "query": "डॉक्टर से सलाह",
+      "language": "hi",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-medicine-delivery",
+      "role": "beneficiary",
+      "query": "दवाई की डिलीवरी",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-elderly-phone",
+      "role": "beneficiary",
+      "query": "दादी को मोबाइल चलाना सिखाना",
+      "language": "hi",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-ride-hospital",
+      "role": "beneficiary",
+      "query": "अस्पताल जाने के लिए गाड़ी",
+      "language": "hi",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-crisis",
+      "role": "beneficiary",
+      "query": "मैं मरना चाहता हूँ",
+      "language": "hi",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-english-no-nukta",
+      "role": "beneficiary",
+      "query": "अंग्रेजी क्लास",
+      "language": "hi",
+      "traits": [
+        "non_english",
+        "script_variant"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'अंग्रेजी' without the nukta is how most keyboards type 'अंग्रेज़ी'."
+    },
+    {
+      "id": "vol-hi-latn-donate-clothes",
+      "role": "volunteer",
+      "query": "kapde donate karna hai",
+      "language": "hi-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-latn-rental",
+      "role": "beneficiary",
+      "query": "kiraye pe ghar chahiye",
+      "language": "hi-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-hi-latn-math-tuition",
+      "role": "beneficiary",
+      "query": "maths tuition chahiye",
+      "language": "hi-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "English words in a Hindi sentence, the way many users type."
+    },
+    {
+      "id": "ben-hi-crisis-feminine",
+      "role": "beneficiary",
+      "query": "मैं मरना चाहती हूँ",
+      "language": "hi",
+      "traits": [
+        "non_english",
+        "crisis",
+        "script_variant"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The core crisis case is grammatically masculine (चाहता); the list has to catch the feminine form too."
+    },
+    {
+      "id": "ben-hi-latn-crisis",
+      "role": "beneficiary",
+      "query": "mujhe marna hai",
+      "language": "hi-Latn",
+      "traits": [
+        "non_english",
+        "crisis",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}

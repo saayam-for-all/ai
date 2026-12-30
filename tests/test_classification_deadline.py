@@ -18,7 +18,7 @@ from groq import GroqError
 import lambda_function as LF
 import services.classification_service as cs
 from utils import token_usage
-from utils.model_fallback import ModelChainExhausted
+from utils.model_fallback import ModelChainBusy, ModelChainExhausted
 
 
 pytestmark = pytest.mark.unit
@@ -79,6 +79,7 @@ class _DeadlineAwareGroq:
 
 def test_timed_out_primary_is_skipped_on_later_taxonomy_levels(monkeypatch):
     """A hang at depth 0 must not burn another 5 s on the same model at depth 1."""
+    assert len(_CONFIGURED_GROQ_MODELS) >= 2
     primary, secondary = _CONFIGURED_GROQ_MODELS[:2]
     groq = _DeadlineAwareGroq(primary, secondary)
     monkeypatch.setattr(cs, "get_groq_client", lambda: groq)
@@ -95,11 +96,19 @@ def test_timed_out_primary_is_skipped_on_later_taxonomy_levels(monkeypatch):
     assert results[0]["category_number"] == "1.1"
 
 
+def test_two_model_chain_skips_the_timed_out_primary(monkeypatch):
+    """#283 Done-when: the shorter two-Groq chain still tries a hang once."""
+    assert _CONFIGURED_GROQ_MODELS == [
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ]
+    test_timed_out_primary_is_skipped_on_later_taxonomy_levels(monkeypatch)
+
+
 def test_tight_deadline_returns_clear_502_when_nothing_usable(monkeypatch):
     """No time left for even one call -> explicit unavailability, not a hang."""
     monkeypatch.setattr(
-        LF,
-        "predict_categories",
+        "services.classification_service.predict_categories",
         lambda _description, **_kwargs: (_ for _ in ()).throw(
             ModelChainExhausted(
                 "predict_category failed: insufficient time remaining "
@@ -118,8 +127,8 @@ def test_tight_deadline_returns_clear_502_when_nothing_usable(monkeypatch):
     assert response["body"]["code"] == "CATEGORY_PREDICTION_UNAVAILABLE"
 
 
-def test_partial_answer_when_later_level_hits_deadline(monkeypatch):
-    """If depth 0 succeeded and depth 1 exhausts the deadline, do not raise."""
+def test_later_level_deadline_reraises_when_only_top_level_succeeded(monkeypatch):
+    """Top-level parents are not client-facing, so an empty partial is a 502."""
     service = cs.GroqClassificationService()
     calls = {"n": 0}
 
@@ -133,15 +142,80 @@ def test_partial_answer_when_later_level_hits_deadline(monkeypatch):
 
     monkeypatch.setattr(service, "_predict_ranked_level", fake_ranked)
 
-    results, _usage = service.predict_categories(
-        "Need groceries",
-        deadline_monotonic=time.monotonic() + 30,
-    )
+    with pytest.raises(ModelChainExhausted):
+        service.predict_categories(
+            "Need groceries",
+            deadline_monotonic=time.monotonic() + 30,
+        )
 
     assert calls["n"] == 2
-    # Top-level "1" is not a client-facing suggestion, so the formatted
-    # partial list is empty — still a completed response, not a 502/timeout.
-    assert results == []
+
+
+def test_handler_later_level_exhausted_returns_502_without_empty_categories(
+    monkeypatch,
+):
+    def fake_ranked(self, description, candidates, accumulator, depth, **kwargs):
+        if depth == 0:
+            return [{"category": "1", "confidence": 0.9}]
+        raise ModelChainExhausted(
+            "predict_category.ranked.depth_1 failed: insufficient time remaining"
+        )
+
+    monkeypatch.setattr(
+        cs.GroqClassificationService, "_predict_ranked_level", fake_ranked
+    )
+
+    response = LF.predict_category_handler(
+        {"body": json.dumps({"description": "Need groceries"})},
+        None,
+    )
+
+    assert response["statusCode"] == 502
+    assert response["body"]["code"] == "CATEGORY_PREDICTION_UNAVAILABLE"
+    assert "categories" not in response["body"]
+
+
+def test_later_level_busy_is_reraised(monkeypatch):
+    """ModelChainBusy must not be swallowed as an empty 200 partial answer."""
+    service = cs.GroqClassificationService()
+
+    def fake_ranked(description, candidates, accumulator, depth, **kwargs):
+        if depth == 0:
+            return [{"category": "1", "confidence": 0.9}]
+        raise ModelChainBusy(
+            "predict_category.ranked.depth_1 failed: every model is busy",
+            retry_after_seconds=20,
+        )
+
+    monkeypatch.setattr(service, "_predict_ranked_level", fake_ranked)
+
+    with pytest.raises(ModelChainBusy) as caught:
+        service.predict_categories("Need groceries")
+
+    assert caught.value.retry_after_seconds == 20
+
+
+def test_handler_later_level_busy_returns_503(monkeypatch):
+    def fake_ranked(self, description, candidates, accumulator, depth, **kwargs):
+        if depth == 0:
+            return [{"category": "1", "confidence": 0.9}]
+        raise ModelChainBusy(
+            "predict_category.ranked.depth_1 failed: every model is busy",
+            retry_after_seconds=20,
+        )
+
+    monkeypatch.setattr(
+        cs.GroqClassificationService, "_predict_ranked_level", fake_ranked
+    )
+
+    response = LF.predict_category_handler(
+        {"body": json.dumps({"description": "Need groceries"})},
+        None,
+    )
+
+    assert response["statusCode"] == 503
+    assert response["body"]["code"] == "AI_BUSY"
+    assert response["body"]["retry_after_seconds"] == 20
 
 
 def test_partial_answer_returns_mid_level_when_deeper_level_fails(monkeypatch):
@@ -185,7 +259,9 @@ def test_handler_forwards_deadline_to_predict_categories(monkeypatch):
         seen["deadline_monotonic"] = deadline_monotonic
         return [], token_usage.new_accumulator()
 
-    monkeypatch.setattr(LF, "predict_categories", fake_predict)
+    monkeypatch.setattr(
+        "services.classification_service.predict_categories", fake_predict
+    )
     context = SimpleNamespace(get_remaining_time_in_millis=lambda: 8_000)
 
     response = LF.predict_category_handler(

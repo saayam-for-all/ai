@@ -52,6 +52,7 @@ from utils.model_fallback import (
     ModelResponseError,
     ModelTarget,
     describe_model_error,
+    estimate_prompt_tokens,
     run_model_chain,
 )
 from utils.predict_category_list import (
@@ -466,6 +467,7 @@ class SkillSuggestionService:
                 is_valid=lambda data: isinstance(data, dict),
                 operation="suggest_skills",
                 deadline_monotonic=deadline_monotonic,
+                estimated_tokens=estimate_prompt_tokens(SYSTEM_PROMPT, description),
             )
             return (
                 self._parse_skills(response_data, description),
@@ -595,13 +597,9 @@ def suggest_skills_for_session(
             "suggest_skills", usage, description_chars=len(description), cached=True
         )
     else:
-        try:
-            categories, unmatched, usage = suggest(
-                description, deadline_monotonic=deadline_monotonic
-            )
-        except TypeError:
-            # Custom test doubles may still be positional-only callables.
-            categories, unmatched, usage = suggest(description)
+        categories, unmatched, usage = suggest(
+            description, deadline_monotonic=deadline_monotonic
+        )
         current = {
             "text": description,
             "categories": categories,

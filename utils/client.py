@@ -3,7 +3,10 @@
 Keys and provider SDKs are loaded on first use, not at import; call the accessors where used."""
 from functools import lru_cache
 import importlib
+import json
 import logging
+import os
+import re
 import sys
 import time
 
@@ -11,7 +14,11 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from utils.model_fallback import ModelNotConfiguredError, ModelTarget
+from utils.model_fallback import (
+    ModelNotConfiguredError,
+    ModelTarget,
+    record_token_budget,
+)
 
 logger = logging.getLogger(__name__)
 _THIS_MODULE = sys.modules[__name__]
@@ -35,6 +42,11 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+# Default Parameter Store names of the provider keys; GROQ_PARAM_NAME and
+# GEMINI_PARAM_NAME override them, read when the keys load. The test function
+# sets GROQ_PARAM_NAME to its own test-only key and GEMINI_PARAM_NAME to an
+# empty string, so it runs Groq-only and never asks for a key its role cannot
+# read (#252). An empty name skips that provider.
 GROQ_PARAM = "/dev/saayam/GenAI/groq/key"
 GEMINI_PARAM = "/dev/saayam/GenAI/gemini/key"
 
@@ -76,27 +88,85 @@ def _print_key_status(groq_key, gemini_key):
     print(f"INIT LOG: Gemini Key Found: {bool(gemini_key)}")
 
 
+def _param_names() -> tuple[str, str]:
+    """SSM parameter names, read from the environment when keys load. Unset uses the default."""
+    return (
+        os.environ.get("GROQ_PARAM_NAME", GROQ_PARAM),
+        os.environ.get("GEMINI_PARAM_NAME", GEMINI_PARAM),
+    )
+
+
+def _is_access_denied(error: ClientError) -> bool:
+    return error.response.get("Error", {}).get("Code") == "AccessDeniedException"
+
+
+def _get_parameters(ssm, names: list[str]) -> dict[str, str]:
+    response = ssm.get_parameters(Names=names, WithDecryption=True)
+    return {p["Name"]: p["Value"] for p in response.get("Parameters", [])}
+
+
+def _get_each_parameter(ssm, names: list[str]) -> tuple[dict[str, str], list[str]]:
+    """Read names one at a time; returns (params, denied). Raises if all are denied."""
+    params, denied = {}, []
+    for name in names:
+        try:
+            params.update(_get_parameters(ssm, [name]))
+        except ClientError as e:
+            if not _is_access_denied(e):
+                raise
+            denied.append(name)
+            last_denial = e
+    if len(denied) == len(names):
+        raise last_denial
+    return params, denied
+
+
 # lru_cache doesn't cache a call that raised, so failed reads aren't cached.
 @lru_cache(maxsize=1)
 def _fetch_keys() -> tuple[str | None, str | None]:
-    """Read both provider keys from SSM; raises on failure."""
-    names = [GROQ_PARAM, GEMINI_PARAM]
-    ssm = boto3.client("ssm", config=_SSM_CONFIG)
-    response = ssm.get_parameters(Names=names, WithDecryption=True)
-    params = {p["Name"]: p["Value"] for p in response.get("Parameters", [])}
+    """Read the configured keys from SSM; raises on failure.
 
-    missing = [n for n in names if n not in params]
+    An empty name is skipped. A missing or denied key is not a failure."""
+    groq_param, gemini_param = _param_names()
+    names = [n for n in (groq_param, gemini_param) if n]
+    params, denied = {}, []
+    if names:
+        ssm = boto3.client("ssm", config=_SSM_CONFIG)
+        try:
+            params = _get_parameters(ssm, names)
+        except ClientError as e:
+            if len(names) < 2 or not _is_access_denied(e):
+                raise
+            # One denied name fails the whole batch; read each so the other key still loads.
+            params, denied = _get_each_parameter(ssm, names)
+
+    if denied:
+        logger.warning("INIT: Access denied to SSM parameters, continuing without them: %s", denied)
+
+    missing = [n for n in names if n not in params and n not in denied]
     if missing:
-        logger.warning("INIT: Parameters not found in SSM: %s", missing)
+        logger.warning("INIT: Parameters not found in SSM, continuing without them: %s", missing)
 
-    keys = (params.get(GROQ_PARAM), params.get(GEMINI_PARAM))
+    keys = (params.get(groq_param), params.get(gemini_param))
     _print_key_status(*keys)
     return keys
 
 
+def _with_local_keys(groq_key, gemini_key) -> tuple[str | None, str | None]:
+    """Off Lambda, SAAYAM_LOCAL_MODEL_KEYS=1 fills missing keys from the environment."""
+    if (
+        os.getenv("SAAYAM_LOCAL_MODEL_KEYS") == "1"
+        and not os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+        and not os.getenv("AWS_EXECUTION_ENV")
+    ):
+        groq_key = groq_key or os.getenv("GROQ_API_KEY")
+        gemini_key = gemini_key or os.getenv("GEMINI_API_KEY")
+    return groq_key, gemini_key
+
+
 def _load_keys() -> tuple[str | None, str | None]:
     """Return (groq_key, gemini_key), or (None, None) if SSM is failing."""
-    return _load_ssm_keys()
+    return _with_local_keys(*_load_ssm_keys())
 
 
 def _load_ssm_keys() -> tuple[str | None, str | None]:
@@ -122,6 +192,78 @@ def _load_ssm_keys() -> tuple[str | None, str | None]:
     return None, None
 
 
+# --- Groq rate-limit headers (#277) -----------------------------------------
+#
+# Every Groq response, 429s included, says how many tokens the model has left
+# this minute and when that refills. ChatGroq drops the headers, so both Groq
+# clients share one httpx client whose response hook records them in
+# utils.model_fallback. The hook must never break a request: any problem
+# reading a header is ignored.
+
+_GROQ_DURATION = re.compile(
+    r"^(?:(?P<h>\d+(?:\.\d+)?)h)?"
+    r"(?:(?P<m>\d+(?:\.\d+)?)m(?!s))?"
+    r"(?:(?P<s>\d+(?:\.\d+)?)s)?"
+    r"(?:(?P<ms>\d+(?:\.\d+)?)ms)?$"
+)
+
+
+def _parse_groq_duration(value: str | None) -> float | None:
+    """Turn Groq's reset value ("7.66s", "2m59.56s", "500ms") into seconds."""
+    if not value:
+        return None
+    match = _GROQ_DURATION.match(value.strip())
+    if not match or not any(match.groupdict().values()):
+        return None
+    parts = {k: float(v) for k, v in match.groupdict().items() if v}
+    return (
+        parts.get("h", 0.0) * 3600
+        + parts.get("m", 0.0) * 60
+        + parts.get("s", 0.0)
+        + parts.get("ms", 0.0) / 1000
+    )
+
+
+def _record_groq_rate_limit(response) -> None:
+    """httpx response hook: record this model's remaining tokens, if reported."""
+    try:
+        remaining = response.headers.get("x-ratelimit-remaining-tokens")
+        if remaining is None:
+            return
+        body = json.loads(response.request.content or b"{}")
+        model = body.get("model") if isinstance(body, dict) else None
+        if not model:
+            return
+        record_token_budget(
+            ("groq", str(model)),
+            int(float(remaining)),
+            _parse_groq_duration(response.headers.get("x-ratelimit-reset-tokens")),
+        )
+    except Exception:  # noqa: BLE001 - a bad header must never fail a call
+        logger.debug("Ignoring unreadable Groq rate-limit headers", exc_info=True)
+
+
+_groq_http_client = None
+
+
+def groq_http_client():
+    """The httpx client both Groq clients send through, built on first use.
+
+    Built from the Groq SDK's own `DefaultHttpxClient`, so it keeps the SDK's
+    defaults (redirects followed, connection limits) that a plain
+    `httpx.Client` would drop. The SDKs still apply their own per-request
+    timeout and retry settings, so #263's limits are unchanged.
+    """
+    global _groq_http_client
+    if _groq_http_client is None:
+        from groq import DefaultHttpxClient
+
+        _groq_http_client = DefaultHttpxClient(
+            event_hooks={"response": [_record_groq_rate_limit]}
+        )
+    return _groq_http_client
+
+
 @lru_cache(maxsize=32)
 def _create_chat_model_cached(
     provider: str,
@@ -140,6 +282,7 @@ def _create_chat_model_cached(
             "temperature": temperature,
             "request_timeout": timeout,
             "max_retries": max_retries,
+            "http_client": groq_http_client(),
         }
         if reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
@@ -202,6 +345,7 @@ def _build_groq_client(api_key: str):
         api_key=api_key,
         timeout=DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
         max_retries=DEFAULT_MODEL_MAX_RETRIES,
+        http_client=groq_http_client(),
     )
     print("INIT LOG: Groq raw client initialized.")
     return client

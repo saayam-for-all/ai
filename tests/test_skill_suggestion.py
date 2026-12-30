@@ -31,6 +31,8 @@ from groq import GroqError
 import lambda_function as LF
 import services.classification_service as cs
 import services.skill_suggestion_service as ss
+from utils import model_fallback
+from utils.model_fallback import ModelTarget
 from utils.predict_category_list import help_categories
 from utils.routing_for_categories import is_elderly_context
 
@@ -47,11 +49,16 @@ _CONFIGURED_GROQ_MODELS = [
     for entry in _ROUTING_CONFIG["model_chain"]
     if entry["provider"] == "groq"
 ]
-_CONFIGURED_GEMINI_MODEL = next(
-    entry["model"]
-    for entry in _ROUTING_CONFIG["model_chain"]
-    if entry["provider"] == "gemini"
-)
+# Gemini is out of the chain (#277); tests of the raw Gemini path add it back.
+_TEST_GEMINI_TARGET = ModelTarget(provider="gemini", model="gemini-test-model")
+
+
+def _with_gemini_fallback(monkeypatch):
+    monkeypatch.setattr(
+        model_fallback,
+        "_DEFAULT_MODEL_CHAIN",
+        model_fallback._DEFAULT_MODEL_CHAIN + (_TEST_GEMINI_TARGET,),
+    )
 
 _USAGE = SimpleNamespace(prompt_tokens=100, completion_tokens=20, total_tokens=120)
 
@@ -478,6 +485,7 @@ def test_errors_and_malformed_output_fail_over_to_the_next_model(monkeypatch, ba
 
 
 def test_all_groq_failures_reach_gemini_with_the_same_instructions(monkeypatch):
+    _with_gemini_fallback(monkeypatch)
     groq = _FakeGroq({m: GroqError(f"{m} unavailable") for m in _CONFIGURED_GROQ_MODELS})
     gemini = _FakeGemini(payload={"skills": [_skill("5.1.3", 0.9, "dentist")]})
     _install(monkeypatch, groq, gemini)
@@ -486,7 +494,7 @@ def test_all_groq_failures_reach_gemini_with_the_same_instructions(monkeypatch):
 
     assert [c["category_number"] for c in categories] == ["5.1.3"]
     assert [call["model"] for call in groq.calls] == _CONFIGURED_GROQ_MODELS
-    assert [call["model"] for call in gemini.calls] == [_CONFIGURED_GEMINI_MODEL]
+    assert [call["model"] for call in gemini.calls] == [_TEST_GEMINI_TARGET.model]
     config = gemini.calls[0]["config"]
     assert config["system_instruction"] == ss.SYSTEM_PROMPT
     assert config["response_mime_type"] == "application/json"
@@ -506,9 +514,10 @@ def test_total_outage_is_a_502_through_the_handler(monkeypatch):
         "error": "Skill suggestion failed",
         "code": "SKILL_SUGGESTION_UNAVAILABLE",
     }
-    # Every provider was really tried: the 502 is not a missing-client accident.
+    # Every model was really tried: the 502 is not a missing-client accident.
+    # Gemini is out of the chain (#277), so even with a key it is not asked.
     assert [call["model"] for call in groq.calls] == _CONFIGURED_GROQ_MODELS
-    assert len(gemini.calls) == 1
+    assert not gemini.calls
 
 
 # ---------------------------------------------------------------------------
@@ -542,8 +551,8 @@ def test_volunteer_mode_response_envelope(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["volunteer_skills", "VOLUNTEER_SKILLS", " volunteer_skills "])
 def test_mode_value_is_matched_leniently(mode):
-    with mock.patch.object(LF, "suggest_skills", return_value=([], [], {})) as service, \
-         mock.patch.object(LF, "predict_categories", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", return_value=([], [], {})) as service, \
+         mock.patch("services.classification_service.predict_categories", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": "I sew", "mode": mode})}, None
         )
@@ -554,7 +563,7 @@ def test_mode_value_is_matched_leniently(mode):
 
 @pytest.mark.parametrize("description", [None, "", "   ", 42])
 def test_volunteer_mode_requires_a_description(description):
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("must not be called")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("must not be called")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": description, "mode": "volunteer_skills"})}, None
         )
@@ -565,8 +574,8 @@ def test_volunteer_mode_requires_a_description(description):
 
 @pytest.mark.parametrize("mode", ["volunteer", "help_request", 1, True, ["volunteer_skills"]])
 def test_unknown_mode_is_rejected_rather_than_guessed(mode):
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("wrong path")), \
-         mock.patch.object(LF, "predict_categories", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("wrong path")), \
+         mock.patch("services.classification_service.predict_categories", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler(
             {"body": json.dumps({"description": "I sew", "mode": mode})}, None
         )
@@ -577,7 +586,7 @@ def test_unknown_mode_is_rejected_rather_than_guessed(mode):
 
 
 def test_handler_trims_and_caps_the_description():
-    with mock.patch.object(LF, "suggest_skills", return_value=([], [], {})) as service:
+    with mock.patch("services.skill_suggestion_service.suggest_skills", return_value=([], [], {})) as service:
         LF.predict_category_handler(_volunteer_event("  " + "b" * 3000 + "  "), None)
 
     sent = service.call_args.args[0]
@@ -585,8 +594,8 @@ def test_handler_trims_and_caps_the_description():
 
 
 def test_unexpected_failure_is_a_generic_500():
-    with mock.patch.object(
-        LF, "suggest_skills", side_effect=RuntimeError("leaked: I'm a nurse in Austin")
+    with mock.patch(
+        "services.skill_suggestion_service.suggest_skills", side_effect=RuntimeError("leaked: I'm a nurse in Austin")
     ):
         response = LF.predict_category_handler(_volunteer_event("I'm a nurse in Austin"), None)
 
@@ -635,7 +644,7 @@ def test_request_without_mode_returns_exactly_what_it_did_before(monkeypatch, mo
     ])
     monkeypatch.setattr(cs, "get_groq_client", lambda: groq)
     monkeypatch.setattr(cs, "get_gemini_client", lambda: None)
-    monkeypatch.setattr(LF, "suggest_skills", mock.Mock(side_effect=AssertionError("volunteer path taken")))
+    monkeypatch.setattr("services.skill_suggestion_service.suggest_skills", mock.Mock(side_effect=AssertionError("volunteer path taken")))
 
     response = LF.predict_category_handler(
         {"body": json.dumps({"description": "I need help with my algebra homework", **mode_field})},
@@ -688,7 +697,7 @@ def test_request_without_mode_returns_exactly_what_it_did_before(monkeypatch, mo
 
 
 def test_request_without_mode_still_reports_its_own_errors():
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("wrong path")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("wrong path")):
         response = LF.predict_category_handler({"body": json.dumps({"description": ""})}, None)
 
     assert response["statusCode"] == 400
@@ -728,7 +737,6 @@ def test_description_is_not_logged_when_models_fail(monkeypatch, capsys, caplog)
     groq = _FakeGroq({
         _CONFIGURED_GROQ_MODELS[0]: _groq_response(_SECRET),  # not JSON
         _CONFIGURED_GROQ_MODELS[1]: _groq_response({"evidence": _SECRET}),  # no skills
-        _CONFIGURED_GROQ_MODELS[2]: GroqError("rate limited"),
     })
     gemini = _FakeGemini(error=RuntimeError("gemini unavailable"))
     _install(monkeypatch, groq, gemini)
@@ -1048,7 +1056,7 @@ def test_handler_round_trips_the_session(monkeypatch):
     _primary_returns(monkeypatch, {"skills": [_skill("2.4", 0.9, "alterations")]})
     first = LF.predict_category_handler(_volunteer_event("I do alterations"), None)["body"]
 
-    with mock.patch.object(LF, "suggest_skills", side_effect=AssertionError("no model call")):
+    with mock.patch("services.skill_suggestion_service.suggest_skills", side_effect=AssertionError("no model call")):
         again = LF.predict_category_handler(
             _volunteer_event("I do alterations", session=first["session"]), None
         )
@@ -1104,3 +1112,17 @@ def test_describe_something_new_then_go_back_to_the_first(monkeypatch):
     assert third["token_usage"]["total_tokens"] == 0
     assert [c["category_number"] for c in third["categories"]] == ["3.3.3"]
     assert third["session"] == second["session"]
+
+
+def test_type_error_inside_suggest_is_not_retried():
+    """A TypeError from parsing must fail once, not trigger a second model call."""
+    calls = {"n": 0}
+
+    def suggest(description, **kwargs):
+        calls["n"] += 1
+        raise TypeError("parsing bug")
+
+    with pytest.raises(TypeError, match="parsing bug"):
+        ss.suggest_skills_for_session("I sew", suggest=suggest)
+
+    assert calls["n"] == 1

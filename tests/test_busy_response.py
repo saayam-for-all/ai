@@ -171,10 +171,10 @@ class _FailingChatModel:
 
 
 def _answer(monkeypatch, error):
-    import utils
+    import utils.chat_service
 
     monkeypatch.setattr(
-        utils, "create_chat_model",
+        utils.chat_service, "create_chat_model",
         lambda target, temperature: _FailingChatModel(error),
     )
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
@@ -188,7 +188,7 @@ def test_generate_answer_returns_busy_when_every_model_is_rate_limited(monkeypat
 
 
 def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
-    import utils
+    import utils.chat_service
     from utils.model_fallback import ModelNotConfiguredError
 
     def create(target, temperature):
@@ -196,7 +196,7 @@ def test_generate_answer_busy_skips_a_provider_with_no_key(monkeypatch):
             raise ModelNotConfiguredError("Gemini API key is not configured")
         return _FailingChatModel(_groq_error(RateLimitError, 429))
 
-    monkeypatch.setattr(utils, "create_chat_model", create)
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", create)
     body = {"subject": "Broken heater", "description": "My heater stopped working"}
 
     _assert_busy(LF.generate_answer_handler({"body": json.dumps(body)}, None))
@@ -209,26 +209,26 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
     assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"
 
 
-# --- Generate Subject (own Groq then Gemini loop) ---------------------------
+# --- Generate Subject (shared Groq model chain) ----------------------
 
 _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
 
 
-def _install_subject_llms(monkeypatch, groq_error=None, gemini_error=None):
+class _FailingGroqClient:
+    """Raw Groq client fake: chat.completions.create raises ``error``."""
+
+    def __init__(self, error):
+        def create(**_kwargs):
+            raise error
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
+
+def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
-    groq = _FailingChatModel(groq_error) if groq_error else None
-    gemini = _FailingChatModel(gemini_error) if gemini_error else None
-    # Getters on `test` (#253), module globals on `dev`; see _install.
-    if hasattr(sg, "get_groq_llm"):
-        monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
-        monkeypatch.setattr(sg, "get_gemini_llm", lambda: gemini)
-    else:
-        monkeypatch.setattr(sg, "groq_llm", groq)
-        monkeypatch.setattr(sg, "_use_groq", groq is not None)
-        monkeypatch.setattr(sg, "gemini_llm", gemini)
-        monkeypatch.setattr(sg, "_use_gemini", gemini is not None)
+    groq = _FailingGroqClient(groq_error) if groq_error else None
+    monkeypatch.setattr(sg, "get_groq_client", lambda: groq)
 
 
 def _subject(description):
@@ -238,9 +238,7 @@ def _subject(description):
 @pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
 def test_generate_subject_returns_busy_instead_of_the_description(monkeypatch, description):
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429, retry_after=9),
-        gemini_error=_groq_error(RateLimitError, 429),
+        monkeypatch, groq_error=_groq_error(RateLimitError, 429, retry_after=9)
     )
 
     res = _subject(description)
@@ -249,19 +247,11 @@ def test_generate_subject_returns_busy_instead_of_the_description(monkeypatch, d
     assert "subject" not in res["body"]
 
 
-def test_generate_subject_busy_when_gemini_is_not_configured(monkeypatch):
-    _install_subject_llms(monkeypatch, groq_error=_groq_error(RateLimitError, 429))
-
-    _assert_busy(_subject(_SHORT))
-
-
 def test_generate_subject_non_busy_failure_keeps_the_old_fallback(monkeypatch):
     # Not busy (an auth error), so behaviour is unchanged: the truncated
     # description comes back as before. Making that visible is its own item.
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429),
-        gemini_error=_groq_error(AuthenticationError, 401),
+        monkeypatch, groq_error=_groq_error(AuthenticationError, 401)
     )
 
     res = _subject(_SHORT)
@@ -273,9 +263,7 @@ def test_generate_subject_non_busy_failure_keeps_the_old_fallback(monkeypatch):
 @pytest.mark.parametrize("description", [_SHORT, _LONG], ids=["short", "long"])
 def test_generate_subject_never_logs_the_description(monkeypatch, capsys, description):
     _install_subject_llms(
-        monkeypatch,
-        groq_error=_groq_error(RateLimitError, 429),
-        gemini_error=_groq_error(AuthenticationError, 401),
+        monkeypatch, groq_error=_groq_error(AuthenticationError, 401)
     )
 
     _subject(description)
@@ -283,38 +271,50 @@ def test_generate_subject_never_logs_the_description(monkeypatch, capsys, descri
     assert "Elm Street" not in capsys.readouterr().out
 
 
-# --- More Organizations (own Groq then Gemini loop) -------------------------
+# --- More Organizations (shared 120b then 20b model chain) ---
 
 def _orgs(monkeypatch, providers):
-    """Run the real org search loop with ``providers`` as (name, outcome)."""
+    """Run the real shared model-chain loop with controlled model outcomes."""
     import utils.search_orgs as so
+    from utils.model_fallback import ModelNotConfiguredError
 
-    llms = {name: object() for name, _ in providers}
-    outcomes = {llms[name]: outcome for name, outcome in providers}
+    targets = so._get_search_orgs_targets()
+    outcomes = {
+        targets[index].model: outcome
+        for index, (_, outcome) in enumerate(providers)
+    }
 
-    def invoke(llm, *_args):
-        outcome = outcomes[llm]
+    def invoke(target, *_args):
+        outcome = outcomes[target.model]
+
+        if outcome is None:
+            raise ModelNotConfiguredError(
+                f"{target.model} is not configured"
+            )
+
         if isinstance(outcome, Exception):
             raise outcome
+
         return outcome
 
-    monkeypatch.setattr(
-        so, "_providers",
-        lambda: [
-            (name, (lambda llm=llms[name]: llm) if outcome is not None else (lambda: None))
-            for name, outcome in providers
-        ],
-    )
-    monkeypatch.setattr(so, "_invoke_provider", invoke)
+    monkeypatch.setattr(so, "_invoke_target", invoke)
     monkeypatch.setattr(so, "build_prompt", lambda *_args: object())
-    body = {"subject": "Food", "description": "No groceries this week", "location": "Austin, TX"}
-    return LF.search_orgs_handler({"body": json.dumps(body)}, None)
+
+    body = {
+        "subject": "Food",
+        "description": "No groceries this week",
+        "location": "Austin, TX",
+    }
+    return LF.search_orgs_handler(
+        {"body": json.dumps(body)},
+        None,
+    )
 
 
 def test_more_organizations_returns_busy_and_keeps_the_organizations_list(monkeypatch):
     res = _orgs(monkeypatch, [
-        ("groq", _groq_error(RateLimitError, 429, retry_after=11)),
-        ("gemini", _groq_error(RateLimitError, 429)),
+        ("120b", _groq_error(RateLimitError, 429, retry_after=11)),
+        ("20b", _groq_error(RateLimitError, 429)),
     ])
 
     _assert_busy(res, retry_after=11)
@@ -322,10 +322,10 @@ def test_more_organizations_returns_busy_and_keeps_the_organizations_list(monkey
     assert res["body"]["organizations"] == []
 
 
-def test_more_organizations_busy_when_gemini_is_not_configured(monkeypatch):
+def test_more_organizations_busy_when_second_model_is_not_configured(monkeypatch):
     res = _orgs(monkeypatch, [
-        ("groq", _groq_error(RateLimitError, 429)),
-        ("gemini", None),
+        ("120b", _groq_error(RateLimitError, 429)),
+        ("20b", None),
     ])
 
     _assert_busy(res)
@@ -333,8 +333,8 @@ def test_more_organizations_busy_when_gemini_is_not_configured(monkeypatch):
 
 def test_more_organizations_a_provider_that_answered_empty_is_not_busy(monkeypatch):
     res = _orgs(monkeypatch, [
-        ("groq", _groq_error(RateLimitError, 429)),
-        ("gemini", {"organizations": []}),
+        ("120b", _groq_error(RateLimitError, 429)),
+        ("20b", {"organizations": []}),
     ])
 
     assert res["statusCode"] == 502
@@ -343,8 +343,8 @@ def test_more_organizations_a_provider_that_answered_empty_is_not_busy(monkeypat
 
 def test_more_organizations_auth_failure_is_not_busy(monkeypatch):
     res = _orgs(monkeypatch, [
-        ("groq", _groq_error(RateLimitError, 429)),
-        ("gemini", _groq_error(AuthenticationError, 401)),
+        ("120b", _groq_error(RateLimitError, 429)),
+        ("20b", _groq_error(AuthenticationError, 401)),
     ])
 
     assert res["statusCode"] == 502
@@ -356,3 +356,108 @@ def test_busy_org_search_is_still_an_organization_search_error():
     from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError
 
     assert issubclass(OrganizationSearchBusy, OrganizationSearchError)
+
+
+def test_more_organizations_empty_response_then_busy_is_unavailable(monkeypatch):
+    from utils.model_fallback import ModelChainBusy
+
+    busy = ModelChainBusy(
+        "model is busy",
+        retry_after_seconds=30,
+    )
+    response = _orgs(
+        monkeypatch,
+        [
+            ("120b", {"organizations": []}),
+            ("20b", busy),
+        ],
+    )
+
+    assert response["statusCode"] == 502
+    assert response["body"]["code"] == "ORG_SEARCH_UNAVAILABLE"
+    assert response["body"]["organizations"] == []
+
+
+# --- Fall back without waiting: later requests skip busy models -------------
+
+def test_second_request_returns_busy_without_calling_groq_again(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429, retry_after=30))
+    _install(monkeypatch, cs, groq, gemini=None)
+
+    _assert_busy(_predict({"description": "I need help with math"}), retry_after=30)
+    calls_after_first = groq.calls
+
+    res = _predict({"description": "I need help with a leaking pipe"})
+
+    # Still about 30 s of cooldown left, rounded up.
+    _assert_busy(res, retry_after=30)
+    assert groq.calls == calls_after_first, "a cooling model must not be called"
+
+
+def test_generate_answer_skips_a_model_still_in_its_retry_after(monkeypatch):
+    import utils.chat_service
+
+    made = []
+
+    def create(target, temperature):
+        made.append(target.model)
+        return _FailingChatModel(_groq_error(RateLimitError, 429, retry_after=45))
+
+    monkeypatch.setattr(utils.chat_service, "create_chat_model", create)
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+    LF.generate_answer_handler({"body": json.dumps(body)}, None)
+    first = list(made)
+
+    res = LF.generate_answer_handler({"body": json.dumps(body)}, None)
+
+    _assert_busy(res, retry_after=45)
+    assert made == first, "no model should be built or called on the second request"
+
+
+# --- Token check: a model that can't fit the request is skipped -------------
+
+def _all_chain_models_short(refills_in=20):
+    from utils import model_fallback as mf
+
+    for target in mf._DEFAULT_MODEL_CHAIN:
+        mf.record_token_budget((target.provider, target.model), 0, refills_in)
+
+
+def test_predict_category_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429))
+    _install(monkeypatch, cs, groq, gemini=None)
+    _all_chain_models_short()
+
+    res = _predict({"description": "I need help with math"})
+
+    _assert_busy(res, retry_after=20)
+    assert groq.calls == 0
+
+
+def test_volunteer_skills_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    groq = _FailingGroq(_groq_error(RateLimitError, 429))
+    _install(monkeypatch, ss, groq, gemini=None)
+    _all_chain_models_short()
+
+    res = _predict({"description": "I can tutor math", "mode": "volunteer_skills"})
+
+    _assert_busy(res, retry_after=20)
+    assert groq.calls == 0
+
+
+def test_generate_answer_is_busy_without_a_call_when_no_model_can_fit(monkeypatch):
+    import utils.chat_service
+
+    made = []
+    monkeypatch.setattr(
+        utils.chat_service, "create_chat_model",
+        lambda target, temperature: made.append(target.model)
+        or _FailingChatModel(_groq_error(RateLimitError, 429)),
+    )
+    _all_chain_models_short()
+    body = {"subject": "Broken heater", "description": "My heater stopped working"}
+
+    res = LF.generate_answer_handler({"body": json.dumps(body)}, None)
+
+    _assert_busy(res, retry_after=20)
+    assert made == []

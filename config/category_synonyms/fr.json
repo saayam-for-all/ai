@@ -1,0 +1,394 @@
+{
+  "language": "fr",
+  "categories": {
+    "1": [
+      "alimentation et essentiels"
+    ],
+    "1.1": [
+      "banque alimentaire",
+      "aide alimentaire gratuite",
+      "restos du coeur",
+      "colis alimentaire",
+      "assistance alimentaire"
+    ],
+    "1.2": [
+      "livraison de courses",
+      "faire les courses",
+      "courses et livraison"
+    ],
+    "1.3": [
+      "aide à la cuisine",
+      "aide a la cuisine"
+    ],
+    "1.3.1": [
+      "préparation des repas de base",
+      "preparation des repas de base"
+    ],
+    "1.3.2": [
+      "cuisine festive ou en grande quantité",
+      "cuisine festive ou en grande quantite"
+    ],
+    "1.3.3": [
+      "planification des repas nutritionnels"
+    ],
+    "1.3.4": [
+      "conseils sur la cuisine culturelle"
+    ],
+    "1.3.5": [
+      "autres ustensiles de cuisine"
+    ],
+    "2": [
+      "vêtements",
+      "assistance vestimentaire",
+      "vetements"
+    ],
+    "2.1": [
+      "don de vêtements",
+      "donner des vêtements",
+      "don de vetements",
+      "donner des vetements"
+    ],
+    "2.2": [
+      "besoin de vêtements",
+      "manteau d'hiver",
+      "emprunter des vêtements",
+      "besoin de vetements",
+      "emprunter des vetements"
+    ],
+    "2.3": [
+      "assistance vestimentaire d'urgence"
+    ],
+    "2.4": [
+      "couturière",
+      "retouche de vêtements",
+      "retouches",
+      "couturiere",
+      "retouche de vetements"
+    ],
+    "3": [
+      "assistance au logement"
+    ],
+    "3.1": [
+      "bail",
+      "propriétaire",
+      "soutien aux baux",
+      "proprietaire"
+    ],
+    "3.2": [
+      "payer le loyer",
+      "expulsion",
+      "aide au paiement du loyer"
+    ],
+    "3.3": [
+      "soutien réparations et maintenance",
+      "soutien reparations et maintenance"
+    ],
+    "3.3.1": [
+      "plombier",
+      "fuite d'eau",
+      "évier bouché",
+      "tuyau cassé",
+      "plomberie",
+      "evier bouche",
+      "tuyau casse"
+    ],
+    "3.3.2": [
+      "bricoleur"
+    ],
+    "3.3.3": [
+      "électricien",
+      "électricienne",
+      "electricien",
+      "electricienne"
+    ],
+    "3.3.4": [
+      "menuisier",
+      "menuiserie",
+      "charpenterie"
+    ],
+    "3.3.5": [
+      "jardinage"
+    ],
+    "3.3.6": [
+      "climatisation"
+    ],
+    "3.3.7": [
+      "toiture"
+    ],
+    "3.3.8": [
+      "serrurier"
+    ],
+    "3.3.9": [
+      "peintre",
+      "peindre les murs",
+      "peinture"
+    ],
+    "3.3.10": [
+      "maçonnerie béton",
+      "maçonnerie",
+      "béton",
+      "maconnerie beton",
+      "maconnerie",
+      "beton"
+    ],
+    "3.3.11": [
+      "ferronnerie soudage",
+      "ferronnerie",
+      "soudage"
+    ],
+    "3.3.12": [
+      "entretien de piscine et spa"
+    ],
+    "3.3.13": [
+      "autres réparations et entretien",
+      "autres reparations et entretien"
+    ],
+    "3.4": [
+      "installation des services essentiels"
+    ],
+    "3.5": [
+      "appartement à louer",
+      "logement à louer",
+      "chercher un logement",
+      "recherche de logement à louer",
+      "appartement a louer",
+      "logement a louer",
+      "recherche de logement a louer"
+    ],
+    "3.6": [
+      "colocation",
+      "colocataire",
+      "trouver un colocataire"
+    ],
+    "3.7": [
+      "aide au déménagement",
+      "déménagement",
+      "aide à l'installation",
+      "aide au demenagement",
+      "demenagement",
+      "aide a l'installation"
+    ],
+    "3.8": [
+      "déménageurs",
+      "réserver des déménageurs",
+      "demenageurs",
+      "reserver des demenageurs"
+    ],
+    "3.9": [
+      "acheter des meubles",
+      "acheter des articles ménagers",
+      "acheter des articles menagers"
+    ],
+    "3.10": [
+      "vendre des meubles",
+      "vendre des articles ménagers",
+      "vendre des articles menagers"
+    ],
+    "4": [
+      "soutien éducatif et professionnel",
+      "soutien educatif et professionnel"
+    ],
+    "4.1": [
+      "aide aux candidatures universitaires"
+    ],
+    "4.2": [
+      "révision de sop et d'essais",
+      "revision de sop et d'essais"
+    ],
+    "4.3": [
+      "aide aux devoirs",
+      "soutien scolaire",
+      "cours particuliers",
+      "tutorat"
+    ],
+    "4.3.1": [
+      "maths",
+      "cours de maths",
+      "mathématiques cours",
+      "mathématiques",
+      "mathematiques cours",
+      "mathematiques"
+    ],
+    "4.3.2": [
+      "anglais",
+      "cours d'anglais",
+      "anglaise"
+    ],
+    "4.3.3": [
+      "science"
+    ],
+    "4.3.4": [
+      "l'informatique"
+    ],
+    "4.3.5": [
+      "préparation aux tests",
+      "preparation aux tests"
+    ],
+    "4.3.6": [
+      "autres sujets"
+    ],
+    "4.4": [
+      "bourse d'études",
+      "bourses",
+      "informations sur les bourses",
+      "bourse d'etudes"
+    ],
+    "4.5": [
+      "création de groupes d'étude",
+      "creation de groupes d'etude"
+    ],
+    "4.6": [
+      "chercher un emploi",
+      "cv",
+      "entretien d'embauche",
+      "orientation professionnelle"
+    ],
+    "4.7": [
+      "partage de ressources éducatives",
+      "partage de ressources educatives"
+    ],
+    "5": [
+      "santé et bien-être",
+      "sante et bien-etre"
+    ],
+    "5.1": [
+      "médecin",
+      "voir un médecin",
+      "consultation médicale",
+      "medecin",
+      "voir un medecin",
+      "consultation medicale"
+    ],
+    "5.1.1": [
+      "consultation générale",
+      "consultation generale"
+    ],
+    "5.1.2": [
+      "orl oto-rhino-laryngologie"
+    ],
+    "5.1.3": [
+      "dentiste",
+      "mal de dents",
+      "santé dentaire buccale",
+      "santé dentaire",
+      "buccale",
+      "sante dentaire buccale",
+      "sante dentaire"
+    ],
+    "5.1.4": [
+      "soins des yeux de la vue",
+      "soins des yeux",
+      "de la vue"
+    ],
+    "5.1.5": [
+      "cardiologie pression artérielle",
+      "cardiologie",
+      "pression artérielle",
+      "cardiologie pression arterielle",
+      "pression arterielle"
+    ],
+    "5.1.6": [
+      "orthopédie physiothérapie",
+      "orthopédie",
+      "physiothérapie",
+      "orthopedie physiotherapie",
+      "orthopedie",
+      "physiotherapie"
+    ],
+    "5.1.7": [
+      "dermatologie"
+    ],
+    "5.1.8": [
+      "santé reproductive des femmes",
+      "sante reproductive des femmes"
+    ],
+    "5.1.9": [
+      "vaccinations et dépistages préventifs",
+      "vaccinations et depistages preventifs"
+    ],
+    "5.1.10": [
+      "pédiatrie santé infantile",
+      "pédiatrie",
+      "santé infantile",
+      "pediatrie sante infantile",
+      "pediatrie",
+      "sante infantile"
+    ],
+    "5.1.11": [
+      "autre souci médical",
+      "autre souci medical"
+    ],
+    "5.2": [
+      "pharmacie",
+      "livraison de médicaments à domicile",
+      "livraison de médicaments",
+      "livraison de medicaments a domicile",
+      "livraison de medicaments"
+    ],
+    "5.3": [
+      "santé mentale",
+      "anxiété",
+      "psychologue",
+      "soutien au bien-être mental",
+      "sante mentale",
+      "anxiete",
+      "soutien au bien-etre mental"
+    ],
+    "5.4": [
+      "rappels de médicaments",
+      "rappels de medicaments"
+    ],
+    "5.5": [
+      "sensibilisation santé",
+      "sensibilisation sante"
+    ],
+    "6": [
+      "assistance communautaire aux aînés",
+      "assistance communautaire aux aines"
+    ],
+    "6.1": [
+      "soutien au relogement des aînés",
+      "soutien au relogement des aines"
+    ],
+    "6.2": [
+      "téléphone",
+      "aide avec le téléphone",
+      "aide numérique pour aînés",
+      "telephone",
+      "aide avec le telephone",
+      "aide numerique pour aines"
+    ],
+    "6.3": [
+      "gestion des médicaments",
+      "gestion des medicaments"
+    ],
+    "6.4": [
+      "installation des dispositifs médicaux",
+      "installation des dispositifs medicaux"
+    ],
+    "6.5": [
+      "courses événements et transport",
+      "courses evenements et transport"
+    ],
+    "6.6": [
+      "transport rendez-vous médical",
+      "emmener à l'hôpital",
+      "transport vers les rendez-vous",
+      "transport rendez-vous medical",
+      "emmener a l'hopital"
+    ],
+    "6.7": [
+      "planification de rendez-vous ou tâches",
+      "planification de rendez-vous ou taches"
+    ],
+    "6.8": [
+      "solitude",
+      "compagnie",
+      "lien social"
+    ],
+    "6.9": [
+      "soutien aux repas"
+    ]
+  },
+  "spelling": {}
+}

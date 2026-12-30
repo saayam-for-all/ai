@@ -134,6 +134,22 @@ def test_the_owner_predicate_is_never_dropped():
         request_db.build_query(schema=SCHEMA, owner_columns=())
 
 
+def test_a_request_is_read_by_its_id_alone_only_when_asked_to():
+    """`any_owner` is for a Steward or above, whose login the handler checked.
+
+    It is off unless the call says so, and a table with no owner column is
+    still refused.
+    """
+    assert "AND (r.creator_id = %s" in request_db.build_query(schema=SCHEMA)
+
+    query = request_db.build_query(schema=SCHEMA, any_owner=True)
+    assert "WHERE r.req_id = %s" in query
+    assert query.count("%s") == 1
+
+    with pytest.raises(ValueError, match="no owner column"):
+        request_db.build_query(schema=SCHEMA, owner_columns=(), any_owner=True)
+
+
 def test_parameters_are_ordered_the_way_the_statement_names_them():
     """req_id first, then the user id once per owner column.
 
@@ -362,6 +378,19 @@ def test_the_live_layout_is_discovered_and_used(monkeypatch):
     assert cur.params == ("REQ-1", "SID-1", "SID-1")
     assert result["req_subj"] == "Need winter coats"
     assert result["schema_discovered"] is True
+
+
+def test_any_owner_sends_only_the_request_id(monkeypatch):
+    """It is keyword-only, so it can't be switched on by a stray argument."""
+    cur = _IntrospectingCursor({"requests": CURRENT_COLUMNS}, rows=[ROW])
+    monkeypatch.setattr(request_db, "get_connection", lambda: _Connection(cur))
+
+    result = request_db.get_request_full_details(None, "REQ-1", any_owner=True)
+
+    assert cur.params == ("REQ-1",)
+    assert result["req_subj"] == "Need winter coats"
+    with pytest.raises(TypeError):
+        request_db.get_request_full_details("SID-1", "REQ-1", True)
 
 
 def test_a_rolled_back_database_still_works(monkeypatch):

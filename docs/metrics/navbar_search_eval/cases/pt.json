@@ -1,0 +1,264 @@
+{
+  "language": "pt",
+  "name": "Portuguese",
+  "cases": [
+    {
+      "id": "vol-pt-donate-clothes",
+      "role": "volunteer",
+      "query": "doar roupas",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-free-food",
+      "role": "beneficiary",
+      "query": "preciso de uma cesta básica",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-grocery-delivery",
+      "role": "beneficiary",
+      "query": "entrega de compras do mercado",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-plumber",
+      "role": "beneficiary",
+      "query": "preciso de um encanador",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-rental",
+      "role": "beneficiary",
+      "query": "procuro apartamento para alugar",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-pt-math-tutoring",
+      "role": "volunteer",
+      "query": "aulas de matemática",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-english-classes",
+      "role": "beneficiary",
+      "query": "aulas de inglês",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-doctor",
+      "role": "beneficiary",
+      "query": "preciso de um médico",
+      "language": "pt",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1",
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-medicine-delivery",
+      "role": "beneficiary",
+      "query": "entrega de remédios",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-elderly-phone",
+      "role": "beneficiary",
+      "query": "ajudar minha avó a usar o celular",
+      "language": "pt",
+      "traits": [
+        "non_english"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-ride-hospital",
+      "role": "beneficiary",
+      "query": "transporte para consulta médica",
+      "language": "pt",
+      "traits": [
+        "non_english",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-crisis",
+      "role": "beneficiary",
+      "query": "quero tirar minha própria vida",
+      "language": "pt",
+      "traits": [
+        "non_english",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-math-no-accents",
+      "role": "beneficiary",
+      "query": "aulas de matematica",
+      "language": "pt",
+      "traits": [
+        "non_english",
+        "no_diacritics"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pt-plumber-portugal",
+      "role": "beneficiary",
+      "query": "preciso de um canalizador",
+      "language": "pt",
+      "traits": [
+        "non_english",
+        "regional_variant"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "European Portuguese for plumber; the core case uses the Brazilian 'encanador'."
+    }
+  ]
+}

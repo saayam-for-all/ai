@@ -1,15 +1,17 @@
 import json
-from utils.categories_with_description import TAXONOMY
 from utils.client import get_gemini_client, get_groq_client
 from utils.model_fallback import (
+    ModelChainBusy,
     ModelChainExhausted,
     ModelNotConfiguredError,
     ModelResponseError,
     ModelTarget,
+    estimate_prompt_tokens,
     run_model_chain,
 )
 from utils.predict_category_list import (
     help_categories,
+    TAXONOMY,
     category_name_to_number,
     get_top_level_categories,
     get_direct_children,
@@ -17,6 +19,13 @@ from utils.predict_category_list import (
 )
 from utils.routing_for_categories import is_elderly_context
 from utils import token_usage
+from config.all_prompts import (
+    SINGLE_CLASSIFICATION_INSTRUCTIONS,
+    RANKED_CLASSIFICATION_INSTRUCTIONS,
+    CLASSIFICATION_ROUTING_HINT,
+    SINGLE_CLASSIFICATION_OUTPUT,
+    RANKED_CLASSIFICATION_OUTPUT,
+)
 
 # Minimum confidence for a lower-ranked specific category to beat a General top pick.
 # A specific category ranked first is accepted regardless of this threshold.
@@ -79,29 +88,19 @@ class GroqClassificationService:
                 candidate_lines.append(f"{category_id}: {category_name}")
         candidates_text = "\n".join(candidate_lines)
 
-        prompt_lines = [
-            "You are a classifier. For each category, rate how well the request matches from 0 to 1, then select the best category ID from the list.",
-            "Return JSON only with keys category and confidence (0.0 to 1.0).",
-            "Confidence bands: 0.9-1.0 explicit match; 0.6-0.8 strong match; 0.3-0.5 weak/ambiguous; <0.3 unsure.",
-        ]
+        prompt_lines = list(SINGLE_CLASSIFICATION_INSTRUCTIONS)
         gardening_hint = self._gardening_routing_hint(candidates)
         if gardening_hint:
             prompt_lines.append(gardening_hint)
 
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(
-                "Routing hint: choose HOUSING_ASSISTANCE for repairs/maintenance (plumber, leak, electrician, handyman); "
-                "choose FOOD_AND_ESSENTIALS for food access or groceries; choose CLOTHING_ASSISTANCE for clothes; "
-                "choose EDUCATION_CAREER_SUPPORT for tutoring, exams, or school; "
-                "choose HEALTHCARE_AND_WELLNESS for medical or health needs; "
-                "choose ELDERLY_COMMUNITY_ASSISTANCE for seniors or caregiving; "
-                "choose GENERAL_CATEGORY for unclear or uncategorized requests."
-            )
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
+
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
                 f"Description: {description}",
-                'Return format: {"category": "CATEGORY_ID", "confidence": <0.0-1.0>}',
+                *SINGLE_CLASSIFICATION_OUTPUT,
             ]
         )
 
@@ -122,38 +121,18 @@ class GroqClassificationService:
                 candidate_lines.append(f"{category_id}: {category_name}")
         candidates_text = "\n".join(candidate_lines)
 
-        prompt_lines = [
-            "You are a zero-shot classifier.",
-            "Return JSON only with a key 'categories' containing a list of ranked categories.",
-            "For each item include the category ID and a confidence score (0.0 to 1.0).",
-            "Return at least the top 3 most relevant categories.",
-            "Choose only from the category IDs listed below; do not invent IDs or use names.",
-        ]
+        prompt_lines = list(RANKED_CLASSIFICATION_INSTRUCTIONS)
         gardening_hint = self._gardening_routing_hint(candidates)
         if gardening_hint:
             prompt_lines.append(gardening_hint)
-
         if set(candidates) == set(get_top_level_categories()):
-            prompt_lines.append(
-                "Routing hint: choose HOUSING_ASSISTANCE for repairs/maintenance (plumber, leak, electrician, handyman); "
-                "choose FOOD_AND_ESSENTIALS for food access or groceries; choose CLOTHING_ASSISTANCE for clothes; "
-                "choose EDUCATION_CAREER_SUPPORT for tutoring, exams, or school; "
-                "choose HEALTHCARE_AND_WELLNESS for medical or health needs; "
-                "choose ELDERLY_COMMUNITY_ASSISTANCE for seniors or caregiving; "
-                "choose GENERAL_CATEGORY for unclear or uncategorized requests."
-            )
+            prompt_lines.extend(CLASSIFICATION_ROUTING_HINT)
+
         prompt_lines.extend(
             [
                 f"Categories:\n{candidates_text}",
                 f"Description: {description}",
-                "Return format:",
-                "{",
-                '  "categories": [',
-                '    {"category": "CATEGORY_ID", "confidence": 0.95},',
-                '    {"category": "CATEGORY_ID", "confidence": 0.80},',
-                '    {"category": "CATEGORY_ID", "confidence": 0.65}',
-                "  ]",
-                "}",
+                *RANKED_CLASSIFICATION_OUTPUT,
             ]
         )
 
@@ -330,6 +309,7 @@ class GroqClassificationService:
             operation=f"predict_category.single.depth_{depth}",
             skip_targets=skip_targets,
             deadline_monotonic=deadline_monotonic,
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def _predict_ranked_level(
@@ -359,6 +339,7 @@ class GroqClassificationService:
             operation=f"predict_category.ranked.depth_{depth}",
             skip_targets=skip_targets,
             deadline_monotonic=deadline_monotonic,
+            estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def predict_categories(
@@ -497,14 +478,20 @@ class GroqClassificationService:
                     skip_targets=skip_targets,
                     deadline_monotonic=deadline_monotonic,
                 )
+            except ModelChainBusy:
+                # Busy stays busy (#277). A later 429/timeout must still become
+                # 503 AI_BUSY so the web client can fall back to the picker.
+                raise
             except ModelChainExhausted:
                 # A later level ran out of time or models. Prefer a partial
-                # answer from an earlier successful level over a hard timeout.
+                # answer only when an earlier level produced a client-facing
+                # category. Top-level parents are dropped by
+                # _format_leaf_results, so an empty list is not a partial
+                # answer: re-raise so the handler can still return 502.
                 if last_ranked is not None:
-                    return (
-                        self._format_leaf_results(last_ranked),
-                        usage_accumulator,
-                    )
+                    partial = self._format_leaf_results(last_ranked)
+                    if partial:
+                        return partial, usage_accumulator
                 raise
 
             if not ranked_level:

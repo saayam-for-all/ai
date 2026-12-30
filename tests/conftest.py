@@ -43,6 +43,14 @@ def _clear_client_caches():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_org_search_cache():
+    """Isolate organization search cache state between tests (#277)."""
+    LF._ORG_SEARCH_CACHE.clear()
+    yield
+    LF._ORG_SEARCH_CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
 def _provider_keys(monkeypatch):
     """Reset client caches and stub utils.client's boto3 with a keyless SSM.
     Tests that need keys patch ``_load_keys`` or install their own fake."""
@@ -54,6 +62,22 @@ def _provider_keys(monkeypatch):
     )
     yield
     _clear_client_caches()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_busy_cooldowns():
+    """Start every test with no model cooling down (#277).
+
+    The cooldown is module state that outlives a request by design, so without
+    this a 429 in one test would make the next test skip that model.
+    """
+    from utils import model_fallback
+
+    model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
+    yield
+    model_fallback.reset_busy_cooldowns()
+    model_fallback.reset_token_budgets()
 
 
 # ---------------------------------------------------------------------------
@@ -143,8 +167,8 @@ def fake_answer():
     """Patch the answer model. Yields a helper taking text or an exception."""
     def _patch(returns="A generated answer.", raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "generate_ai_answer", side_effect=raises)
-        return mock.patch.object(LF, "generate_ai_answer", return_value=returns)
+            return mock.patch("utils.generate_answer_service.generate_ai_answer", side_effect=raises)
+        return mock.patch("utils.generate_answer_service.generate_ai_answer", return_value=returns)
     return _patch
 
 
@@ -189,11 +213,8 @@ def fake_organizations():
     """Patch organization search with a result, or with a provider failure."""
     def _patch(organizations=None, raises=None):
         if raises is not None:
-            return mock.patch.object(LF, "find_organizations", side_effect=raises)
-        return mock.patch.object(
-            LF, "find_organizations",
-            return_value={"organizations": list(organizations or [])},
-        )
+            return mock.patch("utils.search_orgs.find_organizations", side_effect=raises)
+        return mock.patch("utils.search_orgs.find_organizations", return_value={"organizations": list(organizations or [])})
     return _patch
 
 

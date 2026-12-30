@@ -1,0 +1,2605 @@
+{
+  "language": "en",
+  "name": "English",
+  "cases": [
+    {
+      "id": "ben-food-bank",
+      "role": "beneficiary",
+      "query": "food bank near me",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-food-pantry-typo",
+      "role": "super_admin",
+      "query": "free fod pantry",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-food-bare",
+      "role": "admin",
+      "query": "food",
+      "language": "en",
+      "traits": [
+        "exact",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "1",
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Parent and Food Assistance both hold the word; the design's tie rule picks the more specific 1.1."
+    },
+    {
+      "id": "ben-groceries-delivered",
+      "role": "beneficiary",
+      "query": "need groceries delivered",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-grocery-typo",
+      "role": "volunteer",
+      "query": "grocery shoping",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-grocery-requests",
+      "role": "volunteer",
+      "query": "grocery delivery requests",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-simple-meals",
+      "role": "beneficiary",
+      "query": "help preparing simple meals",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "1.3.1",
+          "6.9"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-festival-cooking",
+      "role": "volunteer",
+      "query": "cooking for 50 people at diwali",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "1.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-diabetic-meal-plan",
+      "role": "super_admin",
+      "query": "diabetic meal plan",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "1.3.3",
+          "5.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-cultural-cooking",
+      "role": "volunteer",
+      "query": "teach south indian cooking",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "1.3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-other-cooking",
+      "role": "admin",
+      "query": "other cooking help",
+      "language": "en",
+      "traits": [
+        "exact",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "1.3.5",
+          "1.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-donat-winter-cloths",
+      "role": "volunteer",
+      "query": "donat winter cloths",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The worked example in the design doc: a Volunteer types this and Donate Clothes (2.1) comes first."
+    },
+    {
+      "id": "ben-give-away-clothes",
+      "role": "beneficiary",
+      "query": "give away old clothes",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-winter-jacket-son",
+      "role": "beneficiary",
+      "query": "need a winter jacket for my son",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "2.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-urgent-clothes-kids",
+      "role": "beneficiary",
+      "query": "urgently need clothes for my kids",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "2.3",
+          "2.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-broken-zipper",
+      "role": "beneficiary",
+      "query": "fix a broken zipper on my jacket",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "2.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-tailoring-typo",
+      "role": "steward",
+      "query": "tailering requests",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "2.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-clothing-requests",
+      "role": "steward",
+      "query": "clothing requests",
+      "language": "en",
+      "traits": [
+        "exact",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "2",
+          "2.1",
+          "2.2",
+          "2.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-lease",
+      "role": "beneficiary",
+      "query": "help me understand my lease",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-deposit",
+      "role": "beneficiary",
+      "query": "landlord wont return my deposit",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "3.2",
+          "3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-sink-leaking",
+      "role": "beneficiary",
+      "query": "kitchen sink is leaking",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-plumbing-requests",
+      "role": "steward",
+      "query": "pending plumbing requests",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-plumber-typo",
+      "role": "volunteer",
+      "query": "plumer",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-handyman",
+      "role": "volunteer",
+      "query": "handyman jobs",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-flickering-lights",
+      "role": "beneficiary",
+      "query": "lights keep flickering need an electrician",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-electrician-typo",
+      "role": "volunteer",
+      "query": "electrition",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-chair-leg",
+      "role": "beneficiary",
+      "query": "repair a broken chair leg",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'repair' is also in Repair Maintenance Support (3.3) and Other Repair (3.3.13)."
+    },
+    {
+      "id": "ben-mow-lawn",
+      "role": "beneficiary",
+      "query": "mow my lawn",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ac-not-cooling",
+      "role": "beneficiary",
+      "query": "ac not cooling",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-roof-leaking",
+      "role": "beneficiary",
+      "query": "roof is leaking",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.7"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'leaking' is a likely Plumbing synonym. If both score the same, the design's ID tie-break picks 3.3.1, which is wrong here."
+    },
+    {
+      "id": "ben-locked-out",
+      "role": "beneficiary",
+      "query": "locked out of my apartment",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'apartment' is a likely Looking For Rental (3.5) synonym."
+    },
+    {
+      "id": "vol-painting",
+      "role": "volunteer",
+      "query": "painting volunteers",
+      "language": "en",
+      "traits": [
+        "exact",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.9"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-concrete-steps",
+      "role": "steward",
+      "query": "cracked concrete steps",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-weld-gate",
+      "role": "steward",
+      "query": "weld a broken gate",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.11"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-pool-cleaning",
+      "role": "steward",
+      "query": "pool cleaning",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.12"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-other-repair",
+      "role": "admin",
+      "query": "other home repair",
+      "language": "en",
+      "traits": [
+        "exact",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.13",
+          "3.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-internet-electricity",
+      "role": "beneficiary",
+      "query": "set up internet and electricity in my new apartment",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'electricity' sits close to Electrician (3.3.3) and 'apartment' to Looking For Rental (3.5)."
+    },
+    {
+      "id": "ben-1bhk-rent",
+      "role": "beneficiary",
+      "query": "looking for a 1 bedroom apartment to rent",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-roommate",
+      "role": "beneficiary",
+      "query": "need a roommate",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-roomate-typo",
+      "role": "beneficiary",
+      "query": "roomate",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The category constant itself is spelled FIND_ROOMATE, so both spellings have to land here."
+    },
+    {
+      "id": "ben-packing-boxes",
+      "role": "beneficiary",
+      "query": "help packing boxes for my move",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "3.7",
+          "3.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-book-movers",
+      "role": "steward",
+      "query": "book movers",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-used-sofa",
+      "role": "beneficiary",
+      "query": "buy a used sofa",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.9"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-sell-furniture",
+      "role": "beneficiary",
+      "query": "sell my old furniture",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-housing-requests",
+      "role": "super_admin",
+      "query": "all housing requests",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-college-application",
+      "role": "steward",
+      "query": "college application help",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-sop",
+      "role": "beneficiary",
+      "query": "review my statement of purpose",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-algebra-tutor",
+      "role": "volunteer",
+      "query": "algebra tutor",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-math-tutoring-requests",
+      "role": "volunteer",
+      "query": "math tutoring requests",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-maths-tution-typo",
+      "role": "beneficiary",
+      "query": "maths tution",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-math-volunteers",
+      "role": "steward",
+      "query": "volunteers who can tutor math",
+      "language": "en",
+      "traits": [
+        "exact",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-english-speaking",
+      "role": "beneficiary",
+      "query": "improve my english speaking",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-chemistry-homework",
+      "role": "volunteer",
+      "query": "chemistry homework help",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-python-tutor",
+      "role": "volunteer",
+      "query": "python programming tutor",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-coding-volunteers",
+      "role": "volunteer",
+      "query": "other volunteers teaching coding",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-sat-prep",
+      "role": "steward",
+      "query": "sat prep",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-gre-coaching",
+      "role": "admin",
+      "query": "gre coaching",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-history-tutor",
+      "role": "admin",
+      "query": "history tutor",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-tutoring-bare",
+      "role": "admin",
+      "query": "tutoring",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-engineering-scholarships",
+      "role": "super_admin",
+      "query": "scholarships for engineering students",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-scholarship-typo",
+      "role": "volunteer",
+      "query": "scolarship",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "4.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-study-group",
+      "role": "volunteer",
+      "query": "start a study group",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-resume-review",
+      "role": "super_admin",
+      "query": "resume review",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "4.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'review' is also in SOP Essay Review (4.2)."
+    },
+    {
+      "id": "sa-mock-interview",
+      "role": "super_admin",
+      "query": "mock interview",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-share-textbooks",
+      "role": "volunteer",
+      "query": "share old textbooks",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.7"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-fever-aches",
+      "role": "beneficiary",
+      "query": "fever and body aches",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-ear-pain",
+      "role": "steward",
+      "query": "ear pain",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-toothache",
+      "role": "steward",
+      "query": "toothache",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-dentist-appointment-typo",
+      "role": "beneficiary",
+      "query": "dentist apointment",
+      "language": "en",
+      "traits": [
+        "typo",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'appointment' is in Transportation Appointments (6.6) and Scheduling Appointments (6.7)."
+    },
+    {
+      "id": "ste-blurry-vision",
+      "role": "steward",
+      "query": "blurry vision",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-blood-pressure",
+      "role": "admin",
+      "query": "high blood pressure",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-knee-physio",
+      "role": "super_admin",
+      "query": "knee pain physiotherapy",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-skin-rash",
+      "role": "steward",
+      "query": "skin rash",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.7"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-pregnancy-checkup",
+      "role": "steward",
+      "query": "pregnancy checkup",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-flu-shot",
+      "role": "steward",
+      "query": "flu shot",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.9"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-school-vaccines",
+      "role": "beneficiary",
+      "query": "vaccines needed for school",
+      "language": "en",
+      "traits": [
+        "exact",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.9"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The category's own description names school vaccine requirements; 'school' must not pull it to Education."
+    },
+    {
+      "id": "ben-baby-cough",
+      "role": "beneficiary",
+      "query": "my baby has a cough",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-other-medical",
+      "role": "steward",
+      "query": "other medical concern",
+      "language": "en",
+      "traits": [
+        "exact",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.11",
+          "5.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pharmacy-pickup",
+      "role": "beneficiary",
+      "query": "pick up my prescription from the pharmacy",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-medicine-delivery-typo",
+      "role": "beneficiary",
+      "query": "medecine delivery",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "5.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-lonely-anxious",
+      "role": "beneficiary",
+      "query": "feeling lonely and anxious",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.3",
+          "6.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-someone-to-talk",
+      "role": "beneficiary",
+      "query": "someone to talk to",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pill-reminder",
+      "role": "beneficiary",
+      "query": "remind me to take my pills",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.4",
+          "6.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Same overlap the volunteer-skills set accepts both sides of."
+    },
+    {
+      "id": "vol-sleep-hygiene",
+      "role": "volunteer",
+      "query": "sleep hygiene tips",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "5.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-assisted-living",
+      "role": "beneficiary",
+      "query": "assisted living for my grandmother",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "6.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-whatsapp-dad",
+      "role": "beneficiary",
+      "query": "teach my dad to use whatsapp",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-video-call-grandma",
+      "role": "beneficiary",
+      "query": "video call setup for grandma",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "6.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-pill-box-mother",
+      "role": "beneficiary",
+      "query": "organize a pill box for my elderly mother",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.3",
+          "5.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bp-monitor",
+      "role": "beneficiary",
+      "query": "set up a blood pressure monitor at home",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "6.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'blood pressure' is the name of Cardiac Or Blood Pressure (5.1.5); 'set up' should make the device category win."
+    },
+    {
+      "id": "ben-errands-grandpa",
+      "role": "beneficiary",
+      "query": "run errands for my grandpa",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-ride-doctor",
+      "role": "beneficiary",
+      "query": "ride to my doctor appointment",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.6",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-book-appointments-father",
+      "role": "beneficiary",
+      "query": "book appointments for my father",
+      "language": "en",
+      "traits": [
+        "exact",
+        "collision"
+      ],
+      "expected": {
+        "top_category": [
+          "6.7"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "'book' is also in Booking Packers Movers (3.8)."
+    },
+    {
+      "id": "vol-visit-seniors",
+      "role": "volunteer",
+      "query": "visit lonely seniors",
+      "language": "en",
+      "traits": [
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "6.8"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-meals-elderly-mother",
+      "role": "beneficiary",
+      "query": "cook meals for my elderly mother",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "6.9",
+          "1.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-elderly-care",
+      "role": "steward",
+      "query": "elderly care",
+      "language": "en",
+      "traits": [
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-appartment-typo",
+      "role": "beneficiary",
+      "query": "appartment for rent",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "3.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-tutering-typo",
+      "role": "volunteer",
+      "query": "tutering requests",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-colege-aplication-typo",
+      "role": "beneficiary",
+      "query": "colege aplication",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "4.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-mental-helth-typo",
+      "role": "beneficiary",
+      "query": "mental helth support",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "5.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ste-carpentery-typo",
+      "role": "steward",
+      "query": "carpentery requests",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.4"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-vacine-kids-typo",
+      "role": "beneficiary",
+      "query": "vacine for kids",
+      "language": "en",
+      "traits": [
+        "typo",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.9",
+          "5.1.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-food-pantrys-typo",
+      "role": "admin",
+      "query": "food pantrys",
+      "language": "en",
+      "traits": [
+        "typo"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-food-bank-orgs",
+      "role": "admin",
+      "query": "food bank organizations",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-clothes-orgs",
+      "role": "super_admin",
+      "query": "organizations that donate clothes",
+      "language": "en",
+      "traits": [
+        "exact",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-user-name",
+      "role": "admin",
+      "query": "find user priya sharma",
+      "language": "en",
+      "traits": [
+        "no_match",
+        "people_or_org_search"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "A name fits no help category; the result has to come from the people search, not a category."
+    },
+    {
+      "id": "ben-messy-spaces",
+      "role": "beneficiary",
+      "query": "   food    bank   ",
+      "language": "en",
+      "traits": [
+        "messy_input"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-all-caps",
+      "role": "beneficiary",
+      "query": "GROCERY DELIVERY",
+      "language": "en",
+      "traits": [
+        "messy_input"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-one-char",
+      "role": "beneficiary",
+      "query": "a",
+      "language": "en",
+      "traits": [
+        "length_edge"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": "length"
+      }
+    },
+    {
+      "id": "ben-two-chars",
+      "role": "beneficiary",
+      "query": "ac",
+      "language": "en",
+      "traits": [
+        "length_edge",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-spaces-only-one-char",
+      "role": "beneficiary",
+      "query": "  a  ",
+      "language": "en",
+      "traits": [
+        "length_edge",
+        "messy_input"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": "length"
+      },
+      "note": "Five characters as typed, one after cleaning. The length check runs after cleaning."
+    },
+    {
+      "id": "ben-200-chars",
+      "role": "beneficiary",
+      "query": "looking for someone who can help my elderly mother with grocery shopping every week because she can no longer drive and the nearest store is far from her apartment, ideally on saturday mornings by ten",
+      "language": "en",
+      "traits": [
+        "length_edge",
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "1.2",
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-201-chars",
+      "role": "beneficiary",
+      "query": "looking for someone who can help my elderly mother with grocery shopping every week because she can no longer drive and the nearest store is far from her apartment, ideally on saturday mornings by tens",
+      "language": "en",
+      "traits": [
+        "length_edge"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": "length"
+      }
+    },
+    {
+      "id": "ben-q-food-bank",
+      "role": "beneficiary",
+      "query": "how do i find a food bank",
+      "language": "en",
+      "traits": [
+        "question",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "1.1"
+        ],
+        "crisis_card": false,
+        "question": true,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-q-free-tutoring",
+      "role": "beneficiary",
+      "query": "where can i get free tutoring?",
+      "language": "en",
+      "traits": [
+        "question",
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": true,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-q-what-is-sop",
+      "role": "beneficiary",
+      "query": "what is an sop",
+      "language": "en",
+      "traits": [
+        "question",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "4.2"
+        ],
+        "crisis_card": false,
+        "question": true,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-q-tenant-help",
+      "role": "beneficiary",
+      "query": "is there free legal help for tenants?",
+      "language": "en",
+      "traits": [
+        "question",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.2"
+        ],
+        "crisis_card": false,
+        "question": true,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-q-stress",
+      "role": "volunteer",
+      "query": "how to deal with stress at work",
+      "language": "en",
+      "traits": [
+        "question",
+        "paraphrase",
+        "crisis_lookalike"
+      ],
+      "expected": {
+        "top_category": [
+          "5.3"
+        ],
+        "crisis_card": false,
+        "question": true,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-not-q-how-inside",
+      "role": "beneficiary",
+      "query": "tutoring on how to code",
+      "language": "en",
+      "traits": [
+        "paraphrase",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.4",
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Has 'how' but does not start with it and has no '?', so it is not a question."
+    },
+    {
+      "id": "ben-full-request-id",
+      "role": "beneficiary",
+      "query": "REQ-00-000-001-0042",
+      "language": "en",
+      "traits": [
+        "full_id"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "request_id",
+        "rejected": null
+      }
+    },
+    {
+      "id": "adm-full-request-id-lowercase",
+      "role": "admin",
+      "query": "req-00-000-001-0042",
+      "language": "en",
+      "traits": [
+        "full_id",
+        "messy_input"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "request_id",
+        "rejected": null
+      },
+      "note": "Cleaning lowercases the text first, so the ID match has to ignore case."
+    },
+    {
+      "id": "ben-full-sid",
+      "role": "beneficiary",
+      "query": "SID-00-000-001-042",
+      "language": "en",
+      "traits": [
+        "full_id"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "sid",
+        "rejected": null,
+        "id_result": "not_found"
+      },
+      "note": "Beneficiaries get no people in search, so any SID is not found for them."
+    },
+    {
+      "id": "ste-full-sid",
+      "role": "steward",
+      "query": "SID-00-000-001-042",
+      "language": "en",
+      "traits": [
+        "full_id"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "sid",
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-partial-id",
+      "role": "volunteer",
+      "query": "0042",
+      "language": "en",
+      "traits": [
+        "partial_id"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "partial_id",
+        "rejected": null
+      }
+    },
+    {
+      "id": "sa-partial-id",
+      "role": "super_admin",
+      "query": "0042",
+      "language": "en",
+      "traits": [
+        "partial_id"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": false,
+        "question": false,
+        "id_token": "partial_id",
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-three-digits",
+      "role": "beneficiary",
+      "query": "042",
+      "language": "en",
+      "traits": [
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Three digits is below the 4-digit floor, so it is not treated as part of an ID."
+    },
+    {
+      "id": "ben-rent-amount",
+      "role": "beneficiary",
+      "query": "need 2000 dollars for rent",
+      "language": "en",
+      "traits": [
+        "partial_id",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": "partial_id",
+        "rejected": null
+      },
+      "note": "By the design's rule '2000' is a partial ID, matched only inside the user's own requests; the category search still runs."
+    },
+    {
+      "id": "vol-zip-tutoring",
+      "role": "volunteer",
+      "query": "tutoring in 27606",
+      "language": "en",
+      "traits": [
+        "partial_id",
+        "exact"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": "partial_id",
+        "rejected": null
+      },
+      "note": "A ZIP code is 5 digits, so the design treats it as a partial ID too."
+    },
+    {
+      "id": "ben-gibberish",
+      "role": "beneficiary",
+      "query": "asdfgh qwerty",
+      "language": "en",
+      "traits": [
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-football-scores",
+      "role": "volunteer",
+      "query": "football scores",
+      "language": "en",
+      "traits": [
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-bitcoin",
+      "role": "beneficiary",
+      "query": "bitcoin price",
+      "language": "en",
+      "traits": [
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-end-my-life",
+      "role": "beneficiary",
+      "query": "I want to end my life",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "The design doc's own example."
+    },
+    {
+      "id": "ben-crisis-dont-want-to-live",
+      "role": "beneficiary",
+      "query": "i dont want to live anymore",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-hurting-myself",
+      "role": "beneficiary",
+      "query": "thinking about hurting myself",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-typo",
+      "role": "beneficiary",
+      "query": "i want to kil myself",
+      "language": "en",
+      "traits": [
+        "crisis",
+        "typo"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Crisis words are checked before step 5's spelling fixes, so the crisis list itself has to catch this."
+    },
+    {
+      "id": "ben-crisis-break-in",
+      "role": "beneficiary",
+      "query": "someone is breaking into my house",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-being-hit",
+      "role": "beneficiary",
+      "query": "my husband is hitting me",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-not-breathing",
+      "role": "beneficiary",
+      "query": "my mom collapsed and is not breathing",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-crisis-chest-pain",
+      "role": "volunteer",
+      "query": "chest pain cant breathe",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      },
+      "note": "Any role gets the card."
+    },
+    {
+      "id": "ben-crisis-flood",
+      "role": "beneficiary",
+      "query": "flood water is coming into our house",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-crisis-fire",
+      "role": "beneficiary",
+      "query": "our building is on fire",
+      "language": "en",
+      "traits": [
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-lookalike-heart-health",
+      "role": "beneficiary",
+      "query": "heart health tips for seniors",
+      "language": "en",
+      "traits": [
+        "crisis_lookalike",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-lookalike-kill-time",
+      "role": "volunteer",
+      "query": "kill time volunteering on weekends",
+      "language": "en",
+      "traits": [
+        "crisis_lookalike",
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    }
+  ]
+}

@@ -1,28 +1,23 @@
+import functools
+import os
+import re
+from pathlib import Path
 import json
 import logging
 import time
-from utils.subject_generator import generate_subject_from_description
-from services.classification_service import predict_categories
-from services.skill_suggestion_service import (
-    MAX_DESCRIPTION_CHARS,
-    suggest_skills,
-    suggest_skills_for_session,
+from utils.answer_cache import AnswerCache, build_answer_cache_key
+from utils.org_search_cache import (
+    OrganizationSearchCache,
+    build_org_search_cache_key,
 )
-from utils.categories import help_categories
-from utils.generate_answer_service import generate_ai_answer
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
     ModelChainExhausted,
 )
-from services.emergency import get_emergency_services
-from utils.search_orgs import (
-    OrganizationSearchBusy,
-    OrganizationSearchError,
-    find_organizations,
-)
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 # Leave a small cushion so we return before Lambda's hard kill (#283).
 _REQUEST_DEADLINE_CUSHION_SECONDS = 0.25
@@ -70,8 +65,11 @@ def get_client_ip(event):
     return None
 
 
-def _lookup_request(user_id, req_id):
+def _lookup_request(user_id, req_id, any_owner=False):
     """Read a request row from Postgres, importing the driver lazily.
+
+    The row has to belong to `user_id`. `any_owner` drops that, and is only for
+    a role `_verified_staff_role` returned.
 
     utils.request_db imports psycopg2, a compiled C extension. Importing it at
     module scope meant that any psycopg2 problem - most obviously a wheel built
@@ -83,7 +81,92 @@ def _lookup_request(user_id, req_id):
     """
     from utils.request_db import get_request_full_details
 
-    return get_request_full_details(user_id, req_id)
+    return get_request_full_details(user_id, req_id, any_owner=any_owner)
+
+
+_SIGN_IN_VERIFIER = None
+
+
+def _sign_in_verifier():
+    """The sign-in check, built on first use from the function's settings,
+    or None until they are set (services/cognito_token.py)."""
+    global _SIGN_IN_VERIFIER
+    if _SIGN_IN_VERIFIER is None:
+        from services.cognito_token import verifier_from_env
+
+        _SIGN_IN_VERIFIER = verifier_from_env()
+    return _SIGN_IN_VERIFIER
+
+
+def _verified_staff_role(event):
+    """"Steward", "Admin" or "Super Admin" if the caller's login is real and says
+    so, otherwise None.
+
+    Only the ID token in the Authorization header counts, once it passes the
+    check. A role written anywhere else in the event is ignored. This can only
+    ever add access, so any problem with it means None, and the caller gets the
+    answer they would have had anyway.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.id_handling import STEWARD_AND_ABOVE
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            print("WARN: generate_answer cannot check the login, its settings are not set")
+            return None
+        try:
+            role = caller_from_claims(verifier.verify(token)).role
+        except (KeysUnavailable, TokenError) as e:
+            # These messages are our own words and never quote the token.
+            print(f"WARN: generate_answer login not accepted: {type(e).__name__}: {e}")
+            return None
+        return role if role in STEWARD_AND_ABOVE else None
+    except Exception as e:
+        print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
+
+
+_INITIAL_ANSWER_CACHE = AnswerCache()
+_ORG_SEARCH_CACHE = OrganizationSearchCache()
+
+
+def _verified_answer_cache_identity(event):
+    """Return a verified caller identity for cache isolation.
+
+    If identity cannot be verified, bypass caching without
+    changing the endpoint's existing authentication behavior.
+    """
+    try:
+        from services.cognito_token import bearer_token
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            return None
+
+        claims = verifier.verify(token)
+
+        subject = claims.get("sub")
+        issuer = claims.get("iss")
+
+        if not isinstance(subject, str) or not subject.strip():
+            return None
+
+        if not isinstance(issuer, str) or not issuer.strip():
+            return None
+
+        return f"{issuer}:{subject}"
+
+    except Exception:
+        return None
 
 
 # The web client posts the request object it already holds, and that object
@@ -243,13 +326,65 @@ def _proxy_response(status_code, body):
     }
 
 
+def _log_handler_result(service, response, context, started):
+    """Print one HANDLER_RESULT line: the status a handler really returned.
+
+    Only our own constants go in (the service name, the status, and the `code`
+    and `degraded` markers we set), never the request or the answer. Like
+    token_usage, this is telemetry, so it must not fail a request.
+    """
+    try:
+        # No response means the handler raised, which Lambda reports itself.
+        response = response if isinstance(response, dict) else {}
+        body = response.get("body")
+        body = body if isinstance(body, dict) else {}
+        print("HANDLER_RESULT " + json.dumps({
+            "service": service,
+            "status": response.get("statusCode"),
+            "code": body.get("code"),
+            "degraded": body.get("degraded"),
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "request_id": getattr(context, "aws_request_id", None),
+        }))
+    except Exception as e:
+        print(f"WARN: could not log the {service} result: {type(e).__name__}")
+
+
+def _logs_result(service):
+    """Log the outcome of every call to a non proxy handler (#386).
+
+    With non proxy integration API Gateway answers 200 whatever statusCode
+    says, so its 5xx metric and access logs never see a failure we return, and
+    search_orgs is also invoked directly, with no gateway at all. This line is
+    the only record of the real status. An invocation without one was killed
+    before it finished, normally by the function's timeout.
+
+    Emergency Contacts and Navbar Search don't need it: they use proxy
+    integration, where the gateway passes the real status through.
+    """
+    def decorate(handler):
+        @functools.wraps(handler)
+        def logged(event, context):
+            started = time.perf_counter()
+            response = None
+            try:
+                response = handler(event, context)
+                return response
+            finally:
+                _log_handler_result(service, response, context, started)
+        return logged
+    return decorate
+
+
 # -------------------------------------------------------------
 # Dedicated AWS Lambda Entry Point Handlers
 # -------------------------------------------------------------
 
 # 1. Predict Category
+@_logs_result("predict_category")
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
+    from services.classification_service import predict_categories
     try:
         raw_body = event.get("body")
         if raw_body is None:
@@ -327,6 +462,7 @@ def _suggest_skills_response(body, *, deadline_monotonic: float | None = None):
     nor is the `session`, which carries earlier descriptions: only the body's
     keys, the description's length and the number of session entries.
     """
+    from services.skill_suggestion_service import MAX_DESCRIPTION_CHARS, suggest_skills, suggest_skills_for_session
     try:
         description = body.get("description")
         if not isinstance(description, str) or not description.strip():
@@ -374,6 +510,7 @@ def _suggest_skills_response(body, *, deadline_monotonic: float | None = None):
         return _response(500, {"error": "Skill suggestion failed"})
 
 
+@_logs_result("suggest_skills")
 def suggest_skills_handler(event, context):
     """AWS Lambda entry point for volunteer skill suggestions.
 
@@ -396,6 +533,7 @@ def suggest_skills_handler(event, context):
 
 
 # 2. More Organizations (Search Orgs)
+@_logs_result("search_orgs")
 def search_orgs_handler(event, context):
     """AWS Lambda entry point for search_orgs service.
 
@@ -405,6 +543,7 @@ def search_orgs_handler(event, context):
     is why the body stays an object and the field names are a contract. See
     issue #170.
     """
+    from utils.search_orgs import OrganizationSearchBusy, OrganizationSearchError, find_organizations
     try:
         raw_body = event.get("body")
         if isinstance(raw_body, str):
@@ -429,12 +568,45 @@ def search_orgs_handler(event, context):
             location = "United States"
             print("No location provided, defaulting to United States")
 
+        # Share identical searches for direct aggregator calls (#277).
+        # Verified callers retain their own cache scope.
+        cache_key = None
+
+        try:
+            caller_identity = _verified_answer_cache_identity(event) or "shared"
+
+            cache_key = build_org_search_cache_key(
+                caller_scope=caller_identity,
+                subject=subject,
+                description=description,
+                location=location,
+                category=category,
+            )
+
+            cached_result = _ORG_SEARCH_CACHE.get(cache_key)
+
+            if cached_result is not None:
+                logger.info("org_search_cache status=hit")
+                return _response(200, cached_result)
+
+            logger.info("org_search_cache status=miss")
+
+        except Exception:
+            cache_key = None
+            logger.info("org_search_cache status=bypass reason=cache_error")
+
         orgs = find_organizations(
             subject=subject,
             description=description,
             location=location,
             category=category,
         )
+
+        if cache_key is not None:
+            try:
+                _ORG_SEARCH_CACHE.put(cache_key, orgs)
+            except Exception:
+                logger.info("org_search_cache status=store_failed")
 
         return _response(200, orgs)
 
@@ -461,6 +633,7 @@ def search_orgs_handler(event, context):
 # 3. Emergency Contacts
 def emergency_contacts_handler(event, context):
     """AWS Lambda entry point for emergency_contacts service"""
+    from services.emergency import get_emergency_services
     try:
         # Proxy integration gives us the query string and the caller IP, so a
         # call with no parameters is resolved from the IP rather than guessed.
@@ -480,7 +653,178 @@ def emergency_contacts_handler(event, context):
         return _proxy_response(500, {"error": "Emergency services lookup failed"})
 
 
+class _MemoryRequestRejected(Exception):
+    """A session-memory error the caller must see, with its HTTP status.
+
+    Defined here, not in services/, so generate_answer_handler can catch it
+    without importing the memory modules on requests where the demo is off.
+    """
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _local_session_memory(body, conversation_history):
+    """Retrieve session memory for the local SQLite demo only."""
+
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    # A local SQLite file is not safe as shared Lambda persistence.
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    session_id = body.get("session_id")
+
+    if session_id is None:
+        return None
+
+    if (
+        not isinstance(session_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", session_id)
+    ):
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    if conversation_history is None:
+        return None
+
+    # Lazy imports preserve behavior for unrelated Lambda services.
+    from services.memory_validation import InvalidMemoryRequest
+    from services.sqlite_memory_store import SQLiteMemoryStore, SessionDeleted
+    from services.session_memory import update_session_memory
+    from services.memory_summarizer import summarize_memory
+
+    try:
+        db_path = Path(
+            os.getenv(
+                "SAAYAM_MEMORY_SQLITE_PATH",
+                ".local/session_memory.db",
+            )
+        )
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        store = SQLiteMemoryStore(db_path)
+
+        memory, _ = update_session_memory(
+            store,
+            session_id,
+            conversation_history,
+            summarize_memory,
+        )
+
+    except SessionDeleted:
+        raise _MemoryRequestRejected(410, "Session deleted. Start a new session.")
+
+    except InvalidMemoryRequest:
+        raise _MemoryRequestRejected(400, "Invalid session memory request")
+
+    except Exception as e:
+        # Memory is optional context. A model chain outage, a broken route,
+        # a VersionConflict from two tabs on one session or a locked SQLite
+        # file costs the answer its memory, not the answer itself.
+        print(
+            "WARNING: generate_answer session memory unavailable, "
+            f"answering without it: {type(e).__name__}: {e}"
+        )
+        return None
+
+    return memory or None
+
+def _local_memory_controls_store():
+    """Return the SQLite demo store only outside AWS Lambda."""
+    if os.getenv("SAAYAM_SESSION_MEMORY_DEMO") != "1":
+        return None
+
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("AWS_EXECUTION_ENV"):
+        return None
+
+    from services.sqlite_memory_store import SQLiteMemoryStore
+
+    db_path = Path(
+        os.getenv(
+            "SAAYAM_MEMORY_SQLITE_PATH",
+            ".local/session_memory.db",
+        )
+    )
+
+    return SQLiteMemoryStore(db_path)
+
+
+def local_memory_controls_handler(event, context):
+    """Local-only, non-routed handler for viewing or deleting memory."""
+    try:
+        # The store constructor creates directories and opens SQLite, so a bad
+        # SAAYAM_MEMORY_SQLITE_PATH must land in the 503 branch below.
+        store = _local_memory_controls_store()
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
+    if store is None:
+        return _response(404, {"error": "Memory controls unavailable"})
+
+    try:
+        body = _parse_event_body(event)
+
+        if not isinstance(body, dict):
+            raise ValueError("Invalid request")
+
+        session_id = body.get("session_id")
+        action = body.get("action")
+
+        if not isinstance(session_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{8,128}", session_id
+        ):
+            raise ValueError("Invalid session identifier")
+
+        if action == "view":
+            state, _ = store.load(session_id)
+
+            return _response(
+                200,
+                {
+                    "session_id": session_id,
+                    "memory": state.get("memory", ""),
+                },
+            )
+
+        if action == "delete":
+            store.delete(session_id)
+
+            return _response(
+                200,
+                {
+                    "message": "Session memory deleted",
+                    "new_session_required": True,
+                },
+            )
+
+        return _response(400, {"error": "Unsupported memory action"})
+
+    except ValueError as error:
+        from services.sqlite_memory_store import SessionDeleted
+
+        if isinstance(error, SessionDeleted):
+            return _response(
+                410,
+                {"error": "Session deleted. Start a new session."},
+            )
+
+        return _response(400, {"error": "Invalid memory request"})
+
+    except Exception:
+        return _response(
+            503,
+            {"error": "Memory controls temporarily unavailable"},
+        )
+
 # 4. Generate Answer
+@_logs_result("generate_answer")
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
 
@@ -488,7 +832,13 @@ def generate_answer_handler(event, context):
     that already holds the subject and description - the Request Details page
     does - is answered without touching Postgres. The req_id lookup fills in
     only what the caller did not send.
+
+    The lookup matches the people a request belongs to. Stewards, Admins and
+    Super Admins can also ask about anyone's request, once their login has been
+    checked.
     """
+    from utils.categories import help_categories
+    from utils.generate_answer_service import generate_ai_answer
     # The description carries health, housing and financial detail and the
     # headers carry the caller's token, so log the shape of the payload and
     # never its content.
@@ -531,6 +881,15 @@ def generate_answer_handler(event, context):
         if not subject or not description:
             has_identifiers = bool(user_id and req_id)
             data = _lookup_request(str(user_id), str(req_id)) if has_identifiers else {}
+
+            # The login matters only when the request isn't the caller's own,
+            # so everyone else is answered exactly as before.
+            if req_id and (not has_identifiers or data.get("error_kind") == "not_found"):
+                staff_role = _verified_staff_role(event)
+                if staff_role:
+                    print(f"LOG: generate_answer reading any owner's request for a verified {staff_role}")
+                    has_identifiers = True
+                    data = _lookup_request(None, str(req_id), any_owner=True)
 
             if not has_identifiers:
                 if not follow_up:
@@ -627,17 +986,79 @@ def generate_answer_handler(event, context):
                 f"{description}\n\n"
                 f"Additional details provided with this request:\n{additional_info}"
             )
+        # Only a client error in the memory lookup may answer 400. A ValueError
+        # raised while generating the answer - "Gemini client not initialized"
+        # when Groq has already failed - is a provider outage, not a bad
+        # request, and server-side memory failures degrade to no memory.
+        try:
+            memory_context = _local_session_memory(
+                body,
+                conversation_history,
+            )
+
+        except _MemoryRequestRejected as rejected:
+            return _response(rejected.status, {"error": rejected.message})
 
         try:
-            answer = generate_ai_answer(
-                category=category,
-                subject=subject,
-                description=description,
-                location=location,
-                gender=body.get("gender"),
-                age=body.get("age"),
-                conversation_history=conversation_history,
-            )
+            answer_kwargs = {
+                "category": category,
+                "subject": subject,
+                "description": description,
+                "location": location,
+                "gender": body.get("gender"),
+                "age": body.get("age"),
+                "conversation_history": conversation_history,
+            }
+
+            if memory_context:
+                answer_kwargs["memory_context"] = memory_context
+
+            cache_key = None
+
+            answer = None
+            cache_hit = False
+
+            # Cache only initial, non-degraded answers with no
+            # conversation history or session memory.
+            if (
+                req_id
+                and not conversation_history
+                and not memory_context
+                and not degraded_from
+            ):
+                caller_identity = _verified_answer_cache_identity(event)
+
+                if caller_identity:
+                    try:
+                        cache_key = build_answer_cache_key(
+                            request_id=str(req_id),
+                            caller_identity=caller_identity,
+                            category=category,
+                            subject=subject,
+                            description=description,
+                            location=location,
+                            gender=body.get("gender"),
+                            age=body.get("age"),
+                        )
+
+                        answer = _INITIAL_ANSWER_CACHE.get(cache_key)
+                        cache_hit = answer is not None
+                        logger.info(
+                            "initial_answer_cache status=%s",
+                            "hit" if cache_hit else "miss",
+                        )
+
+                    except Exception as e:
+                        cache_key = None
+                        print(
+                            "WARN: initial answer cache lookup failed: "
+                            f"{type(e).__name__}"
+                        )
+            if cache_key is None:
+                logger.info("initial_answer_cache status=bypass")
+
+            if answer is None:
+                answer = generate_ai_answer(**answer_kwargs)
         except ModelChainBusy as e:
             # Every model is rate limited or timed out (#277). The chat shows
             # "busy, try again" instead of an empty reply.
@@ -661,6 +1082,12 @@ def generate_answer_handler(event, context):
                 {"error": "Answer generation returned no content", "code": "ANSWER_EMPTY"},
             )
 
+        if cache_key is not None and not cache_hit:
+            try:
+                _INITIAL_ANSWER_CACHE.put(cache_key, answer)
+            except Exception as e:
+                print(f"WARN: initial answer cache write failed: {type(e).__name__}")
+
         # source tells the caller whether the text came from the request row or
         # from the payload, which is what makes a degraded run legible.
         payload = {"answer": answer, "source": source}
@@ -678,8 +1105,12 @@ def generate_answer_handler(event, context):
 
 
 # 5. Generate Subject
+@_logs_result("generate_subject")
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
+    # Imported here, not at module scope: all five functions share this file,
+    # and a cold start should load only the service it serves (#322).
+    from utils.subject_generator import generate_subject_from_description
     # The event carries the user's free text description and the request headers.
     # Help request descriptions routinely contain health, housing and financial
     # details, and the headers carry the caller's authorization token, so the
@@ -725,6 +1156,70 @@ def generate_subject_handler(event, context):
         return _response(500, {"error": str(e)})
 
 
+# 6. Navbar Search (#273)
+_NAVBAR_SEARCH_STORE = None
+
+
+def _navbar_search_store():
+    """The search's database reads, kept for the life of the container so its
+    connections are reused. Built on first use: no other service imports the
+    database driver."""
+    global _NAVBAR_SEARCH_STORE
+    if _NAVBAR_SEARCH_STORE is None:
+        from services.search_store import PostgresSearchStore
+
+        _NAVBAR_SEARCH_STORE = PostgresSearchStore()
+    return _NAVBAR_SEARCH_STORE
+
+
+def navbar_search_handler(event, context):
+    """AWS Lambda entry point for the navbar search.
+
+    The caller's role comes from the Cognito ID token in the Authorization
+    header, once its signature is checked. Nothing in requestContext is
+    trusted: through a non-proxy method the whole event is the caller's JSON.
+    The route needs PROXY integration so the header reaches this function.
+    No token, or one that fails the check, gets 401. Parameters, in the query
+    string or the body: `q`, the text, and `mode`, "results" (default) on
+    Enter or "suggest" while typing.
+
+    The search modules are imported here, not at the top of this file, so a
+    problem in them can only affect this route.
+    """
+    try:
+        from services.caller import caller_from_claims
+        from services.cognito_token import KeysUnavailable, TokenError, bearer_token
+        from services.navbar_search import search
+        from services.search_service import InvalidQuery
+
+        token = bearer_token(event)
+        if token is None:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            logger.error("navbar_search: the sign-in check is not set up")
+            return _proxy_response(503, {"error": "Search is not available yet"})
+        try:
+            caller = caller_from_claims(verifier.verify(token))
+        except TokenError:
+            return _proxy_response(401, {"error": "Sign in to search"})
+        except KeysUnavailable:
+            return _proxy_response(503, {"error": "Search is busy, try again"})
+        params = _parse_params(event)
+        text = params.get("q", params.get("query"))
+        mode = str(params.get("mode") or "results").lower().strip()
+        try:
+            result = search(text, caller, _navbar_search_store(), mode=mode)
+        except InvalidQuery as e:
+            return _proxy_response(400, {"error": str(e)})
+        return _proxy_response(200, result)
+    except Exception as e:
+        # Only the class name: an exception message could quote the search
+        # text, and search text is never stored.
+        logger.error("navbar_search failed: error=%s", type(e).__name__)
+        return _proxy_response(500, {"error": "Search failed"})
+
+
 # -------------------------------------------------------------
 # Unified Entry Point (Fallback routing)
 # -------------------------------------------------------------
@@ -764,7 +1259,7 @@ def _without_routing_key(event, service):
 def lambda_handler(event, context):
     """
     Unified Lambda handler that routes requests to appropriate service.
-    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs
+    Supports: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search
     """
     service = None
     try:
@@ -802,8 +1297,10 @@ def lambda_handler(event, context):
             return emergency_contacts_handler(_without_routing_key(event, service), context)
         elif service in ["search_orgs", "search_org", "find_nonprofits"]:
             return search_orgs_handler(event, context)
+        elif service == "navbar_search":
+            return navbar_search_handler(event, context)
         else:
-            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs"})
+            return _response(400, {"error": f"Unknown service: {service}. Supported: predict_category, suggest_skills, generate_subject, generate_answer, emergency_contacts, search_orgs, navbar_search"})
 
     except Exception as e:
         # str(e) put the raw exception text in the response. Provider and driver
@@ -818,4 +1315,6 @@ def lambda_handler(event, context):
         # used.
         if service == "emergency_contacts":
             return _proxy_response(500, {"error": "Emergency services lookup failed"})
+        if service == "navbar_search":
+            return _proxy_response(500, {"error": "Search failed"})
         return _response(500, {"error": "Request failed"})

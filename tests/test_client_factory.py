@@ -124,6 +124,7 @@ def test_groq_factory_uses_the_target_model_temperature_and_credentials(monkeypa
             "temperature": 0.17,
             "request_timeout": client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS,
             "max_retries": client_module.DEFAULT_MODEL_MAX_RETRIES,
+            "http_client": client_module.groq_http_client(),
             "reasoning_effort": "low",
         }
     ]
@@ -469,6 +470,8 @@ def test_raw_sdk_clients_are_built_with_shared_limits(monkeypatch):
 
     assert groq_kwargs[0]["timeout"] == client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS
     assert groq_kwargs[0]["max_retries"] == client_module.DEFAULT_MODEL_MAX_RETRIES
+    # Rate-limit headers are read through the shared httpx client (#277).
+    assert groq_kwargs[0]["http_client"] is client_module.groq_http_client()
     assert gemini_kwargs[0]["http_options"]["timeout"] == int(
         client_module.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS * 1000
     )
