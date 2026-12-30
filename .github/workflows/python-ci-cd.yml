@@ -357,16 +357,66 @@
               "navbar_search:lambda_function.navbar_search_handler"
             )
 
+            ENVIRONMENT_FILE=$(mktemp)
+
             deploy_function() {
               local LAMBDA_FUNCTION_NAME="$1"
               local HANDLER="$2"
               local SERVICE="$3"
               local ARN_PARAMETER="/ci-cd/lambda-arns/${ENV_PATH}/${SERVICE}"
+              local CONFIG_ENV_PATH="$ENV_PATH"
+              local SERVICE_CONFIG_PATH
+              local BASE_CONFIG_PATH
+              local CONFIG_RESULT
+              local CONFIG_JSON
+              local ROLE_ARN
+              local VARIABLES_JSON
               local LOOKUP_RESULT
               local STORED_ARN
               local ACTUAL_NAME
               local EXISTING_RESULT
               local CREATED_ARN
+
+              # TEMPORARY PERSONAL BRANCH TEST: no mock config exists yet; use test config.
+              if [[ "$ENV_PATH" == "mock" ]]; then
+                CONFIG_ENV_PATH="test"
+              fi
+
+              SERVICE_CONFIG_PATH="/ci-cd/genai/lambda-config/${CONFIG_ENV_PATH}/${SERVICE}"
+              BASE_CONFIG_PATH="/ci-cd/genai/lambda-config/${CONFIG_ENV_PATH}"
+              if CONFIG_RESULT=$(aws ssm get-parameter \
+                --name "$SERVICE_CONFIG_PATH" \
+                --with-decryption \
+                --query "Parameter.Value" \
+                --output text 2>&1); then
+                CONFIG_JSON="$CONFIG_RESULT"
+                echo "Using service Lambda config: $SERVICE_CONFIG_PATH"
+              elif [[ "$CONFIG_RESULT" == *"(ParameterNotFound)"* ]]; then
+                if CONFIG_RESULT=$(aws ssm get-parameter \
+                  --name "$BASE_CONFIG_PATH" \
+                  --with-decryption \
+                  --query "Parameter.Value" \
+                  --output text 2>&1); then
+                  CONFIG_JSON="$CONFIG_RESULT"
+                  echo "Using base Lambda config: $BASE_CONFIG_PATH"
+                else
+                  echo "::error::Unable to read base Lambda config $BASE_CONFIG_PATH: $CONFIG_RESULT" >&2
+                  return 1
+                fi
+              else
+                echo "::error::Unable to read service Lambda config $SERVICE_CONFIG_PATH: $CONFIG_RESULT" >&2
+                return 1
+              fi
+
+              if ! ROLE_ARN=$(jq -er '.RoleArn | select(type == "string" and length > 0)' <<< "$CONFIG_JSON"); then
+                echo "::error::Lambda config for $SERVICE is missing a valid RoleArn." >&2
+                return 1
+              fi
+              if ! VARIABLES_JSON=$(jq -ce '.Variables // {} | select(type == "object")' <<< "$CONFIG_JSON"); then
+                echo "::error::Lambda config for $SERVICE must have Variables as a JSON object." >&2
+                return 1
+              fi
+              printf '{"Variables":%s}\n' "$VARIABLES_JSON" > "$ENVIRONMENT_FILE" || return $?
 
               if LOOKUP_RESULT=$(aws ssm get-parameter \
                 --name "$ARN_PARAMETER" \
@@ -396,7 +446,9 @@
                 aws lambda update-function-configuration \
                   --function-name "$STORED_ARN" \
                   --handler "$HANDLER" \
-                  --layers "$LAYER_ARN" || return $?
+                  --layers "$LAYER_ARN" \
+                  --role "$ROLE_ARN" \
+                  --environment "file://$ENVIRONMENT_FILE" || return $?
                 aws lambda wait function-updated \
                   --function-name "$STORED_ARN" || return $?
               else
@@ -421,9 +473,10 @@
                   --function-name "$LAMBDA_FUNCTION_NAME" \
                   --runtime python3.11 \
                   --handler "$HANDLER" \
-                  --role "${{ secrets.AWS_AI_LAMBDA_ROLE_ARN }}" \
+                  --role "$ROLE_ARN" \
                   --code "S3Bucket=${{ env.S3_BUCKET }},S3Key=$CODE_KEY" \
                   --layers "$LAYER_ARN" \
+                  --environment "file://$ENVIRONMENT_FILE" \
                   --timeout 120 \
                   --memory-size 1024 \
                   --no-publish \
@@ -461,6 +514,8 @@
               fi
             done
 
+            rm -f "$ENVIRONMENT_FILE"
+
             if [[ "${#FAILED_FUNCTIONS[@]}" -gt 0 ]]; then
               echo "::error::Failed Lambda deployments: ${FAILED_FUNCTIONS[*]}"
               exit 1
@@ -486,20 +541,20 @@
             python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
         # TEMPORARY PERSONAL BRANCH TEST: remove these steps when testing is complete.
-        # Temporarily disabled while testing from the personal branch.
-        # Uncomment these steps when mock smoke testing is wanted.
-        # - name: Set up Python for mock smoke test
-        #   if: steps.upload-to-s3.outputs.env_path == 'mock'
-        #   uses: actions/setup-python@v5
-        #   with:
-        #     python-version: "3.11"
-        #
-        # - name: Smoke test mock router
-        #   if: steps.upload-to-s3.outputs.env_path == 'mock'
-        #   run: |
-        #     python -m pip install --quiet boto3
-        #     FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_mock"
-        #     python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
+        # Sets up Python and runs the existing fixtures against the isolated mock router.
+        - name: Set up Python for mock smoke test
+          if: steps.upload-to-s3.outputs.env_path == 'mock'
+          uses: actions/setup-python@v5
+          with:
+            python-version: "3.11"
+
+        # Fails the personal-branch deployment if the mock router returns unexpected results.
+        - name: Smoke test mock router
+          if: steps.upload-to-s3.outputs.env_path == 'mock'
+          run: |
+            python -m pip install --quiet boto3
+            FUNCTION="${{ env.LAMBDA_NAME_PREFIX }}_router_mock"
+            python tools/smoke_check.py --function "$FUNCTION" --fixtures tests/smoke
 
         # Deletes older code/layer ZIP pairs under this deployment's S3 prefix, keeping five timestamped pairs.
         - name: Clean up S3 archives (keep latest 5 deployments)
