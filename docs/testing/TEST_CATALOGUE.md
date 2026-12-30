@@ -42,10 +42,11 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
 | [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
+| [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 74 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 96 |
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
@@ -54,6 +55,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
 | [`tests/test_prompt_prefix.py`](../../tests/test_prompt_prefix.py) | Unit | #277 | `stable prompt prefix for Groq prompt caching` | 3 |
 | [`tests/test_provider_key_settings.py`](../../tests/test_provider_key_settings.py) | Unit | #252 | `utils/client.py key names` | 3 |
+| [`tests/test_question_words.py`](../../tests/test_question_words.py) | - | #273 | `config/question_words.json` | 37 |
 | [`tests/test_request_db_schema.py`](../../tests/test_request_db_schema.py) | Unit | #169 | `utils/request_db.py` | 56 |
 | [`tests/test_response_contract.py`](../../tests/test_response_contract.py) | Contract | #146, #169, #170 | `response envelopes` | 12 |
 | [`tests/test_router.py`](../../tests/test_router.py) | Integration | #171 | `lambda_function.lambda_handler` | 36 |
@@ -71,7 +73,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1570** |
+| | | | **Total** | **1640** |
 
 ## Every test
 
@@ -582,6 +584,24 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 
 > 20 test functions expand to 32 cases through parametrisation.
 
+### `test_handler_result_log.py`
+
+*Contract · issue #386 · 11 tests*
+
+Every non proxy handler logs the status it really returned (#386).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_handler_logs_one_line_with_its_status` | Each handler logs one line with its status. |
+| `test_a_routed_request_is_logged_once` | A routed request is logged once. |
+| `test_a_search_that_fails_on_every_provider_is_logged_as_502` | The failure that moved the live mean in #245, which logged no status. |
+| `test_busy_and_degraded_answers_can_be_told_apart` | Busy and degraded answers can be told apart. |
+| `test_the_line_never_carries_request_or_response_text` | The line never carries request or response text. |
+| `test_a_handler_that_raises_is_logged_and_still_raises` | A handler that raises is logged and still raises. |
+| `test_a_logging_problem_never_fails_the_request` | Telemetry must not turn an answered request into an error. |
+
+> 7 test functions expand to 11 cases through parametrisation.
+
 ### `test_id_handling.py`
 
 *- · issue #273 · 16 tests*
@@ -657,7 +677,7 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 74 tests*
+*Unit · issue #193 · 96 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -704,8 +724,18 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_timeouts_are_not_cooled_down` | Timeouts are not cooled down. |
 | `test_skipped_busy_model_is_logged_with_its_own_reason` | Skipped busy model is logged with its own reason. |
 | `test_a_later_shorter_retry_after_does_not_shorten_the_cooldown` | A later shorter retry after does not shorten the cooldown. |
+| `test_more_organizations_starts_on_120b_then_falls_back_to_20b` | More organizations starts on 120b then falls back to 20b. |
+| `test_other_services_keep_starting_on_20b` | Other services keep starting on 20b. |
+| `test_every_known_service_has_its_order_in_config` | Every known service has its order in config. |
+| `test_an_operation_is_looked_up_by_the_part_before_the_first_dot` | An operation is looked up by the part before the first dot. |
+| `test_an_unlisted_service_uses_the_default_chain` | An unlisted service uses the default chain. |
+| `test_a_callers_own_targets_win_over_config` | A callers own targets win over config. |
+| `test_models_a_service_does_not_list_stay_as_fallbacks` | Models a service does not list stay as fallbacks. |
+| `test_a_config_without_service_order_still_loads` | A config without service order still loads. |
+| `test_a_service_order_loads_in_the_order_given` | A service order loads in the order given. |
+| `test_an_invalid_service_order_is_refused` | An invalid service order is refused. |
 
-> 41 test functions expand to 74 cases through parametrisation.
+> 51 test functions expand to 96 cases through parametrisation.
 
 ### `test_navbar_search.py`
 
@@ -923,6 +953,25 @@ Provider key names come from settings, so the test function can use its own key 
 | `test_the_deployed_functions_keep_the_default_names` | The deployed functions keep the default names. |
 | `test_the_test_function_asks_only_for_its_own_groq_key` | The function asks only for its own groq key. |
 | `test_no_names_means_no_request_and_no_keys` | No names means no request and no keys. |
+
+### `test_question_words.py`
+
+*- · issue #273 · 37 tests*
+
+Question words per language for the navbar search's fallback rule (#273, step 9).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_only_saayams_languages_are_listed` | Only saayams languages are listed. |
+| `test_each_language_has_words_and_no_duplicates` | Each language has words and no duplicates. |
+| `test_native_review_needs_a_reviewer` | Native review needs a reviewer. |
+| `test_english_matches_the_eval_sets_rule` | The eval set keeps its own copy of the English list; the two must agree. |
+| `test_no_question_word_appears_in_a_category_term` | Otherwise a plain category search would turn on the fallback. |
+| `test_questions` | Questions. |
+| `test_not_questions` | Not questions. |
+| `test_the_file_is_read_once` | The file is read once. |
+
+> 8 test functions expand to 37 cases through parametrisation.
 
 ### `test_request_db_schema.py`
 

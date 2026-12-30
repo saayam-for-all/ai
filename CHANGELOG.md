@@ -33,6 +33,46 @@ team works and reviews in.
 - Updated regression tests for busy responses and token usage across
   both model attempts.
 
+### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
+
+The model-backed routes use non proxy integration, so a `502` or `503` we
+return reaches the client, the API Gateway metrics and the access logs as HTTP
+200. Nothing recorded the real status, so failures could only be counted by
+hand.
+
+**Added**
+
+- **One `HANDLER_RESULT` line per request** from Predict Category, volunteer
+  skills, Generate Subject, Generate Answer and More Organizations: the
+  service, the status, our error `code` or `degraded` marker, the duration and
+  the Lambda request ID. It never contains the request or the answer.
+
+A tester can observe: a new log line in CloudWatch. Responses are unchanged.
+
+### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
+
+Groq's free plan now allows 100 requests a day per model. Every service starts
+on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
+mostly waits. Moving a service to the other model should be a config change.
+
+**Added**
+
+- **`service_order` in `config/model_routing.json`** sets the model order for
+  each service: More Organizations, Generate Answer, Predict Category,
+  volunteer skills, Generate Subject and Summarize Memory. `model_chain` is
+  unchanged and still holds each model's options. `search_orgs` is set to
+  `gpt-oss-120b` then `gpt-oss-20b`; every other service keeps `gpt-oss-20b`
+  then `gpt-oss-120b`.
+- `run_model_chain` without `targets` uses the order set for its operation's
+  service (the part of the name before the first dot), and the default chain
+  for a service that isn't listed. A model a service doesn't list stays at
+  the end as a fallback. A bad `service_order` fails the cold start.
+
+A tester can observe: nothing yet. Every live service keeps its current
+order. More Organizations reads this order once its own hardcoded order is
+removed.
+
+
 ### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
 **Added**

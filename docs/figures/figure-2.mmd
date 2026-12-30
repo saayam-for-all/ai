@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant C as Classification (one taxonomy level)
+  participant R as run_model_chain
+  participant G1 as Groq gpt-oss-20b
+  participant G2 as Groq gpt-oss-120b
+  participant G3 as Groq gpt-oss-safeguard-20b
+  participant GM as Gemini 2.5 flash
+  C->>R: invoke(prompt), is_valid=bool
+  R->>G1: request
+  alt valid result
+    G1-->>R: JSON categories
+    R-->>C: result
+  else error / empty / invalid
+    Note over R: log MODEL_FAILOVER
+    R->>G2: request
+    Note over R,GM: if that fails too, try safeguard-20b, then Gemini
+    R-->>C: first valid result
+  end
+  Note over C,GM: all four failed: ModelChainExhausted, so the handler returns 502

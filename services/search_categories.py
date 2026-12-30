@@ -9,8 +9,8 @@ How a query becomes help categories, following the design's pseudocode:
 1. Fold the text (services/search_text.py), so accents, letter variants and
    punctuation don't matter.
 2. Note whether it is a question: it ends with a question mark, starts with
-   "¿", or starts with an English question word. A question turns on the
-   fallback later.
+   "¿", or has a question word from `config/question_words.json` (first, or
+   anywhere for Hindi and Telugu). A question turns on the fallback later.
 3. Drop stopwords ("for", "help", "de", ...) and apply the curated spelling
    fixes in the synonyms files ("grocries" to "groceries").
 4. Compare word stems, so "clothes", "cloths" and "clothing" are one word.
@@ -58,10 +58,10 @@ MIN_SCORE = 0.5
 # Typos are guessed only in words this long; see step 7 above.
 GUESS_MIN_LETTERS = 6
 
-# English question words, as the eval set defines them. Other languages count
-# as a question only with a question mark, until native speakers settle their
-# lists (an open question on #273).
-QUESTION_WORDS = frozenset("how what where who when why which is are".split())
+# Question words per language: "lead" words count when they come first,
+# "anywhere" words count wherever they appear. Languages without a list count
+# as a question only with a question mark, until native speakers add theirs.
+QUESTION_WORDS_FILE = Path(__file__).resolve().parent.parent / "config" / "question_words.json"
 QUESTION_MARKS = ("?", "？", "؟")
 
 # Words that say nothing about the help category. Removed from the text and
@@ -235,12 +235,27 @@ def _depth(category: str) -> int:
     return category.count(".") + 1
 
 
+@lru_cache(maxsize=1)
+def question_words() -> tuple[frozenset, frozenset]:
+    """The folded (lead, anywhere) question words of every language."""
+    with open(QUESTION_WORDS_FILE, encoding="utf-8") as f:
+        languages = json.load(f)["languages"]
+    lead, anywhere = set(), set()
+    for entry in languages.values():
+        lead.update(fold(w) for w in entry.get("lead", []))
+        anywhere.update(fold(w) for w in entry.get("anywhere", []))
+    return frozenset(lead), frozenset(anywhere)
+
+
 def is_question(text: str) -> bool:
     stripped = str(text).strip()
     if stripped.endswith(QUESTION_MARKS) or stripped.startswith("¿"):
         return True
     words = fold(stripped).split()
-    return bool(words) and words[0] in QUESTION_WORDS
+    if not words:
+        return False
+    lead, anywhere = question_words()
+    return words[0] in lead or not anywhere.isdisjoint(words)
 
 
 def _match(keys: set, joined: str) -> tuple[dict, dict]:

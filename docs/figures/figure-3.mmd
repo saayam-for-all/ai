@@ -1,0 +1,11 @@
+flowchart TD
+  d["description"] --> q1{"is_elderly_context?"}
+  q1 -- yes --> c1["candidates = children of 6<br/>(Elderly and Community)"]
+  q1 -- no --> c2["candidates = top-level categories + General"]
+  c1 --> ask
+  c2 --> ask
+  ask["Ask model chain to rank candidates<br/>(prompt lists IDs and descriptions)"] --> q2{"any valid ranked result?"}
+  q2 -- no --> e["return []"]
+  q2 -- yes --> q3{"top choice has children?"}
+  q3 -- yes --> c3["candidates = its children"] --> ask
+  q3 -- no --> r["return top 3 of this level<br/>+ token_usage"]

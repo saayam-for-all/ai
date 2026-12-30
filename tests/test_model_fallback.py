@@ -987,3 +987,150 @@ def test_a_later_shorter_retry_after_does_not_shorten_the_cooldown(clock):
     clock.advance(30)
 
     assert _mf.busy_seconds_left(("groq", "groq-primary")) == pytest.approx(30)
+
+
+# ---------------------------------------------------------------------------
+# Each service's model order comes from config (#375)
+# ---------------------------------------------------------------------------
+_SMALL = "openai/gpt-oss-20b"
+_BIG = "openai/gpt-oss-120b"
+
+# Every operation name passed to run_model_chain, by service. A new service
+# should get its own service_order entry instead of silently using the default.
+_KNOWN_SERVICES = (
+    "search_orgs",
+    "generate_answer",
+    "predict_category",
+    "suggest_skills",
+    "generate_subject",
+    "summarize_memory",
+)
+
+
+def _models(targets):
+    return [target.model for target in targets]
+
+
+def _attempted_models(operation, targets=None):
+    """The models run_model_chain tries, in order, for ``operation``."""
+    attempts = []
+
+    def invoke(target):
+        attempts.append(target)
+        return None
+
+    with pytest.raises(ModelChainExhausted):
+        run_model_chain(
+            invoke=invoke,
+            is_valid=bool,
+            operation=operation,
+            targets=targets,
+        )
+    return _models(attempts)
+
+
+def test_more_organizations_starts_on_120b_then_falls_back_to_20b():
+    assert _models(_mf.targets_for("search_orgs")) == [_BIG, _SMALL]
+    assert _attempted_models("search_orgs") == [_BIG, _SMALL]
+
+
+@pytest.mark.parametrize(
+    "service", [s for s in _KNOWN_SERVICES if s != "search_orgs"]
+)
+def test_other_services_keep_starting_on_20b(service):
+    assert _models(_mf.targets_for(service)) == [_SMALL, _BIG]
+
+
+def test_every_known_service_has_its_order_in_config():
+    assert set(_KNOWN_SERVICES) <= set(_mf._SERVICE_ORDER)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["predict_category.single.depth_0", "predict_category.ranked.depth_2"],
+)
+def test_an_operation_is_looked_up_by_the_part_before_the_first_dot(
+    operation, monkeypatch
+):
+    monkeypatch.setitem(_mf._SERVICE_ORDER, "predict_category", (_BIG, _SMALL))
+    assert _mf.service_name(operation) == "predict_category"
+    assert _attempted_models(operation) == [_BIG, _SMALL]
+
+
+def test_an_unlisted_service_uses_the_default_chain():
+    assert _mf.targets_for("not_a_service") == _mf._DEFAULT_MODEL_CHAIN
+    assert _attempted_models("not_a_service") == _models(
+        _mf._DEFAULT_MODEL_CHAIN
+    )
+
+
+def test_a_callers_own_targets_win_over_config():
+    own = [ModelTarget(provider="groq", model=_SMALL)]
+    assert _attempted_models("search_orgs", targets=own) == [_SMALL]
+
+
+def test_models_a_service_does_not_list_stay_as_fallbacks(monkeypatch):
+    monkeypatch.setitem(_mf._SERVICE_ORDER, "search_orgs", (_BIG,))
+    assert _models(_mf.targets_for("search_orgs")) == [_BIG, _SMALL]
+
+    extra = ModelTarget(provider="gemini", model="gemini-test-model")
+    monkeypatch.setattr(
+        _mf, "_DEFAULT_MODEL_CHAIN", _mf._DEFAULT_MODEL_CHAIN + (extra,)
+    )
+    assert _mf.targets_for("search_orgs")[-1] == extra
+
+
+def test_a_config_without_service_order_still_loads(tmp_path):
+    path = _routing_file(
+        tmp_path,
+        {"schema_version": 1, "model_chain": [_GROQ, {**_GROQ, "model": "g2"}]},
+    )
+    assert _mf._load_service_order(path) == {}
+
+
+def test_a_service_order_loads_in_the_order_given(tmp_path):
+    path = _routing_file(
+        tmp_path,
+        {
+            "schema_version": 1,
+            "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+            "service_order": {"search_orgs": ["g2", "g1"]},
+        },
+    )
+    assert _mf._load_service_order(path) == {"search_orgs": ("g2", "g1")}
+
+
+@pytest.mark.parametrize(
+    "service_order,message",
+    [
+        (["g1"], "service_order must be an object"),
+        ({"search_orgs": []}, "must be a non-empty list"),
+        ({"search_orgs": "g1"}, "must be a non-empty list"),
+        ({"search_orgs": ["g1", 3]}, "must list model ids as strings"),
+        ({"search_orgs": ["g1", "missing"]}, "not in model_chain: missing"),
+        ({"search_orgs": ["g1", "g1"]}, "lists a model twice"),
+        ({"search_orgs.v2": ["g1"]}, "must not contain a dot"),
+        ({" ": ["g1"]}, "non-empty strings"),
+    ],
+    ids=[
+        "not-object",
+        "empty-list",
+        "not-a-list",
+        "non-string-id",
+        "unknown-model",
+        "duplicate-model",
+        "dot-in-name",
+        "blank-name",
+    ],
+)
+def test_an_invalid_service_order_is_refused(tmp_path, service_order, message):
+    path = _routing_file(
+        tmp_path,
+        {
+            "schema_version": 1,
+            "model_chain": [_GROQ, {**_GROQ, "model": "g2"}],
+            "service_order": service_order,
+        },
+    )
+    with pytest.raises(ModelRoutingConfigError, match=message):
+        _mf._load_service_order(path)
