@@ -1,6 +1,8 @@
 import json
 from utils.client import get_gemini_client, get_groq_client
 from utils.model_fallback import (
+    ModelChainBusy,
+    ModelChainExhausted,
     ModelNotConfiguredError,
     ModelResponseError,
     ModelTarget,
@@ -281,7 +283,14 @@ class GroqClassificationService:
         return ranked_results
 
     def _predict_one_level(
-        self, description: str, candidates: list[str], accumulator: dict, depth: int
+        self,
+        description: str,
+        candidates: list[str],
+        accumulator: dict,
+        depth: int,
+        *,
+        skip_targets: set[tuple[str, str]] | None = None,
+        deadline_monotonic: float | None = None,
     ) -> dict | None:
         if not candidates:
             return None
@@ -298,11 +307,20 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.single.depth_{depth}",
+            skip_targets=skip_targets,
+            deadline_monotonic=deadline_monotonic,
             estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
     def _predict_ranked_level(
-        self, description: str, candidates: list[str], accumulator: dict, depth: int
+        self,
+        description: str,
+        candidates: list[str],
+        accumulator: dict,
+        depth: int,
+        *,
+        skip_targets: set[tuple[str, str]] | None = None,
+        deadline_monotonic: float | None = None,
     ) -> list[dict]:
         if not candidates:
             return []
@@ -319,20 +337,37 @@ class GroqClassificationService:
             ),
             is_valid=bool,
             operation=f"predict_category.ranked.depth_{depth}",
+            skip_targets=skip_targets,
+            deadline_monotonic=deadline_monotonic,
             estimated_tokens=estimate_prompt_tokens(prompt),
         )
 
-    def predict_categories(self, description: str) -> tuple:
+    def predict_categories(
+        self,
+        description: str,
+        *,
+        deadline_monotonic: float | None = None,
+    ) -> tuple:
         """Walk the taxonomy, returning (ranked results, usage).
 
         The accumulator is built and logged here rather than inside the walk,
         which has four exit points. Classification is the one service whose
         usage is also returned to the caller - `body.token_usage` predates this
         module - so it both logs and returns.
+
+        ``deadline_monotonic`` is an absolute ``time.monotonic()`` cutoff from
+        the Lambda remaining-time budget (#283). Models that time out are
+        skipped for later levels in the same request.
         """
         usage_accumulator = token_usage.new_accumulator()
+        skip_targets: set[tuple[str, str]] = set()
         try:
-            return self._walk_taxonomy(description, usage_accumulator)
+            return self._walk_taxonomy(
+                description,
+                usage_accumulator,
+                skip_targets=skip_targets,
+                deadline_monotonic=deadline_monotonic,
+            )
         finally:
             token_usage.log_usage(
                 "predict_category",
@@ -417,16 +452,48 @@ class GroqClassificationService:
                 return category_id
         return top_choice
 
-    def _walk_taxonomy(self, description: str, usage_accumulator: dict) -> tuple:
+    def _walk_taxonomy(
+        self,
+        description: str,
+        usage_accumulator: dict,
+        *,
+        skip_targets: set[tuple[str, str]],
+        deadline_monotonic: float | None = None,
+    ) -> tuple:
         candidates = get_top_level_categories()
         depth = 0
+        last_ranked: list[dict] | None = None
 
         if is_elderly_context(description):
             category_id = "6"
             candidates = get_direct_children(category_id)
 
         while candidates:
-            ranked_level = self._predict_ranked_level(description, candidates, accumulator=usage_accumulator, depth=depth)
+            try:
+                ranked_level = self._predict_ranked_level(
+                    description,
+                    candidates,
+                    accumulator=usage_accumulator,
+                    depth=depth,
+                    skip_targets=skip_targets,
+                    deadline_monotonic=deadline_monotonic,
+                )
+            except ModelChainBusy:
+                # Busy stays busy (#277). A later 429/timeout must still become
+                # 503 AI_BUSY so the web client can fall back to the picker.
+                raise
+            except ModelChainExhausted:
+                # A later level ran out of time or models. Prefer a partial
+                # answer only when an earlier level produced a client-facing
+                # category. Top-level parents are dropped by
+                # _format_leaf_results, so an empty list is not a partial
+                # answer: re-raise so the handler can still return 502.
+                if last_ranked is not None:
+                    partial = self._format_leaf_results(last_ranked)
+                    if partial:
+                        return partial, usage_accumulator
+                raise
+
             if not ranked_level:
                 return [], usage_accumulator
 
@@ -434,6 +501,7 @@ class GroqClassificationService:
             if not top_choice:
                 return [], usage_accumulator
 
+            last_ranked = ranked_level
             next_candidates = get_direct_children(top_choice)
             if not next_candidates:
                 return self._format_leaf_results(ranked_level), usage_accumulator
@@ -444,6 +512,8 @@ class GroqClassificationService:
         return [], usage_accumulator
 
 
-def predict_categories(description):
+def predict_categories(description, *, deadline_monotonic: float | None = None):
     service = GroqClassificationService()
-    return service.predict_categories(description)
+    return service.predict_categories(
+        description, deadline_monotonic=deadline_monotonic
+    )

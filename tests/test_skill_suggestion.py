@@ -558,7 +558,7 @@ def test_mode_value_is_matched_leniently(mode):
         )
 
     assert response["statusCode"] == 200
-    service.assert_called_once_with("I sew")
+    service.assert_called_once_with("I sew", deadline_monotonic=None)
 
 
 @pytest.mark.parametrize("description", [None, "", "   ", 42])
@@ -1112,3 +1112,17 @@ def test_describe_something_new_then_go_back_to_the_first(monkeypatch):
     assert third["token_usage"]["total_tokens"] == 0
     assert [c["category_number"] for c in third["categories"]] == ["3.3.3"]
     assert third["session"] == second["session"]
+
+
+def test_type_error_inside_suggest_is_not_retried():
+    """A TypeError from parsing must fail once, not trigger a second model call."""
+    calls = {"n": 0}
+
+    def suggest(description, **kwargs):
+        calls["n"] += 1
+        raise TypeError("parsing bug")
+
+    with pytest.raises(TypeError, match="parsing bug"):
+        ss.suggest_skills_for_session("I sew", suggest=suggest)
+
+    assert calls["n"] == 1

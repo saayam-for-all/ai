@@ -30,6 +30,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 26 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms/` | 79 |
+| [`tests/test_classification_deadline.py`](../../tests/test_classification_deadline.py) | Unit | #283 | `predict_category request deadline and skip-after-timeout` | 10 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
@@ -58,7 +59,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_memory_integration.py`](../../tests/test_memory_integration.py) | Integration | #197 | `session_memory + SQLite store` | 1 |
 | [`tests/test_memory_summarizer.py`](../../tests/test_memory_summarizer.py) | Unit | #197 | `services/memory_summarizer.py` | 5 |
 | [`tests/test_memory_validation.py`](../../tests/test_memory_validation.py) | Unit | #197 | `services/memory_validation.py` | 13 |
-| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 96 |
+| [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 99 |
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
@@ -84,7 +85,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_session_sqlite.py`](../../tests/test_session_sqlite.py) | Integration | #197 | `services/sqlite_memory_store.py` | 21 |
 | [`tests/test_skill_eval_dataset.py`](../../tests/test_skill_eval_dataset.py) | Dataset | #216 | `docs/metrics/volunteer_skills_eval_set.json` | 28 |
 | [`tests/test_skill_eval_scoring.py`](../../tests/test_skill_eval_scoring.py) | Unit | #216 | `tools/skill_eval_scoring.py` | 36 |
-| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 78 |
+| [`tests/test_skill_suggestion.py`](../../tests/test_skill_suggestion.py) | Unit | #216 | `services/skill_suggestion_service.py` | 79 |
 | [`tests/test_smoke_tool.py`](../../tests/test_smoke_tool.py) | Unit | #252 | `tools/smoke_check.py, tests/smoke/` | 26 |
 | [`tests/test_subject_generator.py`](../../tests/test_subject_generator.py) | Unit | - | `utils/subject_generator.py` | 29 |
 | [`tests/test_taxonomy_config.py`](../../tests/test_taxonomy_config.py) | - | #160 | `config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py` | 6 |
@@ -92,7 +93,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **2105** |
+| | | | **Total** | **2119** |
 
 ## Every test
 
@@ -229,6 +230,25 @@ Checks config/category_synonyms/, the navbar search synonyms in 12 languages (is
 | `test_english_meets_the_minimum_size` | English meets the minimum size. |
 
 > 13 test functions expand to 79 cases through parametrisation.
+
+### `test_classification_deadline.py`
+
+*Unit · issue #283 · 10 tests*
+
+Predict Category request deadline and skip-after-timeout (#283).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_timed_out_primary_is_skipped_on_later_taxonomy_levels` | A hang at depth 0 must not burn another 5 s on the same model at depth 1. |
+| `test_two_model_chain_skips_the_timed_out_primary` | #283 Done-when: the shorter two-Groq chain still tries a hang once. |
+| `test_tight_deadline_returns_clear_502_when_nothing_usable` | No time left for even one call -> explicit unavailability, not a hang. |
+| `test_later_level_deadline_reraises_when_only_top_level_succeeded` | Top-level parents are not client-facing, so an empty partial is a 502. |
+| `test_handler_later_level_exhausted_returns_502_without_empty_categories` | Handler later level exhausted returns 502 without empty categories. |
+| `test_later_level_busy_is_reraised` | ModelChainBusy must not be swallowed as an empty 200 partial answer. |
+| `test_handler_later_level_busy_returns_503` | Handler later level busy returns 503. |
+| `test_partial_answer_returns_mid_level_when_deeper_level_fails` | A successful mid-level ranking is returned when the next level times out. |
+| `test_request_deadline_helper_uses_lambda_remaining_time` | Request deadline helper uses lambda remaining time. |
+| `test_handler_forwards_deadline_to_predict_categories` | Handler forwards deadline to predict categories. |
 
 ### `test_classification_privacy.py`
 
@@ -983,7 +1003,7 @@ Tests for validating conversation memory inputs.
 
 ### `test_model_fallback.py`
 
-*Unit · issue #193 · 96 tests*
+*Unit · issue #193 · 99 tests*
 
 Unit contract for the shared model fallback chain (issue #193).
 
@@ -1019,6 +1039,9 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_busy_uses_the_soonest_retry_after_from_the_provider` | Busy uses the soonest retry after from the provider. |
 | `test_busy_caps_a_long_retry_after` | Busy caps a long retry after. |
 | `test_busy_reads_retry_after_through_a_wrapped_error` | Busy reads retry after through a wrapped error. |
+| `test_is_timeout_error_matches_known_timeout_types` | Is timeout error matches known timeout types. |
+| `test_deadline_stops_starting_a_target_that_cannot_finish` | Do not begin a call when remaining time is below the per-call budget. |
+| `test_timeout_error_is_added_to_skip_targets` | A hang marks the model so a later chain call in the same request skips it. |
 | `test_cold_start_has_no_cooldowns_and_tries_every_model` | Cold start has no cooldowns and tries every model. |
 | `test_a_rate_limited_model_is_skipped_on_the_next_request` | A rate limited model is skipped on the next request. |
 | `test_a_model_is_tried_again_once_its_retry_after_has_passed` | A model is tried again once its retry after has passed. |
@@ -1041,7 +1064,7 @@ Unit contract for the shared model fallback chain (issue #193).
 | `test_a_service_order_loads_in_the_order_given` | A service order loads in the order given. |
 | `test_an_invalid_service_order_is_refused` | An invalid service order is refused. |
 
-> 51 test functions expand to 96 cases through parametrisation.
+> 54 test functions expand to 99 cases through parametrisation.
 
 ### `test_navbar_search.py`
 
@@ -1703,7 +1726,7 @@ How volunteer skill suggestions are scored (issue #216).
 
 ### `test_skill_suggestion.py`
 
-*Unit · issue #216 · 78 tests*
+*Unit · issue #216 · 79 tests*
 
 Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (issue #216).
 
@@ -1766,8 +1789,9 @@ Volunteer skill suggestions: predict_category_api with mode "volunteer_skills" (
 | `test_handler_round_trips_the_session` | Handler round trips the session. |
 | `test_handler_returns_only_the_latest_descriptions_skills` | The same gardening-then-math sequence, through the route the web app calls. |
 | `test_describe_something_new_then_go_back_to_the_first` | One volunteer's session: describe, describe something new, then go back. |
+| `test_type_error_inside_suggest_is_not_retried` | A TypeError from parsing must fail once, not trigger a second model call. |
 
-> 57 test functions expand to 78 cases through parametrisation.
+> 58 test functions expand to 79 cases through parametrisation.
 
 ### `test_smoke_tool.py`
 

@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import socket
 import time
 from typing import Any, TypeVar
 
@@ -28,6 +29,10 @@ _MODEL_ROUTING_PATH = (
 )
 _SUPPORTED_PROVIDERS = frozenset({"groq", "gemini"})
 _SUPPORTED_REASONING_EFFORTS = frozenset({"low", "medium", "high"})
+
+# Matches utils.client.DEFAULT_MODEL_REQUEST_TIMEOUT_SECONDS (#263/#264).
+# Kept here so run_model_chain does not import client (client imports us).
+DEFAULT_MIN_INVOCABLE_SECONDS = 5.0
 
 
 class ModelRoutingConfigError(ValueError):
@@ -492,6 +497,22 @@ def busy_error(
     return None
 
 
+def is_timeout_error(error: Exception) -> bool:
+    """True when a provider call failed because it ran out of time.
+
+    Matches ``TimeoutError``, ``socket.timeout``, and SDK types whose class
+    name includes ``timeout`` (``APITimeoutError``, ``ReadTimeout``,
+    ``httpx.TimeoutException``, ...). Class names only — never the exception
+    message, which can quote the prompt.
+    """
+    if isinstance(error, (TimeoutError, socket.timeout)):
+        return True
+    for cls in type(error).mro():
+        if "timeout" in cls.__name__.lower():
+            return True
+    return False
+
+
 # --- Busy cooldown (#277, "Fall back without waiting") ----------------------
 #
 # A model that answered 429 stays busy until its retry-after passes, so later
@@ -598,6 +619,9 @@ def run_model_chain(
     is_valid: Callable[[ResultT], bool],
     operation: str,
     targets: Sequence[ModelTarget] | None = None,
+    deadline_monotonic: float | None = None,
+    skip_targets: set[tuple[str, str]] | None = None,
+    min_invocable_seconds: float = DEFAULT_MIN_INVOCABLE_SECONDS,
     estimated_tokens: int | None = None,
 ) -> ResultT:
     """Try each configured target once and return the first valid result.
@@ -620,6 +644,14 @@ def run_model_chain(
     and reason.
     If no target succeeds, ``ModelChainExhausted`` makes the outage explicit to
     the calling service instead of returning an empty success.
+
+    ``deadline_monotonic`` (optional) is an absolute ``time.monotonic()`` cutoff
+    for the whole request. A target is not started when remaining time is below
+    ``min_invocable_seconds`` (the per-call client timeout). ``skip_targets`` is
+    a request-scoped set of ``(provider, model)`` identities to leave alone —
+    typically models that already timed out earlier in the same request. When a
+    call times out and ``skip_targets`` is provided, that identity is added so
+    later levels do not pay the hang cost again (#283).
     """
     operation = str(operation or "model_operation").strip()
     # A caller's own targets win. Otherwise the order comes from config
@@ -628,6 +660,7 @@ def run_model_chain(
     attempted: set[tuple[str, str]] = set()
     attempt_classes: list[str] = []
     retry_after_hints: list[float] = []
+    skipped = skip_targets if skip_targets is not None else set()
 
     for target in chain:
         identity = (target.provider, target.model)
@@ -642,6 +675,36 @@ def run_model_chain(
                 target.model,
             )
             continue
+
+        if identity in skipped:
+            logger.warning(
+                "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                "error_class=timeout_or_unavailable reason=skipped_after_timeout",
+                operation,
+                target.provider,
+                target.model,
+            )
+            attempted.add(identity)
+            continue
+
+        if deadline_monotonic is not None:
+            remaining = deadline_monotonic - time.monotonic()
+            if remaining < min_invocable_seconds:
+                logger.warning(
+                    "MODEL_FAILOVER operation=%s provider=%s model=%s "
+                    "error_class=timeout_or_unavailable "
+                    "reason=deadline_insufficient remaining=%.2f",
+                    operation,
+                    target.provider,
+                    target.model,
+                    remaining,
+                )
+                raise ModelChainExhausted(
+                    f"{operation} failed: insufficient time remaining "
+                    f"({remaining:.2f}s < {min_invocable_seconds}s) before "
+                    f"{target.provider}/{target.model}"
+                )
+
         attempted.add(identity)
 
         # Still inside its retry-after from an earlier 429: don't call it.
@@ -685,6 +748,8 @@ def run_model_chain(
         try:
             result = invoke(target)
         except Exception as error:
+            if is_timeout_error(error) and skip_targets is not None:
+                skip_targets.add(identity)
             attempt_class = _attempt_class(error)
             attempt_classes.append(attempt_class)
             hint = _retry_after_from_error(error)

@@ -10,6 +10,20 @@ team works and reviews in.
 
 ## Unreleased
 
+### Predict Category request deadline — [#283](https://github.com/saayam-for-all/ai/issues/283)
+
+**Fixed**
+
+- **A hung model is skipped for the rest of the same Predict Category request.**
+  Taxonomy levels used to re-try a model that had already timed out, so two
+  levels of a 5 s hang exhausted the old ~10 s function limit.
+- **`run_model_chain` takes the Lambda remaining-time deadline** and will not
+  start a model call that cannot finish. Classification returns a partial
+  answer only when an earlier level produced a client-facing category. A later
+  busy level still returns `503 AI_BUSY`, and a later failure with nothing
+  usable still returns a clear `502`, instead of `200` with empty categories.
+- **Predict Category Lambda timeout raised to 25 s** (under API Gateway's 29 s).
+
 ### Set each service's model order in config · [#375](https://github.com/saayam-for-all/ai/issues/375)
 
 Groq's free plan now allows 100 requests a day per model. Every service starts
@@ -586,7 +600,6 @@ A tester can observe:
   *Observable difference:* after "good at gardening", sending "good at math"
   returns math only. Sending "good at gardening" again returns gardening only,
   with `cached: true`.
-
 
 ### SSM parameter names and partial provider key reads — [#237](https://github.com/saayam-for-all/ai/issues/237)
 
