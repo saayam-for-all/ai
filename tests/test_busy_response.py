@@ -209,7 +209,7 @@ def test_generate_answer_auth_failure_is_not_busy(monkeypatch):
     assert res["body"]["code"] == "ANSWER_GENERATION_FAILED"
 
 
-# --- Generate Subject (own loop; Groq only since #277) ----------------------
+# --- Generate Subject (shared Groq model chain) ----------------------
 
 _SHORT = "My heater stopped working at 12 Elm Street"
 _LONG = "My heater stopped working at 12 Elm Street. " * 5
@@ -219,12 +219,10 @@ def _install_subject_llms(monkeypatch, groq_error=None):
     import utils.subject_generator as sg
 
     groq = _FailingChatModel(groq_error) if groq_error else None
-    # Getters on `test` (#253), module globals on `dev`; see _install.
-    if hasattr(sg, "get_groq_llm"):
-        monkeypatch.setattr(sg, "get_groq_llm", lambda: groq)
-    else:
-        monkeypatch.setattr(sg, "groq_llm", groq)
-        monkeypatch.setattr(sg, "_use_groq", groq is not None)
+    monkeypatch.setattr(
+        sg, "create_chat_model",
+        lambda target, **kwargs: groq,
+    )
 
 
 def _subject(description):
