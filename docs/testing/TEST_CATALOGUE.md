@@ -45,7 +45,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
-| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
+| [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 25 |
 | [`tests/test_model_fallback.py`](../../tests/test_model_fallback.py) | Unit | #193 | `utils/model_fallback.py` | 96 |
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
@@ -73,7 +73,7 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 68 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1630** |
+| | | | **Total** | **1631** |
 
 ## Every test
 
@@ -643,7 +643,7 @@ Cross-service blast radius at import time - issue #171.
 
 ### `test_lazy_provider_keys.py`
 
-*Unit · issue #237 · 24 tests*
+*Unit · issue #237 · 25 tests*
 
 Provider keys load from SSM on first use, not at import (#237). Successful reads are cached; failed reads back off, then retry.
 
@@ -668,12 +668,13 @@ Provider keys load from SSM on first use, not at import (#237). Successful reads
 | `test_access_denied_on_the_only_configured_key_is_one_call_and_backs_off` | Access denied on the only configured key is one call and backs off. |
 | `test_key_found_lines_are_printed_once_per_container` | Key found lines are printed once per container. |
 | `test_accessors_return_none_without_keys` | Accessors return none without keys. |
+| `test_replacing_load_keys_supplies_the_key_to_the_groq_client` | Replacing _load_keys() is enough to run the Groq client on a supplied key. |
 | `test_accessor_swallows_a_constructor_failure` | Accessor swallows a constructor failure. |
 | `test_gemini_client_accessor_swallows_a_constructor_failure` | Gemini client accessor swallows a constructor failure. |
 | `test_groq_llm_accessor_swallows_a_constructor_failure` | Groq llm accessor swallows a constructor failure. |
 | `test_gemini_llm_accessor_swallows_a_constructor_failure` | Gemini llm accessor swallows a constructor failure. |
 
-> 23 test functions expand to 24 cases through parametrisation.
+> 24 test functions expand to 25 cases through parametrisation.
 
 ### `test_model_fallback.py`
 
