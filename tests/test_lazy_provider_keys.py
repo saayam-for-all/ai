@@ -418,6 +418,25 @@ def test_accessors_return_none_without_keys(monkeypatch):
     assert client_module.has_groq() is False
 
 
+def test_replacing_load_keys_supplies_the_key_to_the_groq_client(monkeypatch):
+    """Replacing _load_keys() is enough to run the Groq client on a supplied key."""
+    # onboarding_check.py on the NewJoineeTask branch gives a new joiner's .env
+    # key to the real services this way. Nothing on dev runs that script, so if
+    # this fails, update _wire_local_client() there as well (#406).
+    monkeypatch.setattr(client_module, "_load_keys", lambda: ("joiner-key", None))
+    built = []
+    monkeypatch.setattr(
+        client_module,
+        "Groq",
+        lambda api_key, **_kwargs: built.append(api_key) or object(),
+    )
+
+    assert client_module.get_groq_client() is not None
+    assert built == ["joiner-key"]
+    assert client_module.has_groq() is True
+    assert client_module.get_gemini_client() is None
+
+
 def test_accessor_swallows_a_constructor_failure(monkeypatch):
     monkeypatch.setattr(client_module, "_load_keys", lambda: ("groq-key", None))
 
