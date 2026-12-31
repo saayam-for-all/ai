@@ -147,7 +147,7 @@ than after.
 | --- | --- | --- | --- |
 | Provider | Model retired by Groq (`model_not_found`) | Every model-backed service degrades at once | `GROQ_MODEL` is one constant in `utils/client.py`; `tests/test_client_imports.py` |
 | Provider | Outage or regional block | Groq fails, Gemini answers, nobody is told | Nothing yet. This is the open automatic-fallback ticket |
-| Client | No key in Parameter Store | `_use_groq` stays `False`, and every call takes the fallback path | `INIT LOG` lines at cold start, which are only visible if someone reads CloudWatch |
+| Client | No key in Parameter Store | `has_groq()` returns `False`, and every call takes the fallback path | `INIT LOG` lines when the keys are first read, which are only visible if someone reads CloudWatch |
 | Service | Taxonomy descent returns nothing | `predict_categories` returns `[]` | `tests/test_classification_resilience.py` |
 | Boundary | UI substitutes `General` for an empty result | An outage renders as mild misclassification | Not fixable in this repo. It is the web client's default, and a cross-team hand-off |
 | Import | `psycopg2` wheel / runtime mismatch | Four unrelated services 500 before running | Lazy import plus `tests/test_import_blast_radius.py` |
@@ -165,22 +165,24 @@ this table, not as a one-off war story.
 There is exactly one path, and knowing it makes Mission 2 stop feeling like
 magic.
 
-1. `utils/client.py` runs at **cold start**, before any handler.
-2. It calls `ssm.get_parameters` for `/dev/saayam/GenAI/groq/key` and
+1. The first time a service needs a model, `utils/client.py` calls
+   `_load_keys()`. Nothing is read at import (#237).
+2. That calls `ssm.get_parameters` for `/dev/saayam/GenAI/groq/key` and
    `/dev/saayam/GenAI/gemini/key`, with decryption.
 3. Parameter Store lives inside **AWS Systems Manager** and is **region
    specific**. Ours is `us-east-1`. A correct parameter in the wrong region
    does not exist.
-4. If a key arrives, the module builds both a raw SDK client and a LangChain
-   chat model for that provider, and sets `_use_groq` / `_use_gemini`.
-5. If no key arrives, those flags stay `False`. Nothing raises. The service
-   starts, and quietly has no model.
+4. If a key arrives, it is cached, and `get_groq_client()`,
+   `get_gemini_client()` and `create_chat_model()` build their clients from it
+   when they are called.
+5. If no key arrives, `has_groq()` is `False` and `get_groq_client()` returns
+   `None`. The service still starts, and quietly has no model.
 
 **Locally you have none of that.** You have no AWS credentials, so step 2 logs
 a failure and steps 4 and 5 leave you with no model at all. That is why
-`onboarding_check.py -i` exists: it writes your `.env` key into the same module
-attributes Parameter Store would have filled, and turns the Gemini path off, so
-what runs afterwards is the deployed code path unchanged. Nothing about the
+`onboarding_check.py -i` exists: it replaces `_load_keys()` with a function that
+returns your `.env` key, and turns the Gemini path off, so what runs afterwards
+is the deployed code path unchanged. Nothing about the
 prompt, the descent or the parsing is a local special case.
 
 What changes locally: where the key comes from, and that Gemini is off. What

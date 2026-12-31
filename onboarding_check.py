@@ -304,31 +304,19 @@ def _live_call():
 
 
 def _wire_local_client():
-    """Inject the .env key the way AWS Parameter Store would in the real service.
-    Without this the client has no key locally and falls through to Gemini."""
-    from groq import Groq
-    from langchain_groq import ChatGroq
+    """Inject the .env key through dev's key loader, utils.client._load_keys().
+    Every model client on dev asks it for its key, so nothing else needs wiring.
+    Without this the client has no key locally and no model to call."""
     with _quiet():
         import utils.client as C
 
-    if C._use_groq and C.client:
-        return True
     key = _local_key()
     if not key:
         return False
-    C.GROQ_API_KEY = key
-    C.client = Groq(api_key=key)
-    C._use_groq = True
-    kw = dict(api_key=key, model=C.GROQ_MODEL, temperature=C.GROQ_TEMPERATURE)
-    if "gpt-oss" in C.GROQ_MODEL:
-        kw["reasoning_effort"] = "low"
-    C.groq_llm = ChatGroq(**kw)
     # Disabling Gemini here is deliberate. Mission 3 is about a silent fallback
     # hiding a failure; a harness that quietly answers from the other provider
     # would hide the exact thing you are here to see.
-    C._gemini_client = None
-    C.gemini_llm = None
-    C._use_gemini = False
+    C._load_keys = lambda: (key, None)
     return True
 
 
@@ -733,9 +721,9 @@ def interactive():
     """Mission 2's harness: classify what you type, against the real code.
 
     utils/client.py reads its Groq key from AWS Systems Manager Parameter Store
-    in us-east-1, which you do not have access to. _wire_local_client() puts
-    your own key into the same module attributes Parameter Store would have
-    filled, so everything past that point - the prompt, the hierarchical
+    in us-east-1, which you do not have access to. _wire_local_client() replaces
+    _load_keys(), the function that does that read, with one that returns your
+    own key, so everything past that point - the prompt, the hierarchical
     descent, the parsing - is the deployed code path unchanged.
 
     This is why Mission 2 does not need a separate local_dev_harness.py. dev
