@@ -1,7 +1,7 @@
 import json
 import logging
 import os 
-
+import re
 from utils.client import get_gemini_client, get_groq_client
 from utils.model_fallback import (
     ModelNotConfiguredError,
@@ -40,7 +40,30 @@ rules_max_words = 12
 rules_min_score = 1.0
 rules_min_margin = 0.25
 rules_max_confidence = 0.95
+from services.crisis_words import crisis_kinds
+from services.search_text import has_cjk
 
+rules_max_cjk_chars = 20  # starting value
+
+negation_pattern = re.compile(
+    r"\b(not|no|never|without|cannot|cant|dont|doesnt|isnt"
+    r"|nunca|sin|não|nao|pas|jamais|sans|nicht|kein\w*)\b"
+    r"|n['’]t\b|[不没沒别無无]|नहीं|లేదు|వద్దు|కాదు",
+    re.IGNORECASE,
+)
+safety_pattern = re.compile(
+    r"\b(violent|violence|scared|afraid|abuse|abusive|threaten\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def needs_model(text: str) -> bool:
+    """True when the rules shouldn't answer this text."""
+    if has_cjk(text) and len(text) > rules_max_cjk_chars:
+        return True
+    if negation_pattern.search(text) or safety_pattern.search(text):
+        return True
+    return bool(crisis_kinds(text))
 class GroqClassificationService:
     def __init__(self, temperature=0.8, top_p=0.3):
         self.temperature = temperature
@@ -346,6 +369,8 @@ class GroqClassificationService:
         text = description.strip()
         if not text or len(text.split()) > rules_max_words:
             return None
+        if needs_model(text):
+            return None
         # The elderly route forces the walk into category 6, so leave it alone.
         if is_elderly_context(text):
             return None
@@ -399,7 +424,12 @@ class GroqClassificationService:
         usage_accumulator = token_usage.new_accumulator()
         source = "model"
         try:
-            ruled = self._try_rules(description)
+            try:
+                ruled = self._try_rules(description)
+            except Exception as error:
+                logger.warning("category rules failed: %s", type(error).__name__)
+                ruled = None
+
             if ruled is not None:
                 source = "rules"
                 logger.info(
@@ -407,6 +437,7 @@ class GroqClassificationService:
                     ruled[0]["category_number"],
                 )
                 return ruled, usage_accumulator
+
             return self._walk_taxonomy(description, usage_accumulator)
         finally:
             token_usage.log_usage(
@@ -415,24 +446,6 @@ class GroqClassificationService:
                 description_chars=len(description) if isinstance(description, str) else 0,
                 source=source,
             )
-    #end of modification
-    # def predict_categories(self, description: str) -> tuple:
-    #     """Walk the taxonomy, returning (ranked results, usage).
-
-    #     The accumulator is built and logged here rather than inside the walk,
-    #     which has four exit points. Classification is the one service whose
-    #     usage is also returned to the caller - `body.token_usage` predates this
-    #     module - so it both logs and returns.
-    #     """
-    #     usage_accumulator = token_usage.new_accumulator()
-    #     try:
-    #         return self._walk_taxonomy(description, usage_accumulator)
-    #     finally:
-    #         token_usage.log_usage(
-    #             "predict_category",
-    #             usage_accumulator,
-    #             description_chars=len(description or ""),
-    #         )
 
     @staticmethod
     def _format_leaf_results(ranked_level: list[dict]) -> list[dict]:

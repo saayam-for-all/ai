@@ -176,3 +176,42 @@ def test_exact_tie_between_unrelated_leaves_goes_to_the_model(monkeypatch):
     stub_plan(monkeypatch, [LEAF, OTHER_LEAF], {LEAF: 1.0, OTHER_LEAF: 1.0})
     results, _ = run()
     assert results == ["from model"]
+@pytest.mark.parametrize("text", [
+    "I want to kill myself",
+    "my roommate is violent and I am scared",
+    "I do not need food, I need a job",
+    "I don’t need food",
+    "厨房水管漏水" * 4,
+])
+def test_risky_or_long_text_goes_to_the_model(monkeypatch, text):
+    stub_plan(monkeypatch, [LEAF])
+    results, _ = run(text)
+    assert results == ["from model"]
+
+
+def test_rules_failure_falls_back_to_the_model(monkeypatch, caplog):
+    def broken(text):
+        raise ValueError("private detail")
+
+    monkeypatch.setattr(cs, "to_help_categories", broken)
+    results, _ = run()
+    assert results == ["from model"]
+    assert "ValueError" in caplog.text
+    assert "private detail" not in caplog.text
+
+
+def test_nested_parent_goes_to_the_model(monkeypatch):
+    parent = next(
+        c for c in help_categories
+        if "." in c and not c.startswith("6") and get_direct_children(c)
+    )
+    stub_plan(monkeypatch, [parent])
+    results, _ = run()
+    assert results == ["from model"]
+
+
+def test_real_typo_goes_to_the_model():
+    service = GroqClassificationService()
+    assert service._try_rules("medicine") is not None
+    assert to_help_categories("medicne").guessed is True
+    assert service._try_rules("medicne") is None
