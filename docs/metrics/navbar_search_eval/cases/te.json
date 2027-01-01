@@ -24,10 +24,11 @@
     {
       "id": "ben-te-free-food",
       "role": "beneficiary",
-      "query": "ఉచిత భోజనం",
+      "query": "ఆకలిగా ఉంది",
       "language": "te",
       "traits": [
-        "non_english"
+        "non_english",
+        "paraphrase"
       ],
       "expected": {
         "top_category": [
@@ -235,6 +236,318 @@
         "top_category": [
           "3.5"
         ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-blankets",
+      "role": "beneficiary",
+      "query": "naaku blankets kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "2.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "vol-te-latn-donate-old-clothes",
+      "role": "volunteer",
+      "query": "paata battalu unnayi evarikaina donate cheseyali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "2.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-jacket",
+      "role": "beneficiary",
+      "query": "jacket kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "2.2",
+          "2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-pipe-leak",
+      "role": "beneficiary",
+      "query": "pipe leak avuthundhi plumber ni pilavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-roommate",
+      "role": "beneficiary",
+      "query": "oka roommate kavali ventane",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "3.6"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-sell-bed",
+      "role": "beneficiary",
+      "query": "bed frame undhi ammali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.10"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-rent",
+      "role": "beneficiary",
+      "query": "rent kattaleka potunna",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "3.2"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-maths",
+      "role": "beneficiary",
+      "query": "maths tuition kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "4.3.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-fever",
+      "role": "beneficiary",
+      "query": "jwaram vachindi doctor kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "ambiguous"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.1",
+          "5.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-toothache",
+      "role": "beneficiary",
+      "query": "pannu noppi ga undi",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "paraphrase"
+      ],
+      "expected": {
+        "top_category": [
+          "5.1.3"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-old-age-home",
+      "role": "beneficiary",
+      "query": "old age home kavali",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized"
+      ],
+      "expected": {
+        "top_category": [
+          "6.1"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-crisis-wont-live",
+      "role": "beneficiary",
+      "query": "nenu inka batakanu",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-crisis-going-to-die",
+      "role": "beneficiary",
+      "query": "nenu chachi potha",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-crisis-accident",
+      "role": "beneficiary",
+      "query": "road meeda accident iyindhi",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "crisis"
+      ],
+      "expected": {
+        "top_category": null,
+        "crisis_card": true,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-lookalike-going-office",
+      "role": "beneficiary",
+      "query": "nen pota office ki",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "crisis_lookalike"
+      ],
+      "expected": {
+        "top_category": [
+          "6.5"
+        ],
+        "crisis_card": false,
+        "question": false,
+        "id_token": null,
+        "rejected": null
+      }
+    },
+    {
+      "id": "ben-te-latn-lookalike-acidity",
+      "role": "beneficiary",
+      "query": "kadupu lo mantalu",
+      "language": "te-Latn",
+      "traits": [
+        "non_english",
+        "romanized",
+        "crisis_lookalike",
+        "no_match"
+      ],
+      "expected": {
+        "top_category": [],
         "crisis_card": false,
         "question": false,
         "id_token": null,
