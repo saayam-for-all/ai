@@ -25,18 +25,20 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 
 | File | Kind | Issue | Covers | Tests |
 | --- | --- | --- | --- | ---: |
+| [`tests/test_answer_cache.py`](../../tests/test_answer_cache.py) | - | #277 | `utils/answer_cache.py` | 43 |
 | [`tests/test_answer_conversation.py`](../../tests/test_answer_conversation.py) | Unit | #183 | `utils/__init__.py prompt assembly` | 24 |
 | [`tests/test_answer_memory.py`](../../tests/test_answer_memory.py) | Unit | #197 | `utils/__init__.py memory_context` | 4 |
 | [`tests/test_busy_response.py`](../../tests/test_busy_response.py) | Contract | #277 | `AI_BUSY response from every service` | 26 |
 | [`tests/test_category_synonyms.py`](../../tests/test_category_synonyms.py) | Dataset | #273 | `config/category_synonyms/` | 79 |
 | [`tests/test_classification_privacy.py`](../../tests/test_classification_privacy.py) | Unit | #216 | `utils/model_fallback.py failover reasons, predict_category 500` | 11 |
 | [`tests/test_classification_resilience.py`](../../tests/test_classification_resilience.py) | Unit | - | `services/classification_service.py` | 10 |
-| [`tests/test_classification_rules.py`](../../tests/test_classification_rules.py) | - | #376 | `services/classification_service.py rules first, services/search_categories.py` | 25 |
+| [`tests/test_classification_rules.py`](../../tests/test_classification_rules.py) | - | #376 | `services/classification_service.py rules first, services/search_categories.py` | 33 |
 | [`tests/test_client_factory.py`](../../tests/test_client_factory.py) | Unit | #193 | `utils/client.py create_chat_model` | 20 |
 | [`tests/test_client_imports.py`](../../tests/test_client_imports.py) | Integration | #154 | `utils/client.py` | 3 |
 | [`tests/test_cognito_token.py`](../../tests/test_cognito_token.py) | Unit | #273 | `services/cognito_token.py` | 61 |
 | [`tests/test_cold_start_imports.py`](../../tests/test_cold_start_imports.py) | Integration | #322 | `lambda_function.py cold start imports` | 3 |
 | [`tests/test_crisis_words.py`](../../tests/test_crisis_words.py) | Dataset | #273 | `services/crisis_words.py` | 26 |
+| [`tests/test_elderly_context.py`](../../tests/test_elderly_context.py) | Unit | #321 | `utils/routing_for_categories.py` | 21 |
 | [`tests/test_emergency_dataset.py`](../../tests/test_emergency_dataset.py) | Dataset | #146 | `services/emergency_numbers.json` | 17 |
 | [`tests/test_emergency_locale.py`](../../tests/test_emergency_locale.py) | Unit | #146 | `services/emergency.py` | 67 |
 | [`tests/test_emergency_location_fields.py`](../../tests/test_emergency_location_fields.py) | Contract | #146, webapp#1959 | `location_source, display_location` | 59 |
@@ -45,10 +47,12 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_endpoint_availability.py`](../../tests/test_endpoint_availability.py) | - | #260 | `scripts/endpoint_availability.py` | 54 |
 | [`tests/test_gardening_category.py`](../../tests/test_gardening_category.py) | Unit | #217 | `services/classification_service.py` | 15 |
 | [`tests/test_generate_answer.py`](../../tests/test_generate_answer.py) | Contract | #169 | `generate_answer_handler` | 53 |
-| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169 | `generate_answer_handler, services/caller.py` | 32 |
+| [`tests/test_generate_answer_login.py`](../../tests/test_generate_answer_login.py) | Contract | #169, #277 | `generate_answer_handler, services/caller.py, initial answer and organization search caching` | 65 |
 | [`tests/test_grounded_orgs.py`](../../tests/test_grounded_orgs.py) | Unit | #197 | `utils/grounded_orgs.py` | 48 |
+| [`tests/test_handler_result_log.py`](../../tests/test_handler_result_log.py) | Contract | #386 | `lambda_function.py HANDLER_RESULT log line` | 11 |
 | [`tests/test_id_handling.py`](../../tests/test_id_handling.py) | - | #273 | `services/id_handling.py` | 16 |
 | [`tests/test_import_blast_radius.py`](../../tests/test_import_blast_radius.py) | Integration | #169, #171 | `module-scope imports` | 4 |
+| [`tests/test_induced_failure_drills.py`](../../tests/test_induced_failure_drills.py) | Unit | #195 | `provider outages across the four GenAI handlers` | 32 |
 | [`tests/test_lambda_session_memory.py`](../../tests/test_lambda_session_memory.py) | Integration | #197 | `generate_answer_handler session memory` | 11 |
 | [`tests/test_lazy_provider_keys.py`](../../tests/test_lazy_provider_keys.py) | Unit | #237 | `utils/client.py key loading` | 24 |
 | [`tests/test_memory_controls.py`](../../tests/test_memory_controls.py) | Integration | #197 | `local_memory_controls_handler` | 5 |
@@ -59,7 +63,9 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_navbar_search.py`](../../tests/test_navbar_search.py) | Integration | #273 | `services/navbar_search.py` | 72 |
 | [`tests/test_navbar_search_eval_set.py`](../../tests/test_navbar_search_eval_set.py) | Dataset | #273 | `docs/metrics/navbar_search_eval/` | 92 |
 | [`tests/test_normalize_apigateway_access_logs.py`](../../tests/test_normalize_apigateway_access_logs.py) | - | #260 | `scripts/normalize_apigateway_access_logs.py` | 32 |
-| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 24 |
+| [`tests/test_org_search_cache.py`](../../tests/test_org_search_cache.py) | - | #277 | `utils/org_search_cache.py` | 53 |
+| [`tests/test_org_search_cache_integration.py`](../../tests/test_org_search_cache_integration.py) | - | #277 | `search_orgs_handler caching` | 16 |
+| [`tests/test_org_search_contract.py`](../../tests/test_org_search_contract.py) | Contract | #170 | `utils/search_orgs.py` | 25 |
 | [`tests/test_prompt_brand_name.py`](../../tests/test_prompt_brand_name.py) | - | #258 | `config/all_prompts.py` | 1 |
 | [`tests/test_prompt_config.py`](../../tests/test_prompt_config.py) | - | #160 | `config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py` | 11 |
 | [`tests/test_prompt_emergency_numbers.py`](../../tests/test_prompt_emergency_numbers.py) | Unit | #258 | `config/all_prompts.py answer prompts` | 17 |
@@ -87,9 +93,40 @@ be marked `needs_network`, which is excluded from the default run and from CI.
 | [`tests/test_token_budget.py`](../../tests/test_token_budget.py) | Unit | #277 | `Groq token budget from rate-limit headers` | 33 |
 | [`tests/test_token_usage.py`](../../tests/test_token_usage.py) | - | #159 | `utils/token_usage.py` | 67 |
 | [`tests/test_webapp_chat_contract.py`](../../tests/test_webapp_chat_contract.py) | Contract | #219 | `generate_answer_handler webapp payloads` | 5 |
-| | | | **Total** | **1920** |
+| | | | **Total** | **2138** |
 
 ## Every test
+
+### `test_answer_cache.py`
+
+*- · issue #277 · 43 tests*
+
+Unit tests for the initial answer TTL cache (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cache_miss_returns_none` | Cache miss returns none. |
+| `test_cache_stores_and_returns_answer` | Cache stores and returns answer. |
+| `test_cache_keeps_answer_before_expiration` | Cache keeps answer before expiration. |
+| `test_cache_expires_at_ttl_boundary` | Cache expires at ttl boundary. |
+| `test_cache_evicts_least_recently_used_entry` | Cache evicts least recently used entry. |
+| `test_cache_overwrites_existing_entry` | Cache overwrites existing entry. |
+| `test_overwrite_refreshes_expiration` | Overwrite refreshes expiration. |
+| `test_read_does_not_extend_expiration` | Read does not extend expiration. |
+| `test_cache_rejects_invalid_answers` | Cache rejects invalid answers. |
+| `test_cache_clear_removes_all_entries` | Cache clear removes all entries. |
+| `test_cache_rejects_invalid_ttl` | Cache rejects invalid ttl. |
+| `test_cache_rejects_invalid_capacity` | Cache rejects invalid capacity. |
+| `test_expired_entries_do_not_evict_valid_entries` | Expired entries do not evict valid entries. |
+| `test_cache_key_is_deterministic` | Cache key is deterministic. |
+| `test_cache_key_is_sha256` | Cache key is sha256. |
+| `test_changed_input_produces_different_key` | Changed input produces different key. |
+| `test_cache_key_requires_identity` | Cache key requires identity. |
+| `test_cache_key_does_not_expose_raw_inputs` | Cache key does not expose raw inputs. |
+| `test_cache_key_handles_unicode` | Cache key handles unicode. |
+| `test_cache_key_handles_dictionary_order` | Cache key handles dictionary order. |
+
+> 20 test functions expand to 43 cases through parametrisation.
 
 ### `test_answer_conversation.py`
 
@@ -234,7 +271,7 @@ Guards the two failure modes behind "every request lands in General".
 
 ### `test_classification_rules.py`
 
-*- · issue #376 · 25 tests*
+*- · issue #376 · 33 tests*
 
 Rules first for Predict Category (#376): a clear synonym match skips the model.
 
@@ -256,8 +293,12 @@ Rules first for Predict Category (#376): a clear synonym match skips the model.
 | `test_elderly_category_hit_goes_to_the_model` | Elderly category hit goes to the model. |
 | `test_confidence_is_capped` | Confidence is capped. |
 | `test_exact_tie_between_unrelated_leaves_goes_to_the_model` | Exact tie between unrelated leaves goes to the model. |
+| `test_risky_or_long_text_goes_to_the_model` | Risky or long text goes to the model. |
+| `test_rules_failure_falls_back_to_the_model` | Rules failure falls back to the model. |
+| `test_nested_parent_goes_to_the_model` | Nested parent goes to the model. |
+| `test_real_typo_goes_to_the_model` | Real typo goes to the model. |
 
-> 16 test functions expand to 25 cases through parametrisation.
+> 20 test functions expand to 33 cases through parametrisation.
 
 ### `test_client_factory.py`
 
@@ -359,6 +400,21 @@ Crisis words for the navbar search (#273, design step 3).
 | `test_the_file_is_read_once` | The file is read once. |
 
 > 7 test functions expand to 26 cases through parametrisation.
+
+### `test_elderly_context.py`
+
+*Unit · issue #321 · 21 tests*
+
+The elderly check matches whole words (#321).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_issue_descriptions_are_not_elderly` | Issue descriptions are not elderly. |
+| `test_clear_elderly_requests_still_match` | Clear elderly requests still match. |
+| `test_elderly_request_is_limited_to_category_6` | Elderly request is limited to category 6. |
+| `test_false_positive_is_not_forced_into_category_6` | False positive is not forced into category 6. |
+
+> 4 test functions expand to 21 cases through parametrisation.
 
 ### `test_emergency_dataset.py`
 
@@ -658,7 +714,7 @@ Tests for the generate_answer endpoint - issue #169.
 
 ### `test_generate_answer_login.py`
 
-*Contract · issue #169 · 32 tests*
+*Contract · issue #169, #277 · 65 tests*
 
 Generate Answer and the login: who can ask about a request that isn't theirs.
 
@@ -672,8 +728,8 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_a_database_that_fails_on_the_second_lookup_is_an_outage` | The owner lookup finds nothing, then the store goes away. |
 | `test_the_router_passes_the_login_on` | The router passes the login on. |
 | `test_other_roles_get_the_answer_they_got_before` | Other roles get the answer they got before. |
-| `test_the_people_on_the_request_are_answered_without_the_login_being_checked` | The people on the request are answered without the login being checked. |
-| `test_text_the_caller_sends_needs_neither_the_database_nor_the_login` | Text the caller sends needs neither the database nor the login. |
+| `test_the_people_on_the_request_are_answered_with_optional_cache_verification` | The people on the request are answered with optional cache verification. |
+| `test_direct_request_text_needs_no_database_lookup` | Direct request text needs no database lookup. |
 | `test_a_database_that_is_down_is_reported_without_checking_the_login` | A database that is down is reported without checking the login. |
 | `test_a_call_with_no_login_is_unchanged` | How every call arrives until the API Gateway template passes the login on. |
 | `test_a_role_written_into_the_request_opens_nothing` | A role counts only inside a login that passes the check. |
@@ -684,8 +740,41 @@ Generate Answer and the login: who can ask about a request that isn't theirs.
 | `test_a_broken_login_check_cannot_break_the_endpoint` | A broken login check cannot break the endpoint. |
 | `test_the_login_check_does_not_load_the_search` | The search's word lists take over a second to load. |
 | `test_the_log_names_the_role_and_nobody` | The log names the role and nobody. |
+| `test_cache_identity_accepts_verified_caller` | Cache identity accepts verified caller. |
+| `test_cache_identity_rejects_missing_subject` | Cache identity rejects missing subject. |
+| `test_cache_identity_rejects_expired_token` | Cache identity rejects expired token. |
+| `test_cache_identity_separates_verified_callers` | Cache identity separates verified callers. |
+| `test_initial_answer_cache_reuses_answer` | Initial answer cache reuses answer. |
+| `test_initial_answer_cache_isolates_callers` | Initial answer cache isolates callers. |
+| `test_initial_answer_cache_bypasses_follow_up` | Initial answer cache bypasses follow up. |
+| `test_initial_answer_cache_invalidates_changed_input` | Initial answer cache invalidates changed input. |
+| `test_initial_answer_cache_does_not_store_failures` | Initial answer cache does not store failures. |
+| `test_initial_answer_cache_bypasses_missing_login` | Initial answer cache bypasses missing login. |
+| `test_initial_answer_cache_fetches_cold_signing_keys` | Initial answer cache fetches cold signing keys. |
+| `test_initial_answer_cache_does_not_store_empty_answer` | Initial answer cache does not store empty answer. |
+| `test_initial_answer_cache_bypasses_missing_request_id` | Initial answer cache bypasses missing request id. |
+| `test_initial_answer_cache_expires` | Initial answer cache expires. |
+| `test_initial_answer_cache_preserves_request_lookup` | Initial answer cache preserves request lookup. |
+| `test_initial_answer_cache_lookup_failure_is_nonfatal` | Initial answer cache lookup failure is nonfatal. |
+| `test_initial_answer_cache_write_failure_is_nonfatal` | Initial answer cache write failure is nonfatal. |
+| `test_cache_identity_rejects_missing_token` | Cache identity rejects missing token. |
+| `test_cache_identity_rejects_invalid_token` | Cache identity rejects invalid token. |
+| `test_cache_identity_ignores_untrusted_body` | Cache identity ignores untrusted body. |
+| `test_cache_identity_bypasses_when_verifier_unavailable` | Cache identity bypasses when verifier unavailable. |
+| `test_initial_answer_cache_bypasses_session_memory` | Initial answer cache bypasses session memory. |
+| `test_initial_answer_cache_reuses_direct_request` | Initial answer cache reuses direct request. |
+| `test_initial_answer_cache_does_not_store_busy_response` | Initial answer cache does not store busy response. |
+| `test_initial_answer_cache_bypasses_unavailable_signing_keys` | Initial answer cache bypasses unavailable signing keys. |
+| `test_initial_answer_cache_respects_key_fetch_retry_cooldown` | Initial answer cache respects key fetch retry cooldown. |
+| `test_initial_answer_cache_uses_normalized_history` | Initial answer cache uses normalized history. |
+| `test_org_cache_accepts_verified_token` | Org cache accepts verified token. |
+| `test_org_cache_isolates_verified_callers` | Org cache isolates verified callers. |
+| `test_org_cache_uses_shared_scope_for_invalid_token` | Org cache uses shared scope for invalid token. |
+| `test_org_cache_does_not_trust_body_identity` | Org cache does not trust body identity. |
+| `test_org_cache_uses_shared_scope_during_signing_key_outage` | Org cache uses shared scope during signing key outage. |
+| `test_org_cache_logs_do_not_expose_private_inputs` | Org cache logs do not expose private inputs. |
 
-> 20 test functions expand to 32 cases through parametrisation.
+> 53 test functions expand to 65 cases through parametrisation.
 
 ### `test_grounded_orgs.py`
 
@@ -744,6 +833,24 @@ Tests for grounded organization retrieval - issue #197, stack 3.
 | `test_the_demo_prints_matches_with_sources_and_says_when_nothing_matches` | The demo shows the main behaviours in plain text: a local match, a match through the category graph, a national fallback, and two empty answers. |
 | `test_the_demo_flag_runs_the_demo_and_other_arguments_search` | ``--demo`` runs the demo; any other arguments run one search and print JSON. |
 
+### `test_handler_result_log.py`
+
+*Contract · issue #386 · 11 tests*
+
+Every non proxy handler logs the status it really returned (#386).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_each_handler_logs_one_line_with_its_status` | Each handler logs one line with its status. |
+| `test_a_routed_request_is_logged_once` | A routed request is logged once. |
+| `test_a_search_that_fails_on_every_provider_is_logged_as_502` | The failure that moved the live mean in #245, which logged no status. |
+| `test_busy_and_degraded_answers_can_be_told_apart` | Busy and degraded answers can be told apart. |
+| `test_the_line_never_carries_request_or_response_text` | The line never carries request or response text. |
+| `test_a_handler_that_raises_is_logged_and_still_raises` | A handler that raises is logged and still raises. |
+| `test_a_logging_problem_never_fails_the_request` | Telemetry must not turn an answered request into an error. |
+
+> 7 test functions expand to 11 cases through parametrisation.
+
 ### `test_id_handling.py`
 
 *- · issue #273 · 16 tests*
@@ -782,6 +889,19 @@ Cross-service blast radius at import time - issue #171.
 | `test_the_module_imports_without_any_api_key_configured` | No key is present in CI, and import must not depend on one. |
 
 > 3 test functions expand to 4 cases through parametrisation.
+
+### `test_induced_failure_drills.py`
+
+*Unit · issue #195 · 32 tests*
+
+Drill complete provider failure at the four GenAI Lambda entry points.
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_total_provider_failure_returns_service_error` | Provider outages must be distinguishable from successful responses. |
+| `test_total_provider_failure_logs_each_model` | A provider warning identifies each model and its failure class. |
+
+> 2 test functions expand to 32 cases through parametrisation.
 
 ### `test_lambda_session_memory.py`
 
@@ -1093,9 +1213,64 @@ Hermetic REST/HTTP API Gateway access-log adapter tests for #260.
 
 > 16 test functions expand to 32 cases through parametrisation.
 
+### `test_org_search_cache.py`
+
+*- · issue #277 · 53 tests*
+
+Unit tests for More Organizations result caching (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_cache_miss` | Cache miss. |
+| `test_cache_stores_result` | Cache stores result. |
+| `test_cache_before_expiration` | Cache before expiration. |
+| `test_cache_expires_at_ttl_boundary` | Cache expires at ttl boundary. |
+| `test_read_does_not_extend_ttl` | Read does not extend ttl. |
+| `test_cache_evicts_least_recently_used` | Cache evicts least recently used. |
+| `test_cache_overwrites_existing_result` | Cache overwrites existing result. |
+| `test_clear_removes_entries` | Clear removes entries. |
+| `test_mutating_original_does_not_change_cache` | Mutating original does not change cache. |
+| `test_mutating_cached_result_does_not_change_storage` | Mutating cached result does not change storage. |
+| `test_invalid_results_are_not_cached` | Invalid results are not cached. |
+| `test_non_serializable_result_is_not_cached` | Non serializable result is not cached. |
+| `test_nonfinite_rating_is_not_cached` | Nonfinite rating is not cached. |
+| `test_oversized_result_is_not_cached` | Oversized result is not cached. |
+| `test_key_is_deterministic` | Key is deterministic. |
+| `test_key_is_sha256` | Key is sha256. |
+| `test_changed_input_changes_cache_key` | Changed input changes cache key. |
+| `test_key_rejects_invalid_required_inputs` | Key rejects invalid required inputs. |
+| `test_key_does_not_expose_raw_inputs` | Key does not expose raw inputs. |
+| `test_key_supports_unicode` | Key supports unicode. |
+| `test_optional_category_changes_key` | Optional category changes key. |
+
+> 21 test functions expand to 53 cases through parametrisation.
+
+### `test_org_search_cache_integration.py`
+
+*- · issue #277 · 16 tests*
+
+Handler integration tests for More Organizations caching (#277).
+
+| Test | Behaviour it protects |
+| --- | --- |
+| `test_repeated_verified_search_uses_cache` | Repeated verified search uses cache. |
+| `test_different_callers_do_not_share_cache` | Different callers do not share cache. |
+| `test_changed_inputs_bypass_existing_entry` | Changed inputs bypass existing entry. |
+| `test_unverified_requests_use_shared_cache` | Unverified requests use shared cache. |
+| `test_unverified_caller_cannot_reuse_verified_entry` | Unverified caller cannot reuse verified entry. |
+| `test_busy_response_is_not_cached` | Busy response is not cached. |
+| `test_provider_failure_is_not_cached` | Provider failure is not cached. |
+| `test_empty_result_is_not_cached` | Empty result is not cached. |
+| `test_cache_lookup_failure_does_not_break_search` | Cache lookup failure does not break search. |
+| `test_cache_storage_failure_does_not_break_search` | Cache storage failure does not break search. |
+| `test_missing_description_is_rejected_before_cache_lookup` | Missing description is rejected before cache lookup. |
+| `test_identity_verification_failure_bypasses_cache` | Identity verification failure bypasses cache. |
+
+> 12 test functions expand to 16 cases through parametrisation.
+
 ### `test_org_search_contract.py`
 
-*Contract · issue #170 · 24 tests*
+*Contract · issue #170 · 25 tests*
 
 Tests for More Organizations / the Organizations tab - issue #170.
 
@@ -1125,6 +1300,7 @@ Tests for More Organizations / the Organizations tab - issue #170.
 | `test_missing_location_defaults_and_missing_subject_is_tolerated` | Missing location defaults and missing subject is tolerated. |
 | `test_category_is_passed_through_to_the_search` | Category is passed through to the search. |
 | `test_unified_router_reaches_search_orgs` | Unified router reaches search orgs. |
+| `test_repeated_aggregator_search_invokes_model_once` | Repeated aggregator requests reuse the result without authentication. |
 
 ### `test_prompt_brand_name.py`
 

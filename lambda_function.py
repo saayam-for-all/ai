@@ -1,8 +1,15 @@
+import functools
 import os
 import re
 from pathlib import Path
 import json
 import logging
+import time
+from utils.answer_cache import AnswerCache, build_answer_cache_key
+from utils.org_search_cache import (
+    OrganizationSearchCache,
+    build_org_search_cache_key,
+)
 from utils.model_fallback import (
     DEFAULT_RETRY_AFTER_SECONDS,
     ModelChainBusy,
@@ -10,6 +17,7 @@ from utils.model_fallback import (
 )
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 # -------------------------------------------------------------
 # Common Utility Helpers
@@ -105,6 +113,44 @@ def _verified_staff_role(event):
         return role if role in STEWARD_AND_ABOVE else None
     except Exception as e:
         print(f"WARN: generate_answer could not check the login: {type(e).__name__}")
+        return None
+
+
+_INITIAL_ANSWER_CACHE = AnswerCache()
+_ORG_SEARCH_CACHE = OrganizationSearchCache()
+
+
+def _verified_answer_cache_identity(event):
+    """Return a verified caller identity for cache isolation.
+
+    If identity cannot be verified, bypass caching without
+    changing the endpoint's existing authentication behavior.
+    """
+    try:
+        from services.cognito_token import bearer_token
+
+        token = bearer_token(event)
+        if token is None:
+            return None
+
+        verifier = _sign_in_verifier()
+        if verifier is None:
+            return None
+
+        claims = verifier.verify(token)
+
+        subject = claims.get("sub")
+        issuer = claims.get("iss")
+
+        if not isinstance(subject, str) or not subject.strip():
+            return None
+
+        if not isinstance(issuer, str) or not issuer.strip():
+            return None
+
+        return f"{issuer}:{subject}"
+
+    except Exception:
         return None
 
 
@@ -265,11 +311,62 @@ def _proxy_response(status_code, body):
     }
 
 
+def _log_handler_result(service, response, context, started):
+    """Print one HANDLER_RESULT line: the status a handler really returned.
+
+    Only our own constants go in (the service name, the status, and the `code`
+    and `degraded` markers we set), never the request or the answer. Like
+    token_usage, this is telemetry, so it must not fail a request.
+    """
+    try:
+        # No response means the handler raised, which Lambda reports itself.
+        response = response if isinstance(response, dict) else {}
+        body = response.get("body")
+        body = body if isinstance(body, dict) else {}
+        print("HANDLER_RESULT " + json.dumps({
+            "service": service,
+            "status": response.get("statusCode"),
+            "code": body.get("code"),
+            "degraded": body.get("degraded"),
+            "duration_ms": round((time.perf_counter() - started) * 1000),
+            "request_id": getattr(context, "aws_request_id", None),
+        }))
+    except Exception as e:
+        print(f"WARN: could not log the {service} result: {type(e).__name__}")
+
+
+def _logs_result(service):
+    """Log the outcome of every call to a non proxy handler (#386).
+
+    With non proxy integration API Gateway answers 200 whatever statusCode
+    says, so its 5xx metric and access logs never see a failure we return, and
+    search_orgs is also invoked directly, with no gateway at all. This line is
+    the only record of the real status. An invocation without one was killed
+    before it finished, normally by the function's timeout.
+
+    Emergency Contacts and Navbar Search don't need it: they use proxy
+    integration, where the gateway passes the real status through.
+    """
+    def decorate(handler):
+        @functools.wraps(handler)
+        def logged(event, context):
+            started = time.perf_counter()
+            response = None
+            try:
+                response = handler(event, context)
+                return response
+            finally:
+                _log_handler_result(service, response, context, started)
+        return logged
+    return decorate
+
+
 # -------------------------------------------------------------
 # Dedicated AWS Lambda Entry Point Handlers
 # -------------------------------------------------------------
 
 # 1. Predict Category
+@_logs_result("predict_category")
 def predict_category_handler(event, context):
     """AWS Lambda entry point for predict_category service"""
     from services.classification_service import predict_categories
@@ -389,6 +486,7 @@ def _suggest_skills_response(body):
         return _response(500, {"error": "Skill suggestion failed"})
 
 
+@_logs_result("suggest_skills")
 def suggest_skills_handler(event, context):
     """AWS Lambda entry point for volunteer skill suggestions.
 
@@ -409,6 +507,7 @@ def suggest_skills_handler(event, context):
 
 
 # 2. More Organizations (Search Orgs)
+@_logs_result("search_orgs")
 def search_orgs_handler(event, context):
     """AWS Lambda entry point for search_orgs service.
 
@@ -443,12 +542,45 @@ def search_orgs_handler(event, context):
             location = "United States"
             print("No location provided, defaulting to United States")
 
+        # Share identical searches for direct aggregator calls (#277).
+        # Verified callers retain their own cache scope.
+        cache_key = None
+
+        try:
+            caller_identity = _verified_answer_cache_identity(event) or "shared"
+
+            cache_key = build_org_search_cache_key(
+                caller_scope=caller_identity,
+                subject=subject,
+                description=description,
+                location=location,
+                category=category,
+            )
+
+            cached_result = _ORG_SEARCH_CACHE.get(cache_key)
+
+            if cached_result is not None:
+                logger.info("org_search_cache status=hit")
+                return _response(200, cached_result)
+
+            logger.info("org_search_cache status=miss")
+
+        except Exception:
+            cache_key = None
+            logger.info("org_search_cache status=bypass reason=cache_error")
+
         orgs = find_organizations(
             subject=subject,
             description=description,
             location=location,
             category=category,
         )
+
+        if cache_key is not None:
+            try:
+                _ORG_SEARCH_CACHE.put(cache_key, orgs)
+            except Exception:
+                logger.info("org_search_cache status=store_failed")
 
         return _response(200, orgs)
 
@@ -666,6 +798,7 @@ def local_memory_controls_handler(event, context):
         )
 
 # 4. Generate Answer
+@_logs_result("generate_answer")
 def generate_answer_handler(event, context):
     """AWS Lambda entry point for generate_answer service.
 
@@ -854,7 +987,52 @@ def generate_answer_handler(event, context):
             if memory_context:
                 answer_kwargs["memory_context"] = memory_context
 
-            answer = generate_ai_answer(**answer_kwargs)
+            cache_key = None
+
+            answer = None
+            cache_hit = False
+
+            # Cache only initial, non-degraded answers with no
+            # conversation history or session memory.
+            if (
+                req_id
+                and not conversation_history
+                and not memory_context
+                and not degraded_from
+            ):
+                caller_identity = _verified_answer_cache_identity(event)
+
+                if caller_identity:
+                    try:
+                        cache_key = build_answer_cache_key(
+                            request_id=str(req_id),
+                            caller_identity=caller_identity,
+                            category=category,
+                            subject=subject,
+                            description=description,
+                            location=location,
+                            gender=body.get("gender"),
+                            age=body.get("age"),
+                        )
+
+                        answer = _INITIAL_ANSWER_CACHE.get(cache_key)
+                        cache_hit = answer is not None
+                        logger.info(
+                            "initial_answer_cache status=%s",
+                            "hit" if cache_hit else "miss",
+                        )
+
+                    except Exception as e:
+                        cache_key = None
+                        print(
+                            "WARN: initial answer cache lookup failed: "
+                            f"{type(e).__name__}"
+                        )
+            if cache_key is None:
+                logger.info("initial_answer_cache status=bypass")
+
+            if answer is None:
+                answer = generate_ai_answer(**answer_kwargs)
         except ModelChainBusy as e:
             # Every model is rate limited or timed out (#277). The chat shows
             # "busy, try again" instead of an empty reply.
@@ -878,6 +1056,12 @@ def generate_answer_handler(event, context):
                 {"error": "Answer generation returned no content", "code": "ANSWER_EMPTY"},
             )
 
+        if cache_key is not None and not cache_hit:
+            try:
+                _INITIAL_ANSWER_CACHE.put(cache_key, answer)
+            except Exception as e:
+                print(f"WARN: initial answer cache write failed: {type(e).__name__}")
+
         # source tells the caller whether the text came from the request row or
         # from the payload, which is what makes a degraded run legible.
         payload = {"answer": answer, "source": source}
@@ -895,6 +1079,7 @@ def generate_answer_handler(event, context):
 
 
 # 5. Generate Subject
+@_logs_result("generate_subject")
 def generate_subject_handler(event, context):
     """AWS Lambda entry point for generate_subject service"""
     # Imported here, not at module scope: all five functions share this file,

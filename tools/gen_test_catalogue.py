@@ -41,7 +41,10 @@ FILE_META = {
     "test_emergency_locale.py": ("#146", "services/emergency.py"),
     "test_emergency_dataset.py": ("#146", "services/emergency_numbers.json"),
     "test_generate_answer.py": ("#169", "generate_answer_handler"),
-    "test_generate_answer_login.py": ("#169", "generate_answer_handler, services/caller.py"),
+    "test_generate_answer_login.py": ("#169, #277", "generate_answer_handler, services/caller.py, initial answer and organization search caching"),
+    "test_answer_cache.py": ("#277", "utils/answer_cache.py"),
+    "test_org_search_cache.py": ("#277", "utils/org_search_cache.py"),
+    "test_org_search_cache_integration.py": ("#277", "search_orgs_handler caching"),
     "test_request_db_schema.py": ("#169", "utils/request_db.py"),
     "test_answer_conversation.py": ("#183", "utils/__init__.py prompt assembly"),
     "test_import_blast_radius.py": ("#169, #171", "module-scope imports"),
@@ -58,7 +61,8 @@ FILE_META = {
     "test_emergency_logging.py": ("#146", "services/emergency.py logging"),
     "test_emergency_location_fields.py": ("#146, webapp#1959", "location_source, display_location"),
     "test_token_usage.py": ("#159", "utils/token_usage.py"),
-    "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
+     "test_model_fallback.py": ("#193", "utils/model_fallback.py"),
+    "test_induced_failure_drills.py": ("#195", "provider outages across the four GenAI handlers"),
     "test_busy_response.py": ("#277", "AI_BUSY response from every service"),
     "test_token_budget.py": ("#277", "Groq token budget from rate-limit headers"),
     "test_prompt_prefix.py": ("#277", "stable prompt prefix for Groq prompt caching"),
@@ -95,6 +99,8 @@ FILE_META = {
     "test_prompt_config.py": ("#160", "config/all_prompts.py, utils/prompts.py, utils/prompts_no_hallucination_reviewed.py",),
     "test_taxonomy_config.py": ("#160", "config/category_with_desc.json, utils/predict_category_list.py, services/classification_service.py",),
     "test_cold_start_imports.py": ("#322", "lambda_function.py cold start imports"),
+    "test_handler_result_log.py": ("#386", "lambda_function.py HANDLER_RESULT log line"),
+    "test_elderly_context.py": ("#321", "utils/routing_for_categories.py"),
 }
 
 HEADER = """# Test catalogue

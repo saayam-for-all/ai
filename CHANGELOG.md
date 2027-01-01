@@ -15,6 +15,25 @@ team works and reviews in.
 Groq's free plan now allows 100 requests a day per model. Every service starts
 on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
 mostly waits. Moving a service to the other model should be a config change.
+### Predict Category: rules before the model · [#376](https://github.com/saayam-for-all/ai/issues/376) · PR [#392](https://github.com/saayam-for-all/ai/pull/392)
+
+Groq's free plan now allows 100 requests a day per model. Clear requests can be
+categorized from the search synonyms without a model call.
+
+**Added**
+
+- **Predict Category checks the search synonyms before calling the model.** A
+  rule answers only for a short, clear match to a single leaf category outside
+  category 6. Elderly, crisis, negated, safety related, misspelled (guessed)
+  and longer Chinese requests go to the model, as before. If the rules fail,
+  the model is asked.
+- **`category_rules_enabled`** turns the rules off when set to `false`. It is
+  on by default.
+- **`source` on the Predict Category usage log line** is `rules` or `model`.
+
+A tester can observe: a clear request such as "medicine" returns one category
+with confidence up to 0.95 and `total_calls` of 0. "I do not need food, I need
+a job" still goes to the model. The response keys are unchanged.
 
 **Added**
 
@@ -67,6 +86,22 @@ removed.
 - **`tests/test_cold_start_imports.py`** checks, in a fresh interpreter, that
   importing `lambda_function` loads no LangChain or provider SDK, and that
   Generate Subject and Predict Category answer without LangChain.
+
+### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
+
+The model-backed routes use non proxy integration, so a `502` or `503` we
+return reaches the client, the API Gateway metrics and the access logs as HTTP
+200. Nothing recorded the real status, so failures could only be counted by
+hand.
+
+**Added**
+
+- **One `HANDLER_RESULT` line per request** from Predict Category, volunteer
+  skills, Generate Subject, Generate Answer and More Organizations: the
+  service, the status, our error `code` or `degraded` marker, the duration and
+  the Lambda request ID. It never contains the request or the answer.
+
+A tester can observe: a new log line in CloudWatch. Responses are unchanged.
 
 ### GenAI cost model · [#194](https://github.com/saayam-for-all/ai/issues/194) · PR [#227](https://github.com/saayam-for-all/ai/pull/227)
 
@@ -400,6 +435,22 @@ A tester can observe:
 - once every model has answered `429`, further requests return `503 AI_BUSY`
   with no model call until the soonest retry-after passes.
 
+### Elderly check matches whole words — [#321](https://github.com/saayam-for-all/ai/issues/321)
+
+**Fixed**
+
+- **`is_elderly_context()` no longer matches parts of words.** Triggers and
+  cues now match whole words, with an optional plural "s", so "managing",
+  "packaging", "seniority", "apparent", "badly", "moment" and "spill" no
+  longer send a request to Elderly Community Assistance. "parents" and
+  "seniors" still match. Added "transportation" and "falling" to the cues, since
+  "transport" and "fall" no longer cover them. "transporting" and
+  "transported" no longer match through "transport". Added "eldercare" to the
+  strong triggers so it still matches now that "elder" no longer covers it.
+  *Observable difference:* those requests get top-level suggestions again. A
+  family word plus a cue ("my mom ... clinic") still goes to category 6; that
+  is a follow-up on #321.
+
 ### Generate Subject shared model fallback — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
 **Changed**
@@ -459,6 +510,11 @@ A tester can observe:
 
 - `docs/emergency_numbers_provenance.md` records an official source for every US number in the dataset (911 for general emergency, police, ambulance and fire; 988 for the suicide helpline), with the date read and both readers.
 - No number changed: both sources match the dataset. A tester can use this table as the reference list for the US launch.
+
+**Changed**
+
+- The second read of the US sources is recorded: @Atharva2223 opened both sources independently on 2026-12-16 and all five entries match. The US table no longer shows any reader as pending.
+- The 988 source now points to `https://www.samhsa.gov/mental-health/988`, where SAMHSA moved the page. No number changed.
 
 ### Groq-only model chain — [#277](https://github.com/saayam-for-all/ai/issues/277)
 
