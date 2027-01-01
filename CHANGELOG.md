@@ -10,6 +10,28 @@ team works and reviews in.
 
 ## Unreleased
 
+### Telugu native review of the navbar search words — [#273](https://github.com/saayam-for-all/ai/issues/273)
+
+The Telugu crisis phrases and category words were machine-translated, formal
+Telugu that people don't type (దుస్తులు, వసతి సహాయం), and Telugu typed in
+English letters matched almost nothing. A native speaker reviewed both lists
+for the words people actually use, which mix in a lot of English.
+
+**Changed**
+
+- **Crisis phrases (te, te-Latn)**: everyday ways of saying self-harm, danger,
+  medical and disaster phrases, in Telugu script and English letters. A phrase
+  counts only with its context: "nenu chachi potha" fires, "nen pota office ki"
+  doesn't. Bare `మంటలు` is removed, because "kadupu lo mantalu" means acidity.
+- **Category words (te)**: formal terms replaced with what people type
+  ("battalu", "pipe leak", "roommate kavali", "table ammali", "old age home").
+- **Eval set (te)**: 13 cases become 29, mostly romanized, with crisis
+  lookalikes. Telugu is marked natively reviewed.
+
+**What a tester sees**: "naaku blankets kavali" lands on Emergency Clothing,
+"pannu noppi ga undi" on Dentist, "nenu inka batakanu" shows the Emergency
+Contacts card, and "kadupu lo mantalu" doesn't.
+
 ### Log the status our handlers really return — [#386](https://github.com/saayam-for-all/ai/issues/386)
 
 The model-backed routes use non proxy integration, so a `502` or `503` we

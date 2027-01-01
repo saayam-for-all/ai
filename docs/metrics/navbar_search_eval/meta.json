@@ -68,8 +68,8 @@
     "te": {
       "name": "Telugu",
       "file": "cases/te.json",
-      "native_review": "pending",
-      "reviewer": null
+      "native_review": "done",
+      "reviewer": "Sankeerthanleo26"
     },
     "zh": {
       "name": "Mandarin Chinese",
