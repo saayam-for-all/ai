@@ -15,6 +15,25 @@ team works and reviews in.
 Groq's free plan now allows 100 requests a day per model. Every service starts
 on `gpt-oss-20b`, so it carries nearly all the calls while `gpt-oss-120b`
 mostly waits. Moving a service to the other model should be a config change.
+### Predict Category: rules before the model · [#376](https://github.com/saayam-for-all/ai/issues/376) · PR [#392](https://github.com/saayam-for-all/ai/pull/392)
+
+Groq's free plan now allows 100 requests a day per model. Clear requests can be
+categorized from the search synonyms without a model call.
+
+**Added**
+
+- **Predict Category checks the search synonyms before calling the model.** A
+  rule answers only for a short, clear match to a single leaf category outside
+  category 6. Elderly, crisis, negated, safety related, misspelled (guessed)
+  and longer Chinese requests go to the model, as before. If the rules fail,
+  the model is asked.
+- **`category_rules_enabled`** turns the rules off when set to `false`. It is
+  on by default.
+- **`source` on the Predict Category usage log line** is `rules` or `model`.
+
+A tester can observe: a clear request such as "medicine" returns one category
+with confidence up to 0.95 and `total_calls` of 0. "I do not need food, I need
+a job" still goes to the model. The response keys are unchanged.
 
 **Added**
 

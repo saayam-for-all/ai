@@ -99,6 +99,7 @@ class Plan:
     scores: dict[str, float] = field(default_factory=dict)
     words: list[str] = field(default_factory=list)
     is_question: bool = False
+    guessed: bool = False #true when step7 guessed a spelling #wrote for #issue376
 
 
 @dataclass(frozen=True)
@@ -291,12 +292,14 @@ def to_help_categories(query: str) -> Plan:
     fixed = [_fix_spelling(w) for w in content]
     joined = folded.replace(" ", "")
     best, explained = _match({_stem(w) for w in fixed}, joined)
+    guessed_used=False #wrote for #issue376
     if not best:
         guessed = [_guess_spelling(w) for w in fixed]
         if guessed != fixed:
             best, explained = _match({_stem(w) for w in guessed}, joined)
             if best:
                 fixed = guessed
+                guessed_used=True #wrote for #issue376
 
     def coverage(category: str) -> int:
         words = set(explained[category])
@@ -315,5 +318,6 @@ def to_help_categories(query: str) -> Plan:
         scores={c: round(best[c], 3) for c in ranked},
         words=fixed,
         is_question=question,
+        guessed=guessed_used,#wrote for #issue376
     )
 
