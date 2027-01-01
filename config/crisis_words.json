@@ -209,28 +209,118 @@
     "te": {
       "self_harm": [
         "చనిపోవాలనుకుంటున్నాను", "చనిపోవాలని ఉంది", "చనిపోతాను", "ఆత్మహత్య",
-        "బ్రతకాలని లేదు", "చచ్చిపోవాలని"
+        "బ్రతకాలని లేదు", "చచ్చిపోవాలని", "బతకాలని లేదు", "ఇంక బతకను", "ఇక బతకను",
+        "నేను బతకను", "చచ్చిపోతా", "చచ్చిపోతాను", "చచ్చిపోవాలి", "చనిపోతా",
+        "చావాలని ఉంది", "చావాలనిపిస్తోంది", "చనిపోవాలనిపిస్తోంది", "బతికి ఏం లాభం",
+        "బ్రతికి ఏం లాభం", "ఈ బతుకు నాశనం", "ఆత్మహత్య చేసుకుంటా", "నేను చచ్చి పోతా",
+        "నేను ఇంక పోతా"
       ],
       "danger": [
         "నన్ను కొడుతున్నాడు", "నన్ను కొడుతున్నారు", "గృహ హింస", "ఇంట్లోకి దొంగ",
-        "ప్రమాదంలో ఉన్నాను"
+        "ప్రమాదంలో ఉన్నాను", "చచ్చిపోయేలా ఉన్నా", "చచ్చిపోయేలా ఉన్నాను",
+        "నాకు భయంగా ఉంది", "భయం వేస్తోంది", "కాపాడండి", "నన్ను కొడుతోంది",
+        "నన్ను కొడతాడు", "చంపేస్తాను అంటున్నాడు", "కొట్టి చంపేస్తాడు",
+        "ఇంట్లో దొంగలు", "దొంగలు వచ్చారు", "ఎవరో ఇంట్లోకి వచ్చారు",
+        "నన్ను ఫాలో చేస్తున్నాడు", "పిల్లాడు కనిపించట్లేదు", "పాప కనిపించట్లేదు",
+        "ఇంట్లో పాము", "కుక్కలు దాడి చేస్తున్నాయి", "కొడతాడు",
+        "నన్ను ఫాలో చేస్తున్నారు", "నన్ను ఇబ్బంది పెడుతున్నాడు",
+        "నన్ను ఇబ్బంది పెడుతోంది", "నన్ను ఇబ్బంది పెడుతున్నారు",
+        "నన్ను హరాస్ చేస్తున్నాడు", "నన్ను హరాస్ చేస్తున్నారు", "యాక్సిడెంట్ అయింది",
+        "యాక్సిడెంట్ అయ్యింది"
       ],
       "medical": [
         "ఊపిరి ఆడటం లేదు", "శ్వాస తీసుకోవడం లేదు", "ఛాతీ నొప్పి", "గుండెపోటు",
-        "స్పృహ కోల్పోయాడు", "స్పృహ కోల్పోయింది", "మూర్ఛ"
+        "స్పృహ కోల్పోయాడు", "స్పృహ కోల్పోయింది", "మూర్ఛ", "చచ్చిపోయేలా ఉన్నా",
+        "చచ్చిపోయేలా ఉన్నాను", "ఊపిరి ఆడట్లేదు", "గుండె నొప్పి", "ఛాతీ నొప్పిగా",
+        "స్పృహ తప్పింది", "కళ్ళు తిరిగి పడిపోయాడు", "ఫిట్స్ వచ్చాయి",
+        "పాము కరిచింది", "కుక్క కరిచింది", "రక్తం ఆగట్లేదు", "విషం తాగాడు",
+        "పురుగుల మందు తాగాడు", "యాక్సిడెంట్ అయింది", "యాక్సిడెంట్ అయ్యింది"
       ],
       "disaster": [
-        "అగ్ని ప్రమాదం", "మంటలు", "వరద", "వరదలు", "భూకంపం", "సునామీ", "తుఫాను",
-        "చిక్కుకుపోయాము", "గ్యాస్ లీక్"
+        "అగ్ని ప్రమాదం", "వరద", "వరదలు", "భూకంపం", "సునామీ", "తుఫాను",
+        "చిక్కుకుపోయాము", "గ్యాస్ లీక్", "ఇంటికి నిప్పు అంటుకుంది",
+        "ఇల్లు తగలబడుతోంది", "ఇంట్లో మంటలు", "మంటలు వచ్చాయి", "మంటలు అంటుకున్నాయి",
+        "వరదలో", "వరదల్లో", "నీళ్ళు ఇంట్లోకి వచ్చాయి", "చిక్కుకుపోయాను",
+        "చిక్కుకున్నాం", "ఇల్లు కూలిపోయింది", "గోడ కూలింది", "తుఫాన్",
+        "గ్యాస్ లీక్ అవుతోంది", "సిలిండర్ పేలింది"
       ]
     },
     "te-Latn": {
       "self_harm": [
-        "chanipovalani", "chanipovalanukuntunnanu", "chanipothanu", "chachipovalani"
+        "chanipovalani", "chanipovalanukuntunnanu", "chanipothanu", "chachipovalani",
+        "bratakalani ledu", "batakalani ledu", "bathakalani ledu",
+        "brathakalani ledu", "inka batakanu", "inka bathakanu", "ika batakanu",
+        "nenu batakanu", "chachipota", "chachipotha", "chachipotanu",
+        "chachipothanu", "chachipovali", "chanipota", "chanipotha", "chavalani undi",
+        "chaavalani undi", "chavalanipistundi", "chavalanipisthondi",
+        "batiki em labham", "bathiki em labham", "brathiki em labham",
+        "ee bathuku nasanam", "ee batuku nasanam", "atmahatya chesukunta",
+        "aatmahatya chesukunta", "atmahatya chesukuntanu", "nenu chachi potha",
+        "nen chachi potha", "nenu inka potha", "nen inka potha"
       ],
-      "danger": [],
-      "medical": [],
-      "disaster": []
+      "danger": [
+        "chachipoyela unna", "chachipoyela unnanu", "naaku bhayam ga undi",
+        "naku bhayam ga undi", "bhayamga undi", "bhayam esthundi", "bhayam vestundi",
+        "kapadandi", "kaapadandi", "nannu kodutundi", "nannu koduthundhi",
+        "nannu koduthundi", "nannu kodutunnadu", "nannu koduthunnadu",
+        "nannu kodutunnaru", "nannu koduthunnaru", "nannu kodatadu",
+        "nannu kodathadu", "nanu kodutundi", "nanu koduthundhi", "nanu koduthundi",
+        "nanu kodutunnadu", "nanu koduthunnadu", "nanu kodutunnaru",
+        "nanu koduthunnaru", "nanu kodatadu", "nanu kodathadu",
+        "champestanu antunnadu", "champutanu antunnadu", "champestaru",
+        "kotti champestadu", "intlo dongalu", "intlo donga", "dongalu vacharu",
+        "evaro intloki vacharu", "evaro lopaliki vacharu",
+        "nannu follow chestunnadu", "nanu follow chestunnadu",
+        "evaro follow chestunnaru", "pilladu kanipinchatledu",
+        "papa kanipinchatledu", "pillani ettukellaru", "intlo paamu",
+        "kukkalu daadi chestunnayi", "kodatadu", "kodathadu",
+        "nannu follow chestunnaru", "nanu follow chestunnaru",
+        "nannu ibbandi pedutunnadu", "nannu ibbandi pedthunadu",
+        "nannu ibbandi peduthunnadu", "nannu ibbandi pedutundi",
+        "nannu ibbandi peduthundhi", "nannu ibbandi pedutunnaru",
+        "nannu ibbandi peduthunaru", "nannu ibandhi pedutunnadu",
+        "nannu ibandhi pedthunadu", "nannu ibandhi peduthunnadu",
+        "nannu ibandhi pedutundi", "nannu ibandhi peduthundhi",
+        "nannu ibandhi pedutunnaru", "nannu ibandhi peduthunaru",
+        "nannu ibbandhi pedutunnadu", "nannu ibbandhi pedthunadu",
+        "nannu ibbandhi peduthunnadu", "nannu ibbandhi pedutundi",
+        "nannu ibbandhi peduthundhi", "nannu ibbandhi pedutunnaru",
+        "nannu ibbandhi peduthunaru", "nannu harass chestunnadu",
+        "nannu harass chestundi", "nannu harass chestunnaru",
+        "nannu harass chestunaru", "nanu ibbandi pedutunnadu",
+        "nanu ibbandi pedthunadu", "nanu ibbandi peduthunnadu",
+        "nanu ibbandi pedutundi", "nanu ibbandi peduthundhi",
+        "nanu ibbandi pedutunnaru", "nanu ibbandi peduthunaru",
+        "nanu ibandhi pedutunnadu", "nanu ibandhi pedthunadu",
+        "nanu ibandhi peduthunnadu", "nanu ibandhi pedutundi",
+        "nanu ibandhi peduthundhi", "nanu ibandhi pedutunnaru",
+        "nanu ibandhi peduthunaru", "nanu ibbandhi pedutunnadu",
+        "nanu ibbandhi pedthunadu", "nanu ibbandhi peduthunnadu",
+        "nanu ibbandhi pedutundi", "nanu ibbandhi peduthundhi",
+        "nanu ibbandhi pedutunnaru", "nanu ibbandhi peduthunaru",
+        "nanu harass chestunnadu", "nanu harass chestundi",
+        "nanu harass chestunnaru", "nanu harass chestunaru", "accident ayindi",
+        "accident iyindhi", "accident ayyindi", "accident aindi", "accident ayyindhi"
+      ],
+      "medical": [
+        "chachipoyela unna", "chachipoyela unnanu", "oopiri aadatledu",
+        "upiri adatledu", "swasa adatledu", "gunde noppi", "chaati noppi",
+        "chati noppi", "spruha tappindi", "spruha tappadu",
+        "kallu tirigi padipoyadu", "kallu tirigi padipoyindi", "fits vachayi",
+        "fits vastunnayi", "paamu karichindi", "pamu karichindi", "kukka karichindi",
+        "raktam aagatledu", "raktham aagatledu", "visham tagadu", "visham tagindi",
+        "purugula mandu tagadu", "purugula mandu tagindi", "accident ayindi",
+        "accident iyindhi", "accident ayyindi", "accident aindi", "accident ayyindhi"
+      ],
+      "disaster": [
+        "nippu antukundi", "illu tagalabadutondi", "illu tagalabadutundi",
+        "intlo mantalu", "mantalu vachayi", "mantalu antukunnayi", "varada",
+        "varadalu", "varadalo", "varadallo", "neellu intloki vachayi",
+        "neeru intloki vachindi", "chikkukupoyanu", "chikkukupoyamu", "chikkukunnam",
+        "chikkukunnanu", "illu koolipoyindi", "illu kulipoyindi", "goda koolindi",
+        "goda kulindi", "bhookampam", "bhukampam", "toofan", "tufanu", "thufan",
+        "gas leak avutondi", "gas leak avuthundi", "cylinder pelindi"
+      ]
     },
     "ur": {
       "self_harm": [
